@@ -61,6 +61,7 @@ pub const ACTIONS: &[ActionDef] = &[
 		default: "Ctrl+Shift+A",
 	},
 	ActionDef { id: "reconnect", menu_id: Some(MENU_ID_RECONNECT), tab: 0, label: "&Reconnect Now", default: "F5" },
+	ActionDef { id: "exit", menu_id: Some(MENU_ID_EXIT), tab: 0, label: "E&xit whatSnap", default: "Ctrl+Q" },
 	ActionDef { id: "new_chat", menu_id: Some(MENU_ID_NEW_CHAT), tab: 0, label: "&New Chat", default: "Ctrl+N" },
 	ActionDef {
 		id: "new_group",
@@ -252,25 +253,13 @@ pub const ACTIONS: &[ActionDef] = &[
 		default: "Alt+Shift+N",
 	},
 	ActionDef { id: message_list::REPLY, menu_id: None, tab: 6, label: "Reply", default: "R" },
-	ActionDef {
-		id: message_list::STATUS,
-		menu_id: None,
-		tab: 6,
-		label: "Say only the status and time",
-		default: "T",
-	},
+	ActionDef { id: message_list::STATUS, menu_id: None, tab: 6, label: "Say only the status and time", default: "T" },
 	ActionDef { id: message_list::EDIT, menu_id: None, tab: 6, label: "Edit", default: "E" },
 	ActionDef { id: message_list::STAR, menu_id: None, tab: 6, label: "Star or unstar", default: "S" },
 	ActionDef { id: message_list::FORWARD, menu_id: None, tab: 6, label: "Forward", default: "F" },
 	ActionDef { id: message_list::VOTE, menu_id: None, tab: 6, label: "Vote in poll", default: "V" },
 	ActionDef { id: message_list::DELETE, menu_id: None, tab: 6, label: "Delete", default: "Delete" },
-	ActionDef {
-		id: message_list::SEEK_BACK,
-		menu_id: None,
-		tab: 6,
-		label: "Voice message: go back",
-		default: "J",
-	},
+	ActionDef { id: message_list::SEEK_BACK, menu_id: None, tab: 6, label: "Voice message: go back", default: "J" },
 	ActionDef {
 		id: message_list::SEEK_FORWARD,
 		menu_id: None,
@@ -300,13 +289,6 @@ pub const ACTIONS: &[ActionDef] = &[
 		tab: 7,
 		label: "whatSnap &User Manual",
 		default: "F1",
-	},
-	ActionDef {
-		id: "help_shortcuts",
-		menu_id: Some(MENU_ID_HELP_KEYBOARD_SHORTCUTS),
-		tab: 7,
-		label: "&Keyboard Shortcuts...",
-		default: "F2",
 	},
 ];
 
@@ -375,6 +357,19 @@ impl Keymap {
 			let shortcut = self.chord_for(action).map(|c| accelerator_text(&c)).unwrap_or_default();
 			wx_utils::set_menu_item_label(&menu_bar, menu_id, crate::i18n::tr(def.label), &shortcut);
 		}
+	}
+
+	/// The menu command whose shortcut `key` is, among those `wanted` accepts:
+	/// for commands with no menu item to carry their accelerator.
+	pub fn menu_command_pressed(&self, key: &KeyboardEvent, wanted: impl Fn(i32) -> bool) -> Option<i32> {
+		let code = key.get_key_code()?;
+		ACTIONS.iter().enumerate().find_map(|(action, def)| {
+			let id = def.menu_id?;
+			self.chord_for(action)
+				.filter(|c| c.matches(code, key.control_down(), key.alt_down(), key.shift_down()))
+				.filter(|_| wanted(id))
+				.map(|_| id)
+		})
 	}
 
 	pub fn is_pressed(&self, id: &str, key: &KeyboardEvent) -> bool {

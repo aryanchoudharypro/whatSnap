@@ -299,6 +299,7 @@ struct AppState {
 	filtered_message_ids: Vec<String>,
 	message_search: MessageSearch,
 	number_lookup: NumberLookup,
+	contact_picker_number_lookup: NumberLookup,
 	chat_search_keys: std::collections::HashMap<String, ChatSearchKeys>,
 	/// Each chat's last-message line as its row's label ends with it, so a
 	/// draft can take its place (see `message_display::chat_row_label`).
@@ -402,6 +403,11 @@ struct AppState {
 	call_self_phone: String,
 	call_participants: Vec<CallParticipant>,
 	call_video: CallVideo,
+	/// Each fetched group's member names, for the chat header.
+	group_header_members: std::collections::HashMap<String, Vec<String>>,
+	/// Groups whose info was fetched on opening this session, so the chat
+	/// header's member names don't cost a server query on every open.
+	group_info_fetched: std::collections::HashSet<String>,
 	group_data_members: Vec<String>,
 	group_data_member_jids: Vec<String>,
 	group_data_member_info: Vec<GroupMember>,
@@ -1054,6 +1060,8 @@ pub(crate) fn new_app_state(
 		call_self_phone: String::new(),
 		call_participants: Vec::new(),
 		call_video: CallVideo::default(),
+		group_header_members: std::collections::HashMap::new(),
+		group_info_fetched: std::collections::HashSet::new(),
 		group_data_members: Vec::new(),
 		group_data_member_jids: Vec::new(),
 		group_data_member_info: Vec::new(),
@@ -1147,6 +1155,7 @@ pub(crate) fn new_app_state(
 		filtered_message_ids: Vec::new(),
 		message_search: MessageSearch::default(),
 		number_lookup: NumberLookup::default(),
+		contact_picker_number_lookup: NumberLookup::default(),
 		chat_search_keys: std::collections::HashMap::new(),
 		chat_preview_lines: std::collections::HashMap::new(),
 		chat_row_parts: std::collections::HashMap::new(),

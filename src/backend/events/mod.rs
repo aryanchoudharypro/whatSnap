@@ -17,6 +17,7 @@ use serde::Deserialize;
 use whatsnap::ChatMessage;
 use wxdragon::prelude::*;
 
+pub(super) use crate::calls::call_rows::translate_call_text;
 use crate::{
 	AppState, CallLogEntry, CallTarget, CallVideo, Contact, NotificationSound, StarredEntry, StatusGroup, StatusItem,
 	UiCommand,
@@ -32,8 +33,8 @@ use crate::{
 	ui::{
 		chat_ui::show_toast_notification,
 		contact_picker::{
-			apply_contact_picker_filter, display_name_for_jid, refresh_selection_list, sync_add_members_contact_labels,
-			sync_attach_contact_labels, sync_new_group_contact_labels,
+			display_name_for_jid, refresh_selection_list, sync_add_members_contact_labels, sync_attach_contact_labels,
+			sync_new_group_contact_labels,
 		},
 		message_display::{
 			InfoMediaLists, apply_chat_filter, fill_info_media, refresh_voice_action_button, update_action_buttons,
@@ -42,8 +43,6 @@ use crate::{
 		window::WindowParts,
 	},
 };
-
-pub(super) use crate::calls::call_rows::translate_call_text;
 
 pub(crate) fn format_conv_data_label(
 	chat_jid: &str,

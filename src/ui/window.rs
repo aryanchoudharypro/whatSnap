@@ -400,6 +400,7 @@ pub struct WindowParts {
 	pub pairing_cancel_btn: Button,
 	pub pairing_panel: Panel,
 	pub new_conv_dialog: crate::ui::dialogs::new_conversation::NewConversationDialogParts,
+	pub new_conv_contacts_timer: Rc<Timer<Dialog>>,
 	pub new_contact_dialog: crate::ui::dialogs::new_contact::NewContactDialogParts,
 	pub poll_dialog: crate::ui::dialogs::poll_dialog::PollDialogParts,
 	pub new_group_dialog: crate::ui::dialogs::new_group::NewGroupDialogParts,
@@ -480,11 +481,7 @@ fn show_attach_menu(button: Button, tx: &UiCommandSender) {
 			crate::i18n::tr("&Document"),
 			crate::i18n::tr("Send any file as a document, photos at full quality"),
 		)
-		.append_item(
-			ATTACH_MEDIA_ID,
-			crate::i18n::tr("&Photos and videos"),
-			crate::i18n::tr("Send photos and videos"),
-		)
+		.append_item(ATTACH_MEDIA_ID, crate::i18n::tr("&Photos and videos"), crate::i18n::tr("Send photos and videos"))
 		.append_item(
 			ATTACH_AUDIO_ID,
 			crate::i18n::tr("&Audio"),
@@ -496,11 +493,7 @@ fn show_attach_menu(button: Button, tx: &UiCommandSender) {
 			crate::i18n::tr("Attach a contact from your WhatsApp contacts"),
 		)
 		.append_item(ATTACH_POLL_ID, crate::i18n::tr("P&oll"), crate::i18n::tr("Create a poll or a quiz"))
-		.append_item(
-			ATTACH_EVENT_ID,
-			crate::i18n::tr("&Event"),
-			crate::i18n::tr("Create an event people can answer"),
-		)
+		.append_item(ATTACH_EVENT_ID, crate::i18n::tr("&Event"), crate::i18n::tr("Create an event people can answer"))
 		.append_item(
 			ATTACH_STICKER_ID,
 			crate::i18n::tr("&Sticker"),
@@ -687,40 +680,18 @@ pub const MENU_ID_SCHEDULE_MESSAGE: i32 = 6064;
 pub const MENU_ID_SCHEDULED_MESSAGES: i32 = 6065;
 pub const MENU_ID_VOICE_CALL: i32 = 6066;
 pub const MENU_ID_VIDEO_CALL: i32 = 6067;
-pub const MENU_ID_PROFILE: i32 = 6070;
-pub const MENU_ID_CLOSE_CHAT: i32 = 6071;
 pub const MENU_ID_EXIT: i32 = 6072;
-pub const MENU_ID_UNDO: i32 = 6073;
-pub const MENU_ID_REDO: i32 = 6074;
-pub const MENU_ID_CUT: i32 = 6075;
-pub const MENU_ID_COPY: i32 = 6076;
-pub const MENU_ID_PASTE: i32 = 6077;
-pub const MENU_ID_SELECT_ALL: i32 = 6078;
-pub const MENU_ID_TOGGLE_NAV: i32 = 6079;
-pub const MENU_ID_CLEAR_CHAT: i32 = 6080;
-pub const MENU_ID_DELETE_CHAT: i32 = 6081;
-pub const MENU_ID_LEAVE_GROUP: i32 = 6082;
 pub const MENU_ID_HELP_USER_MANUAL: i32 = 6083;
-pub const MENU_ID_HELP_KEYBOARD_SHORTCUTS: i32 = 6084;
-pub const MENU_ID_HELP_ISSUES: i32 = 6085;
 pub const MENU_ID_HELP_GITHUB: i32 = 6086;
 pub const MENU_ID_HELP_ABOUT: i32 = 6087;
-pub const MENU_ID_HELP_RELEASES: i32 = 6088;
-pub const MENU_ID_HELP_LOGS: i32 = 6089;
-pub const MENU_ID_HELP_DATA_DIR: i32 = 6090;
 pub const MENU_ID_NEW_CONTACT: i32 = 6091;
 pub const MENU_ID_BOLD: i32 = 6092;
 pub const MENU_ID_ITALIC: i32 = 6093;
 pub const MENU_ID_STRIKETHROUGH: i32 = 6094;
 pub const MENU_ID_INLINE_CODE: i32 = 6095;
-pub const MENU_ID_CLEAR_COMPOSER: i32 = 6096;
 pub const MENU_ID_FIND_CHANNELS: i32 = 6097;
-pub const MENU_ID_HELP_FEATURE_REQUEST: i32 = 6098;
-pub const MENU_ID_HELP_DISCUSSIONS: i32 = 6099;
-pub const MENU_ID_HELP_COPY_DIAGNOSTICS: i32 = 6100;
-pub const MENU_ID_HELP_VIEW_CRASH_LOG: i32 = 6101;
 
-const CONVERSATION_MENU_IDS: [i32; 26] = [
+const CONVERSATION_MENU_IDS: [i32; 23] = [
 	MENU_ID_CHAT_INFO,
 	MENU_ID_VOICE_CALL,
 	MENU_ID_VIDEO_CALL,
@@ -742,9 +713,6 @@ const CONVERSATION_MENU_IDS: [i32; 26] = [
 	MENU_ID_STAR_MESSAGE,
 	MENU_ID_DISAPPEARING,
 	MENU_ID_CHAT_PRIVACY,
-	MENU_ID_CLEAR_CHAT,
-	MENU_ID_LEAVE_GROUP,
-	MENU_ID_DELETE_CHAT,
 	MENU_ID_BLOCK_CHAT,
 	MENU_ID_REPORT_CHAT,
 ];
@@ -786,7 +754,30 @@ fn show_message_text(
 	let text = state.borrow().display_items.get(idx as usize).map(|item| item.body_text());
 	let Some(text) = text else { return };
 	let text = text.replace("\r\n", "\n").replace('\n', "\r\n");
-	let dlg = Dialog::builder(parent, crate::i18n::tr("Message Text"))
+	let title = {
+		let s = state.borrow();
+		let item = s.display_items.get(idx as usize);
+		if let Some(whatsnap::DisplayItem::Single(m)) = item {
+			let sender = if m.from_me {
+				crate::i18n::tr("You").to_string()
+			} else if !m.sender_name.is_empty() {
+				m.sender_name.clone()
+			} else {
+				crate::ui::contact_picker::display_name_for_jid(&m.sender_jid)
+			};
+			let time = whatsnap::LocalTime::from_unix(m.timestamp)
+				.map(|t| t.format(crate::i18n::tr("%l:%M %p")).trim().to_string())
+				.unwrap_or_default();
+			if !time.is_empty() {
+				crate::i18n::tr_fmt("Message from {} ({})", &[&sender, &time])
+			} else {
+				crate::i18n::tr_fmt("Message from {}", &[&sender])
+			}
+		} else {
+			crate::i18n::tr("Message Text").to_string()
+		}
+	};
+	let dlg = Dialog::builder(parent, &title)
 		.with_size(480, 320)
 		.with_style(DialogStyle::DefaultDialogStyle | DialogStyle::ResizeBorder)
 		.build();
@@ -859,60 +850,24 @@ fn reorder_go_menu(menu_bar: &MenuBar, order: &[usize]) {
 	}
 }
 
-enum ConversationEntry {
-	Item(i32, Option<&'static str>, &'static str),
-	Separator,
+/// The command whose shortcut `key` is, when that command has no item on the
+/// menu bar right now to hold its accelerator: New Chat and New Group (in
+/// the New Chat dialog, not a menu), the open chat's commands (in its More
+/// options menu) and the Edit menu's while it is hidden. A command still on
+/// the bar, like the calls in the Calls menu, is left to its accelerator.
+fn unbound_shortcut(s: &crate::AppState, key: &wxdragon::event::KeyboardEvent, frame: &Frame) -> Option<i32> {
+	let bar = frame.get_menu_bar();
+	let id =
+		s.keymap.menu_command_pressed(key, |id| bar.as_ref().is_none_or(|b| b.find_item_and_menu(id).is_none()))?;
+	if CONVERSATION_MENU_IDS.contains(&id) {
+		let jid = conversation_menu_chat(s)?;
+		return conversation_item_applies(s, jid, id).then_some(id);
+	}
+	if EDIT_MENU_IDS.contains(&id) {
+		conversation_menu_chat(s)?;
+	}
+	Some(id)
 }
-
-use ConversationEntry::{Item, Separator};
-
-const CONVERSATION_MENU: [ConversationEntry; 33] = [
-	Item(MENU_ID_CHAT_INFO, None, "Open info for the open chat"),
-	Separator,
-	Item(MENU_ID_VOICE_CALL, None, "Start a voice call with the open chat, or join its group call"),
-	Item(MENU_ID_VIDEO_CALL, None, "Start a video call with the open chat, or join its group call"),
-	Separator,
-	Item(MENU_ID_SEARCH_CHAT, None, "Search within the open chat"),
-	Item(MENU_ID_GO_TO_DATE, Some("Go to &Date..."), "Jump to the messages of a date in the open chat"),
-	Item(MENU_ID_PINNED_MESSAGES, Some("Pi&nned Messages..."), "See and go to the open chat's pinned messages"),
-	Item(
-		MENU_ID_BUSINESS_CATALOG,
-		Some("Business Catalo&gue..."),
-		"Browse the products of the business you're chatting with",
-	),
-	Separator,
-	Item(MENU_ID_SCHEDULE_MESSAGE, None, "Pick a date and time for the message in the message box to be sent"),
-	Item(MENU_ID_SCHEDULED_MESSAGES, None, "See, send now or delete the open chat's scheduled messages"),
-	Separator,
-	Item(MENU_ID_MUTE_CHAT, None, "Mute or unmute the open chat"),
-	Item(MENU_ID_ARCHIVE_CHAT, None, "Archive or unarchive the open chat"),
-	Item(MENU_ID_PIN_CHAT, None, "Pin or unpin the open chat"),
-	Item(MENU_ID_LOCK_CHAT, None, "Lock or unlock the open chat"),
-	Item(MENU_ID_MARK_UNREAD, None, "Toggle read/unread on the open chat"),
-	Item(MENU_ID_TOGGLE_ANNOUNCE, None, "Turn reading new messages aloud on or off for the open chat"),
-	Separator,
-	Item(MENU_ID_FOCUS_MESSAGE_FIELD, None, "Move focus to the message box, or back to where you were"),
-	Item(MENU_ID_FOCUS_MESSAGES_LIST, None, "Move focus to the messages list"),
-	Item(MENU_ID_ANNOUNCE_STATUS, None, "Say the open chat's status: online, typing and so on"),
-	Item(MENU_ID_STAR_MESSAGE, None, "Star or unstar the selected message"),
-	Separator,
-	Item(
-		MENU_ID_DISAPPEARING,
-		Some("&Disappearing Messages..."),
-		"Turn disappearing messages on or off for the open chat",
-	),
-	Item(
-		MENU_ID_CHAT_PRIVACY,
-		Some("Ad&vanced Chat Privacy..."),
-		"Turn advanced chat privacy on or off for the open chat",
-	),
-	Separator,
-	Item(MENU_ID_CLEAR_CHAT, Some("&Clear Chat Messages..."), "Delete all messages in the open chat"),
-	Item(MENU_ID_LEAVE_GROUP, Some("&Leave Group..."), "Leave this group"),
-	Item(MENU_ID_DELETE_CHAT, Some("&Delete Chat..."), "Delete this conversation"),
-	Item(MENU_ID_BLOCK_CHAT, Some("&Block Contact"), "Block or unblock the open chat's contact"),
-	Item(MENU_ID_REPORT_CHAT, Some("&Report to WhatsApp..."), "Report the open chat to WhatsApp"),
-];
 
 fn conversation_item_applies(s: &crate::AppState, jid: &str, id: i32) -> bool {
 	let is_person = jid.ends_with("@s.whatsapp.net") || jid.ends_with("@lid");
@@ -927,140 +882,12 @@ fn conversation_item_applies(s: &crate::AppState, jid: &str, id: i32) -> bool {
 			(is_person || is_group) && !jid.ends_with("@bot") && s.scheduled_messages_enabled
 		}
 		MENU_ID_BUSINESS_CATALOG => is_person && s.business_jids.contains(jid),
-		MENU_ID_BLOCK_CHAT | MENU_ID_DELETE_CHAT => is_person,
-		MENU_ID_LEAVE_GROUP => is_group,
-		MENU_ID_CLEAR_CHAT => !is_channel && !is_broadcast,
+		MENU_ID_BLOCK_CHAT => is_person,
 		MENU_ID_VOICE_CALL | MENU_ID_VIDEO_CALL => crate::ui_commands::calls::can_call(s, jid),
 		MENU_ID_PINNED_MESSAGES => !is_broadcast,
 		MENU_ID_DISAPPEARING | MENU_ID_STAR_MESSAGE => !is_channel,
 		MENU_ID_REPORT_CHAT | MENU_ID_CHAT_PRIVACY | MENU_ID_ANNOUNCE_STATUS => !is_channel && !is_broadcast,
 		_ => true,
-	}
-}
-
-fn conversation_entries(applies: impl Fn(i32) -> bool) -> Vec<&'static ConversationEntry> {
-	let mut shown: Vec<&ConversationEntry> = Vec::new();
-	for entry in &CONVERSATION_MENU {
-		match entry {
-			Item(id, ..) if applies(*id) => shown.push(entry),
-			Separator if matches!(shown.last(), Some(Item(..))) => shown.push(entry),
-			_ => {}
-		}
-	}
-	if matches!(shown.last(), Some(Separator)) {
-		shown.pop();
-	}
-	shown
-}
-
-fn fill_conversation_menu(
-	menu: &Menu,
-	entries: &[&ConversationEntry],
-	keymap: &crate::keymap::Keymap,
-	s: Option<&crate::AppState>,
-	jid: Option<&str>,
-) {
-	while let Some(item) = menu.find_item_by_position(0) {
-		menu.delete_item(&item);
-	}
-	for entry in entries {
-		match entry {
-			Item(id, static_label, help) => {
-				let dynamic_label: Option<String> = if let (Some(s), Some(jid)) = (s, jid) {
-					match *id {
-						MENU_ID_CHAT_INFO => {
-							if jid.ends_with("@g.us") {
-								Some(crate::i18n::tr("Group &Info...\tAlt+I").to_string())
-							} else if jid.ends_with("@newsletter") {
-								Some(crate::i18n::tr("Channel &Info...\tAlt+I").to_string())
-							} else {
-								Some(crate::i18n::tr("Contact &Info...\tAlt+I").to_string())
-							}
-						}
-						MENU_ID_VOICE_CALL => {
-							let shortcut = s.keymap.shortcut_text("voice_call").unwrap_or_else(|| "Alt+Shift+A".to_string());
-							let base = if jid.ends_with("@g.us") { crate::i18n::tr("Group &Voice Call") } else { crate::i18n::tr("&Voice Call") };
-							Some(format!("{}\t{}", base, shortcut))
-						}
-						MENU_ID_VIDEO_CALL => {
-							let shortcut = s.keymap.shortcut_text("video_call").unwrap_or_else(|| "Alt+Shift+V".to_string());
-							let base = if jid.ends_with("@g.us") { crate::i18n::tr("Group &Video Call") } else { crate::i18n::tr("&Video Call") };
-							Some(format!("{}\t{}", base, shortcut))
-						}
-						MENU_ID_PIN_CHAT => {
-							let is_pinned = s.pinned_jids.contains(jid);
-							Some(crate::i18n::tr(if is_pinned { "Un&pin Chat\tCtrl+Shift+P" } else { "&Pin Chat\tCtrl+Shift+P" }).to_string())
-						}
-						MENU_ID_ARCHIVE_CHAT => {
-							let is_archived = s.archived_jids.contains(jid);
-							Some(crate::i18n::tr(if is_archived { "&Unarchive Chat\tCtrl+Shift+E" } else { "&Archive Chat\tCtrl+Shift+E" }).to_string())
-						}
-						MENU_ID_LOCK_CHAT => {
-							let is_locked = s.is_chat_locked(jid);
-							Some(crate::i18n::tr(if is_locked { "Un&lock Chat\tCtrl+L" } else { "&Lock Chat\tCtrl+L" }).to_string())
-						}
-						MENU_ID_MUTE_CHAT => {
-							let is_muted = s.muted_jids.contains(jid);
-							Some(crate::i18n::tr(if is_muted { "Un&mute Chat" } else { "&Mute Chat..." }).to_string())
-						}
-						MENU_ID_MARK_UNREAD => {
-							let is_unread = s.unread_counts.get(jid).copied().unwrap_or(0) > 0;
-							Some(crate::i18n::tr(if is_unread { "Mark as &Read\tCtrl+Shift+U" } else { "Mark as &Unread\tCtrl+Shift+U" }).to_string())
-						}
-						MENU_ID_BLOCK_CHAT => {
-							let is_blocked = s.blocked_jids.contains(jid);
-							Some(crate::i18n::tr(if is_blocked { "Un&block Contact" } else { "&Block Contact" }).to_string())
-						}
-						MENU_ID_TOGGLE_ANNOUNCE => {
-							let is_on = s.settings.announces_incoming(jid);
-							Some(crate::i18n::tr(if is_on { "Read Ne&w Messages Aloud (On)\tAlt+L" } else { "Read Ne&w Messages Aloud (Off)\tAlt+L" }).to_string())
-						}
-						MENU_ID_CLEAR_CHAT => {
-							Some(crate::i18n::tr(if jid.ends_with("@g.us") { "&Clear Group Messages..." } else { "&Clear Chat Messages..." }).to_string())
-						}
-						MENU_ID_REPORT_CHAT => {
-							Some(crate::i18n::tr(if jid.ends_with("@g.us") { "&Report Group to WhatsApp..." } else { "&Report Contact to WhatsApp..." }).to_string())
-						}
-						_ => None,
-					}
-				} else {
-					None
-				};
-
-				let label = if let Some(dyn_lbl) = dynamic_label {
-					dyn_lbl
-				} else if let Some(lbl) = static_label {
-					crate::i18n::tr(lbl).to_string()
-				} else {
-					keymap.menu_label_for(*id)
-				};
-				menu.append(*id, &label, crate::i18n::tr(help), ItemKind::Normal);
-			}
-			Separator => menu.append_separator(),
-		}
-	}
-}
-
-fn fit_conversation_menu(s: &crate::AppState, menu_bar: &MenuBar) {
-	let menu = menu_bar
-		.find_item_and_menu(MENU_ID_PIN_CHAT)
-		.or_else(|| menu_bar.find_item_and_menu(MENU_ID_CHAT_INFO))
-		.or_else(|| menu_bar.find_item_and_menu(MENU_ID_ARCHIVE_CHAT));
-	let Some((_, menu)) = menu else { return };
-
-	let chat = conversation_menu_chat(s);
-	if let Some(jid) = chat {
-		let entries = conversation_entries(|id| conversation_item_applies(s, jid, id));
-		fill_conversation_menu(&menu, &entries, &s.keymap, Some(s), Some(jid));
-	} else {
-		while let Some(item) = menu.find_item_by_position(0) {
-			menu.delete_item(&item);
-		}
-		menu.append(MENU_ID_PIN_CHAT, &s.keymap.menu_label_for(MENU_ID_PIN_CHAT), crate::i18n::tr("Pin or unpin the selected chat"), ItemKind::Normal);
-		menu.append(MENU_ID_ARCHIVE_CHAT, &s.keymap.menu_label_for(MENU_ID_ARCHIVE_CHAT), crate::i18n::tr("Archive or unarchive the selected chat"), ItemKind::Normal);
-		menu.append(MENU_ID_MUTE_CHAT, &crate::i18n::tr("&Mute Chat..."), crate::i18n::tr("Mute or unmute the selected chat"), ItemKind::Normal);
-		menu.append(MENU_ID_LOCK_CHAT, &s.keymap.menu_label_for(MENU_ID_LOCK_CHAT), crate::i18n::tr("Lock or unlock the selected chat"), ItemKind::Normal);
-		menu.append(MENU_ID_MARK_UNREAD, &s.keymap.menu_label_for(MENU_ID_MARK_UNREAD), crate::i18n::tr("Toggle read/unread on the selected chat"), ItemKind::Normal);
 	}
 }
 
@@ -1096,112 +923,165 @@ pub fn set_menu_bar_visible(frame: &Frame, visible: bool) {
 #[cfg(not(target_os = "windows"))]
 pub fn set_menu_bar_visible(_frame: &Frame, _visible: bool) {}
 
-fn fit_edit_menu(s: &crate::AppState, menu_bar: &MenuBar) {
-	let Some((_, menu)) = menu_bar.find_item_and_menu(MENU_ID_UNDO) else { return };
-	while let Some(item) = menu.find_item_by_position(0) {
-		menu.delete_item(&item);
-	}
-	menu.append(MENU_ID_UNDO, &crate::i18n::tr("&Undo\tCtrl+Z"), crate::i18n::tr("Undo the last action"), ItemKind::Normal);
-	menu.append(MENU_ID_REDO, &crate::i18n::tr("&Redo\tCtrl+Y"), crate::i18n::tr("Redo the last undone action"), ItemKind::Normal);
-	menu.append_separator();
-	menu.append(MENU_ID_CUT, &crate::i18n::tr("Cu&t\tCtrl+X"), crate::i18n::tr("Cut selection to clipboard"), ItemKind::Normal);
-	menu.append(MENU_ID_COPY, &crate::i18n::tr("&Copy\tCtrl+C"), crate::i18n::tr("Copy selection to clipboard"), ItemKind::Normal);
-	menu.append(MENU_ID_PASTE, &crate::i18n::tr("&Paste\tCtrl+V"), crate::i18n::tr("Paste from clipboard"), ItemKind::Normal);
-	menu.append(MENU_ID_SELECT_ALL, &crate::i18n::tr("Select &All\tCtrl+A"), crate::i18n::tr("Select all text"), ItemKind::Normal);
-
-	if conversation_menu_chat(s).is_some() {
-		menu.append_separator();
-		menu.append(MENU_ID_BOLD, &crate::i18n::tr("&Bold\tCtrl+B"), crate::i18n::tr("Format selected text as bold with *"), ItemKind::Normal);
-		menu.append(MENU_ID_ITALIC, &crate::i18n::tr("&Italic\tCtrl+I"), crate::i18n::tr("Format selected text as italic with _"), ItemKind::Normal);
-		menu.append(MENU_ID_STRIKETHROUGH, &crate::i18n::tr("&Strikethrough\tCtrl+Shift+X"), crate::i18n::tr("Format selected text with strikethrough with ~"), ItemKind::Normal);
-		menu.append(MENU_ID_INLINE_CODE, &crate::i18n::tr("&Inline Code\tCtrl+Shift+I"), crate::i18n::tr("Format selected text as monospace inline code with `"), ItemKind::Normal);
-		menu.append_separator();
-		menu.append(MENU_ID_EMOJI_PANEL, &default_menu_label(MENU_ID_EMOJI_PANEL), crate::i18n::tr("Pick an emoji to insert"), ItemKind::Normal);
-		menu.append(MENU_ID_STICKER_PANEL, &default_menu_label(MENU_ID_STICKER_PANEL), crate::i18n::tr("Browse and send stickers"), ItemKind::Normal);
-		menu.append(MENU_ID_NEXT_SPELLING_ERROR, &default_menu_label(MENU_ID_NEXT_SPELLING_ERROR), crate::i18n::tr("Select the next misspelled word in the message box and offer its fixes"), ItemKind::Normal);
-		menu.append(MENU_ID_CLEAR_COMPOSER, &crate::i18n::tr("Clear &Draft"), crate::i18n::tr("Clear the current draft in the message box"), ItemKind::Normal);
-	}
+/// One row of a menu that changes with what's open: a command, or a line.
+#[derive(Clone, PartialEq)]
+enum MenuEntry {
+	Item(i32, String, String),
+	Line,
 }
 
+fn item(id: i32, label: impl Into<String>, help: impl Into<String>) -> MenuEntry {
+	MenuEntry::Item(id, label.into(), help.into())
+}
+
+/// Whether a menu is open or the menu bar is active, as Windows sees it.
 #[cfg(target_os = "windows")]
-fn is_nav_panel_shown() -> bool {
-	if let Some(hwnd) = crate::ui::owner_draw::nav_panel_hwnd() {
-		unsafe { windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd).as_bool() }
-	} else {
-		true
-	}
+fn in_menu_mode() -> bool {
+	use windows::Win32::UI::WindowsAndMessaging::{GUI_INMENUMODE, GUITHREADINFO, GetGUIThreadInfo};
+	let mut info = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+	unsafe { GetGUIThreadInfo(0, &mut info).is_ok() && info.flags.contains(GUI_INMENUMODE) }
 }
 
 #[cfg(not(target_os = "windows"))]
-fn is_nav_panel_shown() -> bool {
-	true
+fn in_menu_mode() -> bool {
+	false
 }
 
+/// Drops what the changing menus were filled with, so they are filled again:
+/// after the keymap relabels their items in place.
+pub(crate) fn forget_menu_layouts() {
+	MENU_LAYOUTS.with(|l| l.borrow_mut().clear());
+}
+
+thread_local! {
+	/// Set while the menu-opened handler fills the menu being opened.
+	static FILLING_OPENED_MENU: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+	/// What each changing menu was last filled with, by the id of a command
+	/// it always has.
+	static MENU_LAYOUTS: std::cell::RefCell<std::collections::HashMap<i32, Vec<MenuEntry>>> =
+		std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// Fills the menu holding `anchor` with `entries`, unless it already shows
+/// exactly those. This runs on every menu opening (moving between menus with
+/// the arrow keys too), and emptying and refilling a menu each time made
+/// moving through the menu bar slow.
+fn set_menu(menu_bar: &MenuBar, anchor: i32, entries: Vec<MenuEntry>) {
+	let unchanged = MENU_LAYOUTS.with(|l| l.borrow().get(&anchor) == Some(&entries));
+	// A menu being opened is filled now; any other change waits for the
+	// menus to close (`refresh_after_menu_closes`), not to pull rows out from
+	// under one the user is in.
+	if unchanged || (in_menu_mode() && !FILLING_OPENED_MENU.with(|f| f.get())) {
+		return;
+	}
+	let Some((_, menu)) = menu_bar.find_item_and_menu(anchor) else { return };
+	while let Some(row) = menu.find_item_by_position(0) {
+		menu.delete_item(&row);
+	}
+	for entry in &entries {
+		match entry {
+			MenuEntry::Item(id, label, help) => {
+				menu.append(*id, label, help, ItemKind::Normal);
+			}
+			MenuEntry::Line => menu.append_separator(),
+		}
+	}
+	MENU_LAYOUTS.with(|l| l.borrow_mut().insert(anchor, entries));
+}
+
+/// A menu label naming its key without making it the menu's accelerator:
+/// these keys belong to the focused control (the message list copies a
+/// whole message with Ctrl+C, the message box formats with Ctrl+B), and an
+/// accelerator would take them from it everywhere.
+fn label_with_key(label: &'static str, key: &str) -> String {
+	format!("{} ({key})", crate::i18n::tr(label))
+}
+
+/// The label of a command with a shortcut from the keymap, or `fallback`.
+fn label_with_shortcut(s: &crate::AppState, label: &str, action: &str) -> String {
+	// None when the user cleared the shortcut: then the label must carry no
+	// key, or wx would make it an accelerator again.
+	let shortcut = s.keymap.shortcut_text(action).unwrap_or_default();
+	if shortcut.is_empty() { label.to_string() } else { format!("{label}\t{shortcut}") }
+}
+
+/// The Edit menu: the message box's formatting and pickers. Cut, copy,
+/// paste and undo are left to each control, which already does them.
+fn edit_menu_entries() -> Vec<MenuEntry> {
+	let tr = crate::i18n::tr;
+	vec![
+		item(MENU_ID_BOLD, label_with_key("&Bold", "Ctrl+B"), tr("Format selected text as bold with *")),
+		item(MENU_ID_ITALIC, label_with_key("&Italic", "Ctrl+I"), tr("Format selected text as italic with _")),
+		item(
+			MENU_ID_STRIKETHROUGH,
+			label_with_key("&Strikethrough", "Ctrl+Shift+X"),
+			tr("Format selected text with strikethrough with ~"),
+		),
+		item(
+			MENU_ID_INLINE_CODE,
+			label_with_key("&Inline Code", "Ctrl+Shift+I"),
+			tr("Format selected text as monospace inline code with `"),
+		),
+		MenuEntry::Line,
+		item(MENU_ID_EMOJI_PANEL, default_menu_label(MENU_ID_EMOJI_PANEL), tr("Pick an emoji to insert")),
+		item(MENU_ID_STICKER_PANEL, default_menu_label(MENU_ID_STICKER_PANEL), tr("Browse and send stickers")),
+		item(
+			MENU_ID_NEXT_SPELLING_ERROR,
+			default_menu_label(MENU_ID_NEXT_SPELLING_ERROR),
+			tr("Select the next misspelled word in the message box and offer its fixes"),
+		),
+	]
+}
+
+const EDIT_MENU_IDS: [i32; 7] = [
+	MENU_ID_BOLD,
+	MENU_ID_ITALIC,
+	MENU_ID_STRIKETHROUGH,
+	MENU_ID_INLINE_CODE,
+	MENU_ID_EMOJI_PANEL,
+	MENU_ID_STICKER_PANEL,
+	MENU_ID_NEXT_SPELLING_ERROR,
+];
+
 fn fit_view_menu(s: &crate::AppState, menu_bar: &MenuBar) {
-	let Some((_, menu)) = menu_bar.find_item_and_menu(MENU_ID_NAV_CONVERSATIONS) else { return };
-	while let Some(item) = menu.find_item_by_position(0) {
-		menu.delete_item(&item);
-	}
-
-	for &tab in &s.settings.tab_order() {
-		let (id, help) = GO_MENU_ITEMS[tab];
-		menu.append(id, &s.keymap.menu_label_for(id), crate::i18n::tr(help), ItemKind::Normal);
-	}
-
-	menu.append_separator();
-
-	let search_shortcut = s.keymap.shortcut_text("search").unwrap_or_else(|| "Ctrl+/".to_string());
+	let tr = crate::i18n::tr;
+	let mut entries: Vec<MenuEntry> = s
+		.settings
+		.tab_order()
+		.iter()
+		.map(|&tab| {
+			let (id, help) = GO_MENU_ITEMS[tab];
+			item(id, s.keymap.menu_label_for(id), tr(help))
+		})
+		.collect();
+	entries.push(MenuEntry::Line);
 	let search_base = match s.active_tab {
-		0 => crate::i18n::tr("Search &Chats"),
-		1 => crate::i18n::tr("Search &Calls"),
-		2 => crate::i18n::tr("Search &Status"),
-		3 => crate::i18n::tr("Search &Starred Messages"),
-		4 => crate::i18n::tr("Search &Archived Chats"),
-		5 => crate::i18n::tr("Search Comm&unities"),
-		6 => crate::i18n::tr("Search C&hannels"),
-		_ => crate::i18n::tr("&Search"),
-	};
-	let search_label = if search_shortcut.is_empty() {
-		search_base.to_string()
-	} else {
-		format!("{}\t{}", search_base, search_shortcut)
+		0 => tr("Search &Chats"),
+		1 => tr("Search &Calls"),
+		2 => tr("Search &Status"),
+		3 => tr("Search &Starred Messages"),
+		4 => tr("Search &Archived Chats"),
+		5 => tr("Search Comm&unities"),
+		6 => tr("Search C&hannels"),
+		_ => tr("&Search"),
 	};
 	let search_help = match s.active_tab {
-		1 => crate::i18n::tr("Filter calls by contact name"),
-		2 => crate::i18n::tr("Filter status updates by contact name"),
-		6 => crate::i18n::tr("Filter channels by name"),
-		_ => crate::i18n::tr("Search chats and messages"),
+		1 => tr("Filter calls by contact name"),
+		2 => tr("Filter status updates by contact name"),
+		6 => tr("Filter channels by name"),
+		_ => tr("Search chats and messages"),
 	};
-	menu.append(MENU_ID_SEARCH_GLOBAL, &search_label, search_help, ItemKind::Normal);
-
+	entries.push(item(MENU_ID_SEARCH_GLOBAL, label_with_shortcut(s, search_base, "search"), search_help));
 	if s.active_tab == 0 {
-		menu.append(
-			MENU_ID_MANAGE_LISTS,
-			&crate::i18n::tr("Manage &Lists..."),
-			crate::i18n::tr("Make, rename or delete your chat lists"),
-			ItemKind::Normal,
-		);
+		entries.push(item(MENU_ID_MANAGE_LISTS, tr("Manage &Lists..."), tr("Make, rename or delete your chat lists")));
 	} else if s.active_tab == 6 {
-		menu.append(
+		entries.push(item(
 			MENU_ID_FIND_CHANNELS,
-			&crate::i18n::tr("Explore &Channels..."),
-			crate::i18n::tr("Discover and follow new public WhatsApp channels"),
-			ItemKind::Normal,
-		);
+			tr("Explore &Channels..."),
+			tr("Discover and follow new public WhatsApp channels"),
+		));
 	}
-
-	menu.append_separator();
-	let nav_label = if is_nav_panel_shown() {
-		crate::i18n::tr("&Hide Navigation Panel\tF4")
-	} else {
-		crate::i18n::tr("&Show Navigation Panel\tF4")
-	};
-	menu.append(
-		MENU_ID_TOGGLE_NAV,
-		&nav_label,
-		crate::i18n::tr("Show or hide the main navigation sidebar"),
-		ItemKind::Normal,
-	);
+	set_menu(menu_bar, MENU_ID_SEARCH_GLOBAL, entries);
 }
 
 fn is_in_call(s: &crate::AppState) -> bool {
@@ -1217,65 +1097,53 @@ fn is_call_muted(s: &crate::AppState) -> bool {
 }
 
 fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
-	let Some((_, menu)) = menu_bar.find_item_and_menu(MENU_ID_CREATE_CALL_LINK) else { return };
-	while let Some(item) = menu.find_item_by_position(0) {
-		menu.delete_item(&item);
-	}
-
+	let tr = crate::i18n::tr;
+	let mut entries = Vec::new();
 	if is_in_call(s) {
-		let mute_shortcut = s.keymap.shortcut_text("call_mute").unwrap_or_else(|| "Ctrl+M".to_string());
-		let muted = is_call_muted(s);
-		let mute_base = if muted { crate::i18n::tr("Un&mute Microphone") } else { crate::i18n::tr("&Mute Microphone") };
-		let mute_label = if mute_shortcut.is_empty() {
-			mute_base.to_string()
-		} else {
-			format!("{}\t{}", mute_base, mute_shortcut)
-		};
-		menu.append(MENU_ID_CALL_MUTE, &mute_label, crate::i18n::tr("Mute or unmute the microphone during the active call"), ItemKind::Normal);
-
-		let end_shortcut = s.keymap.shortcut_text("call_end").unwrap_or_else(|| "Ctrl+W".to_string());
-		let end_label = if end_shortcut.is_empty() {
-			crate::i18n::tr("&End Call").to_string()
-		} else {
-			format!("{}\t{}", crate::i18n::tr("&End Call"), end_shortcut)
-		};
-		menu.append(MENU_ID_CALL_END, &end_label, crate::i18n::tr("End the active call"), ItemKind::Normal);
-		menu.append_separator();
-	} else if let Some(jid) = conversation_menu_chat(s) {
-		if crate::ui_commands::calls::can_call(s, jid) {
-			let voice_shortcut = s.keymap.shortcut_text("voice_call").unwrap_or_else(|| "Alt+Shift+A".to_string());
-			let voice_base = if jid.ends_with("@g.us") { crate::i18n::tr("Group &Voice Call") } else { crate::i18n::tr("&Voice Call") };
-			let voice_label = if voice_shortcut.is_empty() {
-				voice_base.to_string()
-			} else {
-				format!("{}\t{}", voice_base, voice_shortcut)
-			};
-			menu.append(MENU_ID_VOICE_CALL, &voice_label, crate::i18n::tr("Start a voice call with this conversation"), ItemKind::Normal);
-
-			let video_shortcut = s.keymap.shortcut_text("video_call").unwrap_or_else(|| "Alt+Shift+V".to_string());
-			let video_base = if jid.ends_with("@g.us") { crate::i18n::tr("Group &Video Call") } else { crate::i18n::tr("&Video Call") };
-			let video_label = if video_shortcut.is_empty() {
-				video_base.to_string()
-			} else {
-				format!("{}\t{}", video_base, video_shortcut)
-			};
-			menu.append(MENU_ID_VIDEO_CALL, &video_label, crate::i18n::tr("Start a video call with this conversation"), ItemKind::Normal);
-			menu.append_separator();
-		}
+		let mute = if is_call_muted(s) { tr("Un&mute Microphone") } else { tr("&Mute Microphone") };
+		entries.push(item(
+			MENU_ID_CALL_MUTE,
+			label_with_shortcut(s, mute, "call_mute"),
+			tr("Mute or unmute the microphone during the active call"),
+		));
+		entries.push(item(
+			MENU_ID_CALL_END,
+			label_with_shortcut(s, tr("&End Call"), "call_end"),
+			tr("End the active call"),
+		));
+		entries.push(MenuEntry::Line);
+	} else if let Some(jid) = conversation_menu_chat(s)
+		&& crate::ui_commands::calls::can_call(s, jid)
+	{
+		let group = jid.ends_with("@g.us");
+		let voice = if group { tr("Group &Voice Call") } else { tr("&Voice Call") };
+		let video = if group { tr("Group &Video Call") } else { tr("&Video Call") };
+		entries.push(item(
+			MENU_ID_VOICE_CALL,
+			label_with_shortcut(s, voice, "voice_call"),
+			tr("Start a voice call with this conversation"),
+		));
+		entries.push(item(
+			MENU_ID_VIDEO_CALL,
+			label_with_shortcut(s, video, "video_call"),
+			tr("Start a video call with this conversation"),
+		));
+		entries.push(MenuEntry::Line);
 	}
-
-	menu.append(
+	entries.push(item(
 		MENU_ID_CREATE_CALL_LINK,
-		&crate::i18n::tr("&Create Call Link..."),
-		crate::i18n::tr("Make a link anyone can use to join a call"),
-		ItemKind::Normal,
-	);
-	menu.append(
-		MENU_ID_JOIN_CALL_LINK,
-		&crate::i18n::tr("&Join Call Link..."),
-		crate::i18n::tr("Join a call from a link someone shared"),
-		ItemKind::Normal,
-	);
+		tr("&Create Call Link..."),
+		tr("Make a link anyone can use to join a call"),
+	));
+	// You can't join another call while you're on one.
+	if !is_in_call(s) {
+		entries.push(item(
+			MENU_ID_JOIN_CALL_LINK,
+			tr("&Join Call Link..."),
+			tr("Join a call from a link someone shared"),
+		));
+	}
+	set_menu(menu_bar, MENU_ID_CREATE_CALL_LINK, entries);
 }
 
 /// Greys out what doesn't apply right now, and leaves out of the
@@ -1283,16 +1151,252 @@ fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 /// shortcut does nothing either, so this runs whenever the tab or the open
 /// chat changes, not only when a menu opens.
 pub(crate) fn refresh_menu_bar(s: &crate::AppState, frame: &Frame) {
+	fit_menu_bar(s, frame);
+	refresh_open_menu_bar(s, frame);
+}
+
+/// `refresh_menu_bar` without changing which menus the bar has, for while a
+/// menu is open.
+fn refresh_open_menu_bar(s: &crate::AppState, frame: &Frame) {
 	let Some(menu_bar) = frame.get_menu_bar() else { return };
-	fit_conversation_menu(s, &menu_bar);
-	fit_edit_menu(s, &menu_bar);
 	fit_view_menu(s, &menu_bar);
 	fit_calls_menu(s, &menu_bar);
 	let chat = conversation_menu_chat(s);
 	let list_shows_chats = !matches!(s.active_tab, 1 | 2 | 6);
 	for id in CONVERSATION_MENU_IDS {
 		let list_action = CHAT_LIST_ACTIONS.iter().any(|(action, _)| *action == id);
-		menu_bar.enable_item(id, chat.is_some() || (list_action && list_shows_chats));
+		if menu_bar.find_item_and_menu(id).is_some() {
+			menu_bar.enable_item(id, chat.is_some() || (list_action && list_shows_chats));
+		}
+	}
+}
+
+/// The hidden menu bar's Alt key, as Windows does it: a tap of Alt alone
+/// (pressed and let go with no other key) shows the bar and activates it,
+/// and it hides again once Windows leaves menu mode, whether by Escape, a
+/// command, a click elsewhere or Alt+Tab. An Alt shortcut never shows it.
+struct AltTap {
+	timer: Rc<Timer<Frame>>,
+	phase: Rc<std::cell::Cell<AltPhase>>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum AltPhase {
+	Idle,
+	Held { chord: bool },
+	Shown { entered: bool, ticks: u32 },
+}
+
+impl AltTap {
+	fn new(frame: Frame) -> Self {
+		let timer = Rc::new(Timer::new(&frame));
+		let phase = Rc::new(std::cell::Cell::new(AltPhase::Idle));
+		let (tick_phase, tick_timer) = (phase.clone(), timer.clone());
+		timer.on_tick(move |_| {
+			let next = match tick_phase.get() {
+				AltPhase::Held { .. } if alt_is_down() => return,
+				AltPhase::Held { chord: true } | AltPhase::Idle => AltPhase::Idle,
+				AltPhase::Held { chord: false } => {
+					set_menu_bar_visible(&frame, true);
+					enter_menu_bar(&frame);
+					AltPhase::Shown { entered: false, ticks: 0 }
+				}
+				AltPhase::Shown { entered, ticks } => {
+					if in_menu_mode() {
+						AltPhase::Shown { entered: true, ticks }
+					} else if entered || ticks > 20 {
+						set_menu_bar_visible(&frame, false);
+						AltPhase::Idle
+					} else {
+						AltPhase::Shown { entered, ticks: ticks + 1 }
+					}
+				}
+			};
+			tick_phase.set(next);
+			if next == AltPhase::Idle {
+				tick_timer.stop();
+			}
+		});
+		Self { timer, phase }
+	}
+
+	fn key_down(&self, key: &wxdragon::event::KeyboardEvent) {
+		let alt_alone = key.get_key_code() == Some(307) && !key.control_down() && !key.shift_down();
+		match self.phase.get() {
+			AltPhase::Idle if alt_alone => {
+				self.phase.set(AltPhase::Held { chord: false });
+				self.timer.start(30, false);
+			}
+			AltPhase::Held { .. } if !alt_alone => self.phase.set(AltPhase::Held { chord: true }),
+			_ => {}
+		}
+	}
+}
+
+#[cfg(target_os = "windows")]
+fn alt_is_down() -> bool {
+	use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
+	unsafe { GetAsyncKeyState(VK_MENU.0 as i32) < 0 }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn alt_is_down() -> bool {
+	false
+}
+
+/// Activates the menu bar the way letting go of Alt does.
+#[cfg(target_os = "windows")]
+fn enter_menu_bar(frame: &Frame) {
+	use windows::Win32::{
+		Foundation::{HWND, LPARAM, WPARAM},
+		UI::WindowsAndMessaging::{PostMessageW, SC_KEYMENU, WM_SYSCOMMAND},
+	};
+	let hwnd = HWND(frame.get_handle().cast());
+	unsafe {
+		let _ = PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(SC_KEYMENU as usize), LPARAM(0));
+	}
+}
+
+#[cfg(not(target_os = "windows"))]
+fn enter_menu_bar(_frame: &Frame) {}
+
+thread_local! {
+	/// The menu bar not on the window: the one with the Edit menu while no chat
+	/// is open, the one without it while one is.
+	static SPARE_MENU_BAR: std::cell::RefCell<Option<MenuBar>> = const { std::cell::RefCell::new(None) };
+	static EDIT_MENU_SHOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The window's menu bar, with the Edit menu or without it. Both are made
+/// once and swapped (wx only detaches a replaced menu bar, it doesn't free
+/// it), so opening a chat never rebuilds the menus.
+fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
+	let account_menu = Menu::builder()
+		.append_item(
+			MENU_ID_ACCOUNTS,
+			&default_menu_label(MENU_ID_ACCOUNTS),
+			crate::i18n::tr("Switch between, add and remove WhatsApp accounts"),
+		)
+		.append_item(
+			MENU_ID_BLOCKED_CONTACTS,
+			crate::i18n::tr("&Blocked Contacts..."),
+			crate::i18n::tr("See and change who you have blocked"),
+		)
+		.append_item(
+			MENU_ID_RECONNECT,
+			&default_menu_label(MENU_ID_RECONNECT),
+			crate::i18n::tr("Retry connecting to WhatsApp right away"),
+		)
+		.append_separator()
+		.append_item(MENU_ID_SETTINGS, &default_menu_label(MENU_ID_SETTINGS), crate::i18n::tr("Open settings"))
+		.append_item(
+			MENU_ID_LOGOUT,
+			crate::i18n::tr("&Log Out..."),
+			crate::i18n::tr("Log out of WhatsApp on this device"),
+		)
+		.append_separator()
+		.append_item(
+			MENU_ID_EXIT,
+			&default_menu_label(MENU_ID_EXIT),
+			crate::i18n::tr("Completely close whatSnap, remove from tray, and stop background backend"),
+		)
+		.build();
+
+	let edit_menu = Menu::builder().build();
+	for entry in edit_menu_entries() {
+		match entry {
+			MenuEntry::Item(id, label, help) => {
+				edit_menu.append(id, &label, &help, ItemKind::Normal);
+			}
+			MenuEntry::Line => edit_menu.append_separator(),
+		}
+	}
+
+	let mut view_builder = Menu::builder();
+	for &tab in tab_order {
+		let (id, help) = GO_MENU_ITEMS[tab];
+		view_builder = view_builder.append_item(id, &default_menu_label(id), crate::i18n::tr(help));
+	}
+	let view_menu = view_builder
+		.append_separator()
+		.append_item(
+			MENU_ID_SEARCH_GLOBAL,
+			crate::i18n::tr("Search &Chats\tCtrl+/"),
+			crate::i18n::tr("Search chats and messages"),
+		)
+		.append_item(
+			MENU_ID_MANAGE_LISTS,
+			crate::i18n::tr("Manage &Lists..."),
+			crate::i18n::tr("Make, rename or delete your chat lists"),
+		)
+		.build();
+
+	let call_menu = Menu::builder()
+		.append_item(
+			MENU_ID_CREATE_CALL_LINK,
+			crate::i18n::tr("&Create Call Link..."),
+			crate::i18n::tr("Make a link anyone can use to join a call"),
+		)
+		.append_item(
+			MENU_ID_JOIN_CALL_LINK,
+			crate::i18n::tr("&Join Call Link..."),
+			crate::i18n::tr("Join a call from a link someone shared"),
+		)
+		.build();
+
+	let help_menu = Menu::builder()
+		.append_item(
+			MENU_ID_HELP_USER_MANUAL,
+			&default_menu_label(MENU_ID_HELP_USER_MANUAL),
+			crate::i18n::tr("Read the whatSnap user manual"),
+		)
+		.append_separator()
+		.append_item(
+			MENU_ID_HELP_GITHUB,
+			crate::i18n::tr("View &GitHub Repository..."),
+			crate::i18n::tr("Open whatSnap's GitHub repository in your browser"),
+		)
+		.append_separator()
+		.append_item(
+			MENU_ID_CHECK_UPDATES,
+			crate::i18n::tr("Check for U&pdates..."),
+			crate::i18n::tr("See if a newer version of whatSnap is out"),
+		)
+		.append_item(
+			MENU_ID_HELP_ABOUT,
+			crate::i18n::tr("&About whatSnap"),
+			crate::i18n::tr("Information about whatSnap application"),
+		)
+		.build();
+
+	let mut bar = MenuBar::builder().append(account_menu, crate::i18n::tr("&Account"));
+	if with_edit {
+		bar = bar.append(edit_menu, crate::i18n::tr("&Edit"));
+	}
+	bar.append(view_menu, crate::i18n::tr("&View"))
+		.append(call_menu, crate::i18n::tr("Call&s"))
+		.append(help_menu, crate::i18n::tr("&Help"))
+		.build()
+}
+
+/// Shows the Edit menu only while a chat is open: its commands all work on
+/// the message box. Not while a menu is open, as that would pull the menu
+/// bar out from under it.
+fn fit_menu_bar(s: &crate::AppState, frame: &Frame) {
+	let want_edit = conversation_menu_chat(s).is_some();
+	if EDIT_MENU_SHOWN.with(|shown| shown.get()) == want_edit || in_menu_mode() {
+		return;
+	}
+	let Some(spare) = SPARE_MENU_BAR.with(|spare| spare.borrow_mut().take()) else { return };
+	let current = frame.get_menu_bar();
+	frame.set_menu_bar(spare);
+	SPARE_MENU_BAR.with(|slot| *slot.borrow_mut() = current);
+	EDIT_MENU_SHOWN.with(|shown| shown.set(want_edit));
+	// The changing menus of this bar were filled for the other one.
+	MENU_LAYOUTS.with(|l| l.borrow_mut().clear());
+	s.keymap.apply(frame);
+	if !s.settings.show_menu_bar {
+		set_menu_bar_visible(frame, false);
 	}
 }
 
@@ -1335,181 +1439,9 @@ pub fn build_main_window() -> WindowParts {
 	}
 
 	nav_panel.set_sizer(nav_sizer, true);
-	crate::ui::owner_draw::register_nav_panel(&nav_panel);
 
-	let account_menu = Menu::builder()
-		.append_item(MENU_ID_NEW_CHAT, &default_menu_label(MENU_ID_NEW_CHAT), crate::i18n::tr("Start a new chat"))
-		.append_item(MENU_ID_NEW_CONTACT, crate::i18n::tr("New &Contact..."), crate::i18n::tr("Save a new contact directly to WhatsApp"))
-		.append_item(MENU_ID_NEW_GROUP, &default_menu_label(MENU_ID_NEW_GROUP), crate::i18n::tr("Start a new group"))
-		.append_item(
-			MENU_ID_NEW_COMMUNITY,
-			crate::i18n::tr("New Comm&unity..."),
-			crate::i18n::tr("Start a community to bring groups together"),
-		)
-		.append_separator()
-		.append_item(
-			MENU_ID_PROFILE,
-			crate::i18n::tr("My Pro&file...\tCtrl+P"),
-			crate::i18n::tr("View or edit your profile name, about status, and photo"),
-		)
-		.append_item(
-			MENU_ID_ACCOUNTS,
-			&default_menu_label(MENU_ID_ACCOUNTS),
-			crate::i18n::tr("Switch between, add and remove WhatsApp accounts"),
-		)
-		.append_item(
-			MENU_ID_BLOCKED_CONTACTS,
-			crate::i18n::tr("&Blocked Contacts..."),
-			crate::i18n::tr("See and change who you have blocked"),
-		)
-		.append_item(
-			MENU_ID_RECONNECT,
-			&default_menu_label(MENU_ID_RECONNECT),
-			crate::i18n::tr("Retry connecting to WhatsApp right away"),
-		)
-		.append_separator()
-		.append_item(MENU_ID_SETTINGS, &default_menu_label(MENU_ID_SETTINGS), crate::i18n::tr("Open settings"))
-		.append_item(MENU_ID_LOGOUT, crate::i18n::tr("&Log Out..."), crate::i18n::tr("Log out of WhatsApp on this device"))
-		.append_separator()
-		.append_item(
-			MENU_ID_EXIT,
-			crate::i18n::tr("E&xit whatSnap\tCtrl+Q"),
-			crate::i18n::tr("Completely close whatSnap, remove from tray, and stop background backend"),
-		)
-		.build();
-
-	let edit_menu = Menu::builder()
-		.append_item(MENU_ID_UNDO, crate::i18n::tr("&Undo\tCtrl+Z"), crate::i18n::tr("Undo the last action"))
-		.append_item(MENU_ID_REDO, crate::i18n::tr("&Redo\tCtrl+Y"), crate::i18n::tr("Redo the last undone action"))
-		.append_separator()
-		.append_item(MENU_ID_CUT, crate::i18n::tr("Cu&t\tCtrl+X"), crate::i18n::tr("Cut selection to clipboard"))
-		.append_item(MENU_ID_COPY, crate::i18n::tr("&Copy\tCtrl+C"), crate::i18n::tr("Copy selection to clipboard"))
-		.append_item(MENU_ID_PASTE, crate::i18n::tr("&Paste\tCtrl+V"), crate::i18n::tr("Paste from clipboard"))
-		.append_item(MENU_ID_SELECT_ALL, crate::i18n::tr("Select &All\tCtrl+A"), crate::i18n::tr("Select all text"))
-		.build();
-
-	let mut view_builder = Menu::builder();
-	for &tab in &tab_order {
-		let (id, help) = GO_MENU_ITEMS[tab];
-		view_builder = view_builder.append_item(id, &default_menu_label(id), crate::i18n::tr(help));
-	}
-	let view_menu = view_builder
-		.append_separator()
-		.append_item(MENU_ID_SEARCH_GLOBAL, crate::i18n::tr("Search &Chats\tCtrl+/"), crate::i18n::tr("Search chats and messages"))
-		.append_item(
-			MENU_ID_MANAGE_LISTS,
-			crate::i18n::tr("Manage &Lists..."),
-			crate::i18n::tr("Make, rename or delete your chat lists"),
-		)
-		.append_separator()
-		.append_item(
-			MENU_ID_TOGGLE_NAV,
-			crate::i18n::tr("&Hide Navigation Panel\tF4"),
-			crate::i18n::tr("Show or hide the main navigation sidebar"),
-		)
-		.build();
-
-	let chat_menu = Menu::builder()
-		.append_item(MENU_ID_PIN_CHAT, crate::i18n::tr("&Pin Chat\tCtrl+Shift+P"), crate::i18n::tr("Pin or unpin the selected chat"))
-		.append_item(MENU_ID_ARCHIVE_CHAT, crate::i18n::tr("&Archive Chat\tCtrl+Shift+E"), crate::i18n::tr("Archive or unarchive the selected chat"))
-		.append_item(MENU_ID_MUTE_CHAT, crate::i18n::tr("&Mute Chat..."), crate::i18n::tr("Mute or unmute the selected chat"))
-		.append_item(MENU_ID_LOCK_CHAT, crate::i18n::tr("&Lock Chat\tCtrl+L"), crate::i18n::tr("Lock or unlock the selected chat"))
-		.append_item(MENU_ID_MARK_UNREAD, crate::i18n::tr("Mark as &Unread\tCtrl+Shift+U"), crate::i18n::tr("Toggle read/unread on the selected chat"))
-		.build();
-
-	let call_menu = Menu::builder()
-		.append_item(
-			MENU_ID_CREATE_CALL_LINK,
-			crate::i18n::tr("&Create Call Link..."),
-			crate::i18n::tr("Make a link anyone can use to join a call"),
-		)
-		.append_item(
-			MENU_ID_JOIN_CALL_LINK,
-			crate::i18n::tr("&Join Call Link..."),
-			crate::i18n::tr("Join a call from a link someone shared"),
-		)
-		.build();
-
-	let help_menu = Menu::builder()
-		.append_item(
-			MENU_ID_HELP_USER_MANUAL,
-			&default_menu_label(MENU_ID_HELP_USER_MANUAL),
-			crate::i18n::tr("Open the comprehensive whatSnap user guide and documentation"),
-		)
-		.append_item(
-			MENU_ID_HELP_KEYBOARD_SHORTCUTS,
-			&default_menu_label(MENU_ID_HELP_KEYBOARD_SHORTCUTS),
-			crate::i18n::tr("View and customize keyboard shortcuts"),
-		)
-		.append_item(
-			MENU_ID_HELP_RELEASES,
-			crate::i18n::tr("&What's New / Release Notes..."),
-			crate::i18n::tr("View the latest release notes and changelog on GitHub"),
-		)
-		.append_separator()
-		.append_item(
-			MENU_ID_HELP_ISSUES,
-			crate::i18n::tr("Report an &Issue / Bug (GitHub)..."),
-			crate::i18n::tr("Open whatSnap issue tracker on GitHub in your browser"),
-		)
-		.append_item(
-			MENU_ID_HELP_FEATURE_REQUEST,
-			crate::i18n::tr("Request a &Feature (GitHub)..."),
-			crate::i18n::tr("Suggest a new idea or feature on GitHub"),
-		)
-		.append_item(
-			MENU_ID_HELP_DISCUSSIONS,
-			crate::i18n::tr("Community &Discussions (GitHub)..."),
-			crate::i18n::tr("Join whatSnap community discussions and ask questions"),
-		)
-		.append_item(
-			MENU_ID_HELP_GITHUB,
-			crate::i18n::tr("whatSnap on &GitHub (Source Code)..."),
-			crate::i18n::tr("Visit whatSnap official GitHub repository"),
-		)
-		.append_separator()
-		.append_item(
-			MENU_ID_HELP_COPY_DIAGNOSTICS,
-			crate::i18n::tr("&Copy System & Diagnostic Info"),
-			crate::i18n::tr("Copy version, operating system, and paths to clipboard for easy bug reporting"),
-		)
-		.append_item(
-			MENU_ID_HELP_LOGS,
-			crate::i18n::tr("Open &Logs Folder..."),
-			crate::i18n::tr("Open the application logs folder in File Explorer for diagnostics"),
-		)
-		.append_item(
-			MENU_ID_HELP_DATA_DIR,
-			crate::i18n::tr("Open Da&ta Folder..."),
-			crate::i18n::tr("Open the whatSnap application data folder in File Explorer"),
-		)
-		.append_item(
-			MENU_ID_HELP_VIEW_CRASH_LOG,
-			crate::i18n::tr("View Latest C&rash Log..."),
-			crate::i18n::tr("Open the latest crash or error log file in Notepad"),
-		)
-		.append_separator()
-		.append_item(
-			MENU_ID_CHECK_UPDATES,
-			crate::i18n::tr("Check for U&pdates..."),
-			crate::i18n::tr("See if a newer version of whatSnap is out"),
-		)
-		.append_item(
-			MENU_ID_HELP_ABOUT,
-			crate::i18n::tr("&About whatSnap"),
-			crate::i18n::tr("Information about whatSnap application"),
-		)
-		.build();
-
-	let menu_bar = MenuBar::builder()
-		.append(account_menu, crate::i18n::tr("&Account"))
-		.append(edit_menu, crate::i18n::tr("&Edit"))
-		.append(view_menu, crate::i18n::tr("&View"))
-		.append(chat_menu, crate::i18n::tr("&Chat"))
-		.append(call_menu, crate::i18n::tr("Call&s"))
-		.append(help_menu, crate::i18n::tr("&Help"))
-		.build();
-	frame.set_menu_bar(menu_bar);
+	frame.set_menu_bar(build_menu_bar(&tab_order, false));
+	SPARE_MENU_BAR.with(|spare| *spare.borrow_mut() = Some(build_menu_bar(&tab_order, true)));
 
 	let saved_settings = crate::settings::Settings::load();
 	if !saved_settings.show_menu_bar {
@@ -1629,6 +1561,7 @@ pub fn build_main_window() -> WindowParts {
 	let pairing_dialog = login_panel;
 
 	let new_conv_dialog = crate::ui::dialogs::new_conversation::build_new_conversation_dialog(&frame);
+	let new_conv_contacts_timer = Rc::new(Timer::new(&new_conv_dialog.dialog));
 	let new_contact_dialog = crate::ui::dialogs::new_contact::build_new_contact_dialog(&frame);
 	let poll_dialog = crate::ui::dialogs::poll_dialog::build_poll_dialog(&frame);
 	let new_group_dialog = crate::ui::dialogs::new_group::build_new_group_dialog(&frame);
@@ -1701,6 +1634,7 @@ pub fn build_main_window() -> WindowParts {
 		pairing_cancel_btn,
 		pairing_panel,
 		new_conv_dialog,
+		new_conv_contacts_timer,
 		new_contact_dialog,
 		poll_dialog,
 		new_group_dialog,
@@ -2154,6 +2088,13 @@ pub fn bind_input_handlers(
 		let _ = tx_new_contact_form.send(UiCommand::OpenNewContactForm);
 	});
 
+	let tx_community_from_new_conv = ui_tx.clone();
+	let new_conv_dlg_for_community = parts.new_conv_dialog.dialog;
+	parts.new_conv_dialog.new_community_btn.on_click(move |_| {
+		new_conv_dlg_for_community.end_modal(0);
+		let _ = tx_community_from_new_conv.send(UiCommand::NewCommunity);
+	});
+
 	let new_conv_dlg_for_meta_ai = parts.new_conv_dialog.dialog;
 	let tx_meta_ai = ui_tx.clone();
 	parts.new_conv_dialog.message_meta_ai_btn.on_click(move |_| {
@@ -2161,22 +2102,44 @@ pub fn bind_input_handlers(
 		let _ = tx_meta_ai.send(UiCommand::OpenChatByJid(crate::types::META_AI_JID.to_string()));
 	});
 
-	let tx_picker_filter = ui_tx.clone();
+	let timer_new_conv = parts.new_conv_contacts_timer.clone();
 	let picker_search_field = parts.new_conv_dialog.search_field;
 	picker_search_field.on_text_changed(move |_| {
-		let query = picker_search_field.get_value();
-		let _ = tx_picker_filter.send(UiCommand::FilterContactPicker(query));
+		timer_new_conv.stop();
+		timer_new_conv.start(200, true);
 	});
 
-	// Enter in the search field jumps straight to the top match, so picking
-	// a contact never requires touching the results list at all.
+	let timer_for_tick = parts.new_conv_contacts_timer.clone();
+	let search_field_for_tick = parts.new_conv_dialog.search_field;
+	let tx_filter_on_tick = ui_tx.clone();
+	timer_for_tick.on_tick(move |_| {
+		let query = search_field_for_tick.get_value();
+		let _ = tx_filter_on_tick.send(UiCommand::FilterContactPicker(query));
+	});
+
+	let picker_dialog_esc_search = parts.new_conv_dialog.dialog;
 	let tx_picker_select_from_search = ui_tx.clone();
 	let picker_results_list_from_search = parts.new_conv_dialog.results_list;
 	picker_search_field.on_key_down(move |event| {
 		if let WindowEventData::Keyboard(ref key_event) = event {
 			let code = key_event.get_key_code();
+			if keys::is_escape(code) {
+				picker_dialog_esc_search.end_modal(0);
+				event.skip(false);
+				return;
+			}
+			// Down Arrow moves focus directly into results list
+			if keys::is_down(code) && picker_results_list_from_search.get_count() > 0 {
+				picker_results_list_from_search.set_focus();
+				if picker_results_list_from_search.get_selection().is_none() {
+					picker_results_list_from_search.set_selection(0, true);
+				}
+				event.skip(false);
+				return;
+			}
 			if keys::is_enter(code) && picker_results_list_from_search.get_count() > 0 {
-				let _ = tx_picker_select_from_search.send(UiCommand::SelectContactPickerResult(0));
+				let sel = picker_results_list_from_search.get_selection().unwrap_or(0);
+				let _ = tx_picker_select_from_search.send(UiCommand::SelectContactPickerResult(sel as usize));
 				event.skip(false);
 				return;
 			}
@@ -2194,16 +2157,32 @@ pub fn bind_input_handlers(
 
 	let tx_picker_select_key = ui_tx.clone();
 	let picker_results_list_key = parts.new_conv_dialog.results_list;
+	let search_field_up = parts.new_conv_dialog.search_field;
 	let picker_dialog_esc = parts.new_conv_dialog.dialog;
-	// Plain Enter on a ListBox row never reaches on_key_down here - this
-	// dialog's IsDialogMessage handling takes it for the default button (only
-	// Alt+Enter got through) - which is what on_enter's key-up half is for.
 	keys::on_enter(&picker_results_list_key, Rc::default(), move || {
 		if let Some(idx) = picker_results_list_key.get_selection() {
 			let _ = tx_picker_select_key.send(UiCommand::SelectContactPickerResult(idx as usize));
 		}
 	});
-	picker_results_list_key.on_key_down(keys::escape_cancels(picker_dialog_esc));
+	picker_results_list_key.on_key_down(move |event| {
+		if let WindowEventData::Keyboard(ref key_event) = event {
+			let code = key_event.get_key_code();
+			if keys::is_up(code) {
+				// Up Arrow returns to search field from top
+				if picker_results_list_key.get_selection().unwrap_or(0) == 0 {
+					search_field_up.set_focus();
+					event.skip(false);
+					return;
+				}
+			}
+			if keys::is_escape(code) {
+				picker_dialog_esc.end_modal(0);
+				event.skip(false);
+				return;
+			}
+		}
+		event.skip(true);
+	});
 
 	let tx_conv_data = ui_tx.clone();
 	parts.conversations_parts.conv_data_btn.on_click(move |_| {
@@ -2229,6 +2208,19 @@ pub fn bind_input_handlers(
 	let tx_join_call = ui_tx.clone();
 	parts.conversations_parts.join_call_btn.on_click(move |_| {
 		let _ = tx_join_call.send(UiCommand::JoinGroupCall(None));
+	});
+
+	let tx_conv_menu = ui_tx.clone();
+	let state_conv_menu = state.clone();
+	let frame_conv_menu = parts.frame;
+	let conv_menu_btn_ref = parts.conversations_parts.conv_menu_btn;
+	parts.conversations_parts.conv_menu_btn.on_click(move |_| {
+		crate::ui_commands::chat_list::show_chat_overflow_menu(
+			conv_menu_btn_ref,
+			frame_conv_menu,
+			&state_conv_menu,
+			&tx_conv_menu,
+		);
 	});
 
 	let tx_create_link = ui_tx.clone();
@@ -2557,11 +2549,7 @@ pub fn bind_input_handlers(
 	parts.conversation_data_dialog.delete_contact_btn.on_click(move |_| {
 		let _ = tx_delete_contact.send(UiCommand::DeleteContact);
 	});
-	let tx_info_privacy = ui_tx.clone();
-	parts.conversation_data_dialog.chat_privacy_btn.on_click(move |_| {
-		let _ = tx_info_privacy.send(UiCommand::ShowChatPrivacy);
-	});
-
+	// chat_privacy_btn is the overview's privacy button, which `wire` handles.
 	crate::ui::chat_overview::wire(&parts, &state, &ui_tx);
 
 	let conv_data_dialog_back = parts.conversation_data_dialog.dialog;
@@ -2964,10 +2952,6 @@ pub fn bind_input_handlers(
 	let return_pane_for_menu = return_pane.clone();
 	let return_spot_for_menu = return_spot.clone();
 	let frame_for_menu = parts.frame;
-	let nav_panel_for_menu = parts.nav_panel;
-	let main_panel_for_menu = parts.main_panel;
-	let settings_dialog_for_menu = parts.settings_dialog.dialog;
-	let notebook_for_menu = parts.settings_dialog.notebook;
 	parts.frame.on_menu_selected(move |evt| {
 		let id = evt.get_id();
 		// Belt and braces for the greying out: never act on a chat that
@@ -3194,200 +3178,52 @@ pub fn bind_input_handlers(
 					}
 				}
 			}
-		} else if id == MENU_ID_PROFILE {
-			if !settings_dialog_for_menu.is_shown() {
-				unsafe {
-					wxdragon::ffi::wxd_Window_PostMenuCommand(
-						frame_for_menu.handle_ptr() as *mut wxdragon::ffi::wxd_Window_t,
-						MENU_ID_SETTINGS,
-					);
-				}
-			}
-			notebook_for_menu.set_selection(5);
 		} else if id == MENU_ID_NEW_CONTACT {
 			let _ = tx_chat_menu.send(UiCommand::OpenNewContactForm);
-		} else if id == MENU_ID_CLOSE_CHAT {
-			let _ = tx_chat_menu.send(UiCommand::CloseConversation);
 		} else if id == MENU_ID_EXIT {
 			let _ = tx_chat_menu.send(UiCommand::ExitApp);
-		} else if id == MENU_ID_UNDO || id == MENU_ID_REDO || id == MENU_ID_CUT || id == MENU_ID_COPY || id == MENU_ID_PASTE || id == MENU_ID_SELECT_ALL {
-			#[cfg(target_os = "windows")]
-			{
-				use windows::Win32::{
-					Foundation::{LPARAM, WPARAM},
-					UI::{
-						Controls::EM_SETSEL,
-						Input::KeyboardAndMouse::GetFocus,
-						WindowsAndMessaging::{SendMessageW, WM_COPY, WM_CUT, WM_PASTE, WM_UNDO, WM_USER},
-					},
-				};
-				const EM_REDO: u32 = WM_USER + 84;
-				let focused = unsafe { GetFocus() };
-				if !focused.0.is_null() {
-					let (msg, wparam, lparam) = match id {
-						MENU_ID_UNDO => (WM_UNDO, Some(WPARAM(0)), Some(LPARAM(0))),
-						MENU_ID_REDO => (EM_REDO, Some(WPARAM(0)), Some(LPARAM(0))),
-						MENU_ID_CUT => (WM_CUT, Some(WPARAM(0)), Some(LPARAM(0))),
-						MENU_ID_COPY => (WM_COPY, Some(WPARAM(0)), Some(LPARAM(0))),
-						MENU_ID_PASTE => (WM_PASTE, Some(WPARAM(0)), Some(LPARAM(0))),
-						MENU_ID_SELECT_ALL => (EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1))),
-						_ => unreachable!(),
-					};
-					unsafe {
-						SendMessageW(focused, msg, wparam, lparam);
-					}
-				}
-			}
+		} else if id == MENU_ID_BOLD && !msg_field_for_menu.is_shown() {
+			crate::platform::announce::announce(
+				msgs_announcer_for_menu,
+				crate::i18n::tr("This chat has no message box."),
+			);
 		} else if id == MENU_ID_BOLD {
 			let said = toggle_format(&msg_field_for_menu, "*", "Bold");
 			crate::platform::announce::announce(msgs_announcer_for_menu, &said);
+		} else if id == MENU_ID_ITALIC && !msg_field_for_menu.is_shown() {
+			crate::platform::announce::announce(
+				msgs_announcer_for_menu,
+				crate::i18n::tr("This chat has no message box."),
+			);
 		} else if id == MENU_ID_ITALIC {
 			let said = toggle_format(&msg_field_for_menu, "_", "Italic");
 			crate::platform::announce::announce(msgs_announcer_for_menu, &said);
+		} else if id == MENU_ID_STRIKETHROUGH && !msg_field_for_menu.is_shown() {
+			crate::platform::announce::announce(
+				msgs_announcer_for_menu,
+				crate::i18n::tr("This chat has no message box."),
+			);
 		} else if id == MENU_ID_STRIKETHROUGH {
 			let said = toggle_format(&msg_field_for_menu, "~", "Strikethrough");
 			crate::platform::announce::announce(msgs_announcer_for_menu, &said);
+		} else if id == MENU_ID_INLINE_CODE && !msg_field_for_menu.is_shown() {
+			crate::platform::announce::announce(
+				msgs_announcer_for_menu,
+				crate::i18n::tr("This chat has no message box."),
+			);
 		} else if id == MENU_ID_INLINE_CODE {
 			let said = toggle_format(&msg_field_for_menu, "`", "Inline code");
 			crate::platform::announce::announce(msgs_announcer_for_menu, &said);
-		} else if id == MENU_ID_CLEAR_COMPOSER {
-			msg_field_for_menu.set_value("");
-			crate::platform::announce::announce(msgs_announcer_for_menu, &crate::i18n::tr("Message box cleared"));
-		} else if id == MENU_ID_TOGGLE_NAV {
-			let shown = nav_panel_for_menu.is_shown();
-			nav_panel_for_menu.show(!shown);
-			main_panel_for_menu.layout();
-			refresh_menu_bar(&state_chat_menu.borrow(), &frame_for_menu);
-			crate::platform::announce::announce(
-				msgs_announcer_for_menu,
-				crate::i18n::tr(if !shown { "Navigation panel shown" } else { "Navigation panel hidden" }),
-			);
-		} else if id == MENU_ID_CLEAR_CHAT {
-			let s = state_chat_menu.borrow();
-			let Some(jid) = s.selected_chat.clone() else { return };
-			let chat_name = s.contacts.get(&jid).cloned().unwrap_or_else(|| jid.clone());
-			drop(s);
-			let prompt = crate::i18n::tr_fmt(
-				"Delete all messages in the chat with {}? The chat itself will stay in your list.",
-				&[&chat_name],
-			);
-			let dialog = MessageDialog::builder(&frame_for_menu, &prompt, crate::i18n::tr("Confirm Clear Chat"))
-				.with_style(MessageDialogStyle::OK | MessageDialogStyle::Cancel | MessageDialogStyle::IconQuestion)
-				.build();
-			if dialog.show_modal() == wxdragon::id::ID_OK {
-				let _ = tx_chat_menu.send(UiCommand::ClearChat { jid });
-			}
-		} else if id == MENU_ID_LEAVE_GROUP {
-			let s = state_chat_menu.borrow();
-			let Some(jid) = s.selected_chat.clone() else { return };
-			let chat_name = s.contacts.get(&jid).cloned().unwrap_or_else(|| jid.clone());
-			drop(s);
-			let prompt = crate::i18n::tr_fmt("Are you sure you want to leave {}?", &[&chat_name]);
-			let dialog = MessageDialog::builder(&frame_for_menu, &prompt, crate::i18n::tr("Leave Group"))
-				.with_style(MessageDialogStyle::OK | MessageDialogStyle::Cancel | MessageDialogStyle::IconQuestion)
-				.build();
-			if dialog.show_modal() == wxdragon::id::ID_OK {
-				let _ = tx_chat_menu.send(UiCommand::LeaveGroup { jid });
-			}
-		} else if id == MENU_ID_DELETE_CHAT {
-			let s = state_chat_menu.borrow();
-			let Some(jid) = s.selected_chat.clone() else { return };
-			let chat_name = s.contacts.get(&jid).cloned().unwrap_or_else(|| jid.clone());
-			drop(s);
-			let prompt = crate::i18n::tr_fmt("Delete the chat with {}?", &[&chat_name]);
-			let dialog = MessageDialog::builder(&frame_for_menu, &prompt, crate::i18n::tr("Confirm Delete Chat"))
-				.with_style(MessageDialogStyle::OK | MessageDialogStyle::Cancel | MessageDialogStyle::IconQuestion)
-				.build();
-			if dialog.show_modal() == wxdragon::id::ID_OK {
-				let _ = tx_chat_menu.send(UiCommand::DeleteChat { jid });
-			}
 		} else if id == MENU_ID_HELP_USER_MANUAL {
-			let mut opened = false;
-			if let Ok(exe_path) = std::env::current_exe() {
-				if let Some(parent) = exe_path.parent() {
-					let html = parent.join("readme.html");
-					if html.exists() {
-						crate::platform::shell_open::open_url(&format!("file:///{}", html.display().to_string().replace('\\', "/")));
-						opened = true;
-					} else {
-						let doc_md = parent.join("doc").join("readme.md");
-						if doc_md.exists() {
-							crate::platform::shell_open::open_url(&format!("file:///{}", doc_md.display().to_string().replace('\\', "/")));
-							opened = true;
-						}
-					}
-				}
-			}
-			if !opened {
-				if let Ok(cwd) = std::env::current_dir() {
-					let doc_md = cwd.join("doc").join("readme.md");
-					if doc_md.exists() {
-						crate::platform::shell_open::open_url(&format!("file:///{}", doc_md.display().to_string().replace('\\', "/")));
-						opened = true;
-					}
-				}
-			}
-			if !opened {
-				crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatSnap/blob/master/doc/readme.md");
-			}
-		} else if id == MENU_ID_HELP_KEYBOARD_SHORTCUTS {
-			let current = (*state_chat_menu.borrow().keymap).clone();
-			if let Some(updated) = wx_utils::shortcuts::prompt_for_shortcuts(&frame_for_menu, &current) {
-				state_chat_menu.borrow_mut().keymap = std::rc::Rc::new(updated.clone());
-				state_chat_menu.borrow_mut().settings.shortcuts = updated.saved();
-				state_chat_menu.borrow().settings.save();
-				updated.apply(&frame_for_menu);
-			}
-		} else if id == MENU_ID_HELP_RELEASES {
-			crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatsnap/releases");
-		} else if id == MENU_ID_HELP_LOGS {
-			let log_dir = crate::platform::paths::log_dir();
-			let _ = std::process::Command::new("explorer").arg(&log_dir).spawn();
-		} else if id == MENU_ID_HELP_DATA_DIR {
-			let app_dir = crate::platform::paths::app_data_dir();
-			let _ = std::process::Command::new("explorer").arg(&app_dir).spawn();
-		} else if id == MENU_ID_HELP_ISSUES {
-			crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatsnap/issues");
-		} else if id == MENU_ID_HELP_FEATURE_REQUEST {
-			crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatsnap/issues/new");
-		} else if id == MENU_ID_HELP_DISCUSSIONS {
-			crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatsnap/discussions");
+			crate::ui::user_manual::show(msgs_announcer_for_menu);
 		} else if id == MENU_ID_HELP_GITHUB {
 			crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatsnap");
-		} else if id == MENU_ID_HELP_COPY_DIAGNOSTICS {
-			let version = env!("CARGO_PKG_VERSION");
-			let os = std::env::consts::OS;
-			let arch = std::env::consts::ARCH;
-			let log_dir = crate::platform::paths::log_dir();
-			let data_dir = crate::platform::paths::app_data_dir();
-			let diag = format!(
-				"### whatSnap Diagnostic Information\n- **Version:** {}\n- **OS:** {}\n- **Architecture:** {}\n- **Logs Folder:** `{}`\n- **Data Folder:** `{}`\n",
-				version, os, arch, log_dir.display(), data_dir.display()
-			);
-			crate::platform::clipboard::copy_text(&diag);
-			crate::platform::announce::announce(msgs_announcer_for_menu, &crate::i18n::tr("System and diagnostic information copied to clipboard"));
-		} else if id == MENU_ID_HELP_VIEW_CRASH_LOG {
-			let log_dir = crate::platform::paths::log_dir();
-			let crash_file = log_dir.join("crash.log");
-			let panic_file = log_dir.join("panic.log");
-			let target = if crash_file.exists() {
-				Some(crash_file)
-			} else if panic_file.exists() {
-				Some(panic_file)
-			} else {
-				None
-			};
-			if let Some(target) = target {
-				let _ = std::process::Command::new("notepad").arg(&target).spawn();
-			} else {
-				crate::platform::announce::announce(msgs_announcer_for_menu, &crate::i18n::tr("No crash logs found. whatSnap is operating normally."));
-			}
 		} else if id == MENU_ID_HELP_ABOUT {
 			let version = env!("CARGO_PKG_VERSION");
 			let os = std::env::consts::OS;
 			let arch = std::env::consts::ARCH;
 			let info = format!(
-				"whatSnap v{} ({}-{})\n\nA fast, lightweight, and accessible WhatsApp companion client for Windows.\n\nRepository:\nhttps://github.com/aryanchoudharypro/whatsnap\n\nIssue Tracker:\nhttps://github.com/aryanchoudharypro/whatsnap/issues\n\nUser Documentation:\nhttps://github.com/aryanchoudharypro/whatSnap/blob/master/doc/readme.md",
+				"whatSnap v{} ({}-{})\n\nA fast, lightweight, and accessible WhatsApp companion client for Windows.\n\nRepository:\nhttps://github.com/aryanchoudharypro/whatsnap\n\nIssue Tracker:\nhttps://github.com/aryanchoudharypro/whatsnap/issues\n\nPress F1 to read the user manual.",
 				version, os, arch
 			);
 			MessageDialog::builder(&frame_for_menu, &info, crate::i18n::tr("About whatSnap"))
@@ -3395,24 +3231,28 @@ pub fn bind_input_handlers(
 				.build()
 				.show_modal();
 		}
-		if !state_chat_menu.borrow().settings.show_menu_bar {
-			set_menu_bar_visible(&frame_for_menu, false);
-		}
 	});
 
 	let tx_voice_keys = ui_tx.clone();
 	let state_voice_keys = state.clone();
 	let frame_voice_keys = parts.frame;
+	let alt_tap = AltTap::new(parts.frame);
 	let attach_key_btn = parts.conversations_parts.add_attachment_btn;
 	parts.frame.on_char_hook(move |event| {
 		if let WindowEventData::Keyboard(ref key_event) = event {
-			if key_event.control_down() && matches!(key_event.get_key_code(), Some(81 | 113)) {
-				let _ = tx_voice_keys.send(UiCommand::ExitApp);
+			if !state_voice_keys.borrow().settings.show_menu_bar {
+				alt_tap.key_down(key_event);
+			}
+			let chat_command = unbound_shortcut(&state_voice_keys.borrow(), key_event, &frame_voice_keys);
+			if let Some(id) = chat_command {
+				unsafe {
+					wxdragon::ffi::wxd_Window_PostMenuCommand(
+						frame_voice_keys.handle_ptr() as *mut wxdragon::ffi::wxd_Window_t,
+						id,
+					);
+				}
 				event.skip(false);
 				return;
-			}
-			if !state_voice_keys.borrow().settings.show_menu_bar && key_event.alt_down() {
-				set_menu_bar_visible(&frame_voice_keys, true);
 			}
 			let keymap = state_voice_keys.borrow().keymap.clone();
 			let command = if keymap.is_pressed(voice::START_RECORDING, key_event) {
@@ -3654,6 +3494,7 @@ pub fn bind_input_handlers(
 
 		let keymap = crate::keymap::Keymap::from_saved(&s.settings.shortcuts);
 		keymap.apply(&frame_restore);
+		forget_menu_layouts();
 		shortcut_buttons_restore.apply(&keymap);
 		s.keymap = std::rc::Rc::new(keymap);
 		pending_shortcuts_restore.borrow_mut().take();
@@ -3749,6 +3590,22 @@ pub fn bind_input_handlers(
 		let _ = tx_status_privacy_settings.send(UiCommand::OpenStatusPrivacy);
 	});
 
+	let chat_lock_check = parts.settings_dialog.chat_lock_always_show_sidebar_check;
+	let settings_dialog_lock = parts.settings_dialog.dialog;
+	chat_lock_check.on_toggled(move |event| {
+		if event.is_checked() {
+			let question = crate::i18n::tr(
+				"Enabling this will keep the Locked Chats button permanently visible in the sidebar on this PC, even when hidden on your phone.\n\nAnyone who can see this screen will know you have locked chats (though opening them will still require your Secret Code or Windows Hello).\n\nDo you want to show the button on this PC?",
+			);
+			let confirm = MessageDialog::builder(&settings_dialog_lock, &question, crate::i18n::tr("Show Locked Chats Button"))
+				.with_style(MessageDialogStyle::YesNo | MessageDialogStyle::IconQuestion)
+				.build();
+			if confirm.show_modal() != wxdragon::id::ID_YES {
+				chat_lock_check.set_value(false);
+			}
+		}
+	});
+
 	let settings_dialog_ok = parts.settings_dialog.dialog;
 	let sounds_check_ok = parts.settings_dialog.sounds_check;
 	let notifications_check_ok = parts.settings_dialog.notifications_check;
@@ -3811,6 +3668,7 @@ pub fn bind_input_handlers(
 		}
 		if let Some(keymap) = pending_shortcuts.borrow_mut().take() {
 			keymap.apply(&frame_shortcuts_save);
+			forget_menu_layouts();
 			shortcut_buttons_save.apply(&keymap);
 			s.settings.shortcuts = keymap.saved();
 			s.keymap = Rc::new(keymap);
@@ -5008,8 +4866,8 @@ pub fn bind_input_handlers(
 			return;
 		}
 		let mins = s.settings.chat_lock_auto_lock_mins;
-		let idle = mins > 0
-			&& s.chat_lock_last_activity.elapsed() >= std::time::Duration::from_secs(u64::from(mins) * 60);
+		let idle =
+			mins > 0 && s.chat_lock_last_activity.elapsed() >= std::time::Duration::from_secs(u64::from(mins) * 60);
 		let minimized = s.settings.chat_lock_on_minimize && frame_chat_lock_timer.is_iconized();
 		if idle || minimized {
 			drop(s);
@@ -5094,9 +4952,27 @@ pub fn bind_input_handlers(
 
 	let state_menu_open = state.clone();
 	let frame_menu_open = parts.frame;
+	// Menu changes are put off while a menu is open (see set_menu and
+	// fit_menu_bar); once the menus close, bring the bar up to date.
+	let catch_up = Rc::new(Timer::new(&parts.frame));
+	let (state_catch_up, frame_catch_up, timer_catch_up) = (state.clone(), parts.frame, catch_up.clone());
+	catch_up.on_tick(move |_| {
+		if in_menu_mode() {
+			return;
+		}
+		timer_catch_up.stop();
+		if let Ok(s) = state_catch_up.try_borrow() {
+			refresh_menu_bar(&s, &frame_catch_up);
+		}
+	});
+	parts.frame.on_menu_closed(move |_| {
+		catch_up.start(100, false);
+	});
 	parts.frame.on_menu_opened(move |_| {
 		if let Ok(s) = state_menu_open.try_borrow() {
-			refresh_menu_bar(&s, &frame_menu_open);
+			FILLING_OPENED_MENU.with(|f| f.set(true));
+			refresh_open_menu_bar(&s, &frame_menu_open);
+			FILLING_OPENED_MENU.with(|f| f.set(false));
 		}
 	});
 
@@ -5876,7 +5752,74 @@ pub fn bind_input_handlers(
 				}
 				_ => None,
 			});
+			let can_star_msg = match display_item {
+				Some(whatsnap::DisplayItem::Single(ref m)) => crate::ui_commands::selection::can_star(&chat_jid, m),
+				Some(whatsnap::DisplayItem::Album { ref messages, .. }) => {
+					!messages.is_empty()
+						&& messages.iter().all(|m| crate::ui_commands::selection::can_star(&chat_jid, m))
+				}
+				_ => false,
+			};
+			let links = match display_item.as_ref() {
+				Some(whatsnap::DisplayItem::Single(m)) if !is_deleted => m.links(),
+				_ => Vec::new(),
+			};
+			let reaction_details = match display_item.as_ref() {
+				Some(whatsnap::DisplayItem::Single(m)) if !is_channel_chat => m.reaction_details(),
+				_ => Vec::new(),
+			};
+
 			let mut menu_builder = Menu::builder();
+
+			let can_reply = !is_deleted && (!is_channel_chat || can_post_in_channel);
+			if can_reply {
+				menu_builder =
+					menu_builder.append_item(reply_id, crate::i18n::tr("&Reply"), crate::i18n::tr("Reply to message"));
+			}
+			if !is_deleted {
+				menu_builder = menu_builder.append_item(
+					react_dialog_id,
+					crate::i18n::tr("&React..."),
+					crate::i18n::tr("React to message"),
+				);
+			}
+			if !is_deleted {
+				menu_builder = menu_builder.append_item(
+					forward_id,
+					crate::i18n::tr("&Forward..."),
+					crate::i18n::tr("Forward message to another contact"),
+				);
+			}
+			if can_star_msg {
+				let is_album = matches!(display_item, Some(whatsnap::DisplayItem::Album { .. }));
+				let star_label = match (is_album, is_starred) {
+					(true, true) => crate::i18n::tr("&Unstar all"),
+					(true, false) => crate::i18n::tr("&Star all"),
+					(false, true) => crate::i18n::tr("&Unstar"),
+					(false, false) => crate::i18n::tr("&Star"),
+				};
+				menu_builder =
+					menu_builder.append_item(star_id, star_label, crate::i18n::tr("Star or unstar this message"));
+			}
+			menu_builder = menu_builder.append_item(
+				copy_id,
+				crate::i18n::tr("&Copy	Ctrl+C"),
+				crate::i18n::tr("Copy message text or file to clipboard"),
+			);
+			if !links.is_empty() {
+				menu_builder = menu_builder.append_item(
+					copy_link_id,
+					crate::i18n::tr(if links.len() == 1 { "Copy &Link" } else { "Copy &Link..." }),
+					crate::i18n::tr("Copy a link in this message to the clipboard"),
+				);
+			}
+			if is_photo_album && !is_deleted {
+				menu_builder = menu_builder.append_item(
+					copy_all_id,
+					crate::i18n::tr("Copy all p&hotos"),
+					crate::i18n::tr("Copy all photos to clipboard"),
+				);
+			}
 			if let Some(msg) = &media_message {
 				if msg.is_media_downloaded() {
 					menu_builder = menu_builder
@@ -5894,26 +5837,13 @@ pub fn bind_input_handlers(
 					);
 				}
 			}
-			menu_builder = menu_builder.append_item(
-				copy_id,
-				crate::i18n::tr("&Copy	Ctrl+C"),
-				crate::i18n::tr("Copy message text or file to clipboard"),
-			);
-			let links = match display_item.as_ref() {
-				Some(whatsnap::DisplayItem::Single(m)) if !is_deleted => m.links(),
-				_ => Vec::new(),
-			};
-			if !links.is_empty() {
+			if is_voice_msg && !is_deleted {
 				menu_builder = menu_builder.append_item(
-					copy_link_id,
-					crate::i18n::tr(if links.len() == 1 { "Copy &Link" } else { "Copy &Link..." }),
-					crate::i18n::tr("Copy a link in this message to the clipboard"),
+					save_voice_id,
+					crate::i18n::tr("&Save voice message..."),
+					crate::i18n::tr("Save voice message to device"),
 				);
 			}
-			let reaction_details = match display_item.as_ref() {
-				Some(whatsnap::DisplayItem::Single(m)) if !is_channel_chat => m.reaction_details(),
-				_ => Vec::new(),
-			};
 			if !reaction_details.is_empty() {
 				menu_builder = menu_builder.append_item(
 					reactions_id,
@@ -5921,52 +5851,23 @@ pub fn bind_input_handlers(
 					crate::i18n::tr("See who reacted to this message, and with what"),
 				);
 			}
-			let can_reply = !is_deleted && (!is_channel_chat || can_post_in_channel);
-			if can_reply {
+			if !is_deleted && can_edit {
 				menu_builder =
-					menu_builder.append_item(reply_id, crate::i18n::tr("&Reply"), crate::i18n::tr("Reply to message"));
+					menu_builder.append_item(edit_id, crate::i18n::tr("&Edit"), crate::i18n::tr("Edit message"));
 			}
-			if !is_deleted {
+			let is_poll_msg =
+				matches!(display_item, Some(whatsnap::DisplayItem::Single(ref m)) if m.is_poll() && !m.is_deleted);
+			if (is_from_me || is_poll_msg) && !is_deleted {
 				menu_builder = menu_builder.append_item(
-					forward_id,
-					crate::i18n::tr("&Forward..."),
-					crate::i18n::tr("Forward message to another contact"),
+					info_id,
+					crate::i18n::tr("Message &Info"),
+					crate::i18n::tr("View delivery info, or a poll's votes"),
 				);
-				if can_edit {
-					menu_builder =
-						menu_builder.append_item(edit_id, crate::i18n::tr("&Edit"), crate::i18n::tr("Edit message"));
-				}
 			}
 			let can_delete = !is_channel_chat || can_post_in_channel || is_from_me;
 			if can_delete {
 				menu_builder =
 					menu_builder.append_item(delete_id, crate::i18n::tr("&Delete"), crate::i18n::tr("Delete message"));
-			}
-			if !is_deleted {
-				menu_builder = menu_builder.append_item(
-					react_dialog_id,
-					crate::i18n::tr("&React..."),
-					crate::i18n::tr("React to message"),
-				);
-			}
-			let can_star_msg = match display_item {
-				Some(whatsnap::DisplayItem::Single(ref m)) => crate::ui_commands::selection::can_star(&chat_jid, m),
-				Some(whatsnap::DisplayItem::Album { ref messages, .. }) => {
-					!messages.is_empty()
-						&& messages.iter().all(|m| crate::ui_commands::selection::can_star(&chat_jid, m))
-				}
-				_ => false,
-			};
-			if can_star_msg {
-				let is_album = matches!(display_item, Some(whatsnap::DisplayItem::Album { .. }));
-				let star_label = match (is_album, is_starred) {
-					(true, true) => crate::i18n::tr("&Unstar all"),
-					(true, false) => crate::i18n::tr("&Star all"),
-					(false, true) => crate::i18n::tr("&Unstar"),
-					(false, false) => crate::i18n::tr("&Star"),
-				};
-				menu_builder =
-					menu_builder.append_item(star_id, star_label, crate::i18n::tr("Star or unstar this message"));
 			}
 			if can_retry && !is_deleted {
 				menu_builder = menu_builder.append_item(
@@ -5980,29 +5881,6 @@ pub fn bind_input_handlers(
 					resend_id,
 					crate::i18n::tr("Re&quest again"),
 					crate::i18n::tr("Ask your phone to send this message again"),
-				);
-			}
-			if is_voice_msg && !is_deleted {
-				menu_builder = menu_builder.append_item(
-					save_voice_id,
-					crate::i18n::tr("&Save voice message..."),
-					crate::i18n::tr("Save voice message to device"),
-				);
-			}
-			let is_poll_msg =
-				matches!(display_item, Some(whatsnap::DisplayItem::Single(ref m)) if m.is_poll() && !m.is_deleted);
-			if (is_from_me || is_poll_msg) && !is_deleted {
-				menu_builder = menu_builder.append_item(
-					info_id,
-					crate::i18n::tr("Message &Info"),
-					crate::i18n::tr("View delivery info, or a poll's votes"),
-				);
-			}
-			if is_photo_album && !is_deleted {
-				menu_builder = menu_builder.append_item(
-					copy_all_id,
-					crate::i18n::tr("Copy all p&hotos"),
-					crate::i18n::tr("Copy all photos to clipboard"),
 				);
 			}
 			if phone_match.is_some() && !is_deleted {
@@ -8000,6 +7878,8 @@ fn choose_excluded_contacts(
 							name: String::new(),
 							phone: String::new(),
 							saved: false,
+							about: String::new(),
+							is_business: false,
 						})
 				})
 				.collect())
