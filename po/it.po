@@ -8518,3 +8518,9 @@ msgstr ""
 msgid "{} excluded"
 msgstr ""
 
+msgid "AM"
+msgstr "AM"
+
+msgid "PM"
+msgstr "PM"
+
