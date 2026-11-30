@@ -1112,7 +1112,7 @@ msgid "Storage & Media"
 msgstr "Stockage et médias"
 
 msgid "Input & Output"
-msgstr "Entrée et sortie audio"
+msgstr "Entrées et sorties"
 
 msgid "Chat Lock"
 msgstr "Verrouillage des discussions"
