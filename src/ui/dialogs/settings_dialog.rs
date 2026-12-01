@@ -14,6 +14,10 @@ use crate::{
 pub const CATEGORY_GENERAL: usize = 0;
 pub const CATEGORY_ACCOUNT: usize = 1;
 pub const CATEGORY_PRIVACY: usize = 2;
+pub const CATEGORY_CHATS: usize = 3;
+/// `AppState::open_settings_at`'s focus for the voice message transcription
+/// switch on the Chats page.
+pub const FOCUS_TRANSCRIPTION: &str = "transcription";
 pub const CATEGORY_PERSONALIZATION: usize = 5;
 pub const CATEGORY_STORAGE: usize = 8;
 
@@ -138,6 +142,11 @@ pub struct SettingsDialogParts {
 	pub spell_check_check: CheckBox,
 	pub spell_announce_check: CheckBox,
 	pub spell_language_combo: ComboBox,
+	pub transcription_check: CheckBox,
+	pub transcription_endpoint_field: TextCtrl,
+	pub transcription_key_field: TextCtrl,
+	pub transcription_model_field: TextCtrl,
+	pub transcription_language_field: TextCtrl,
 	pub status_auto_advance_check: CheckBox,
 	pub new_chat_hide_saved_numbers_check: CheckBox,
 	pub new_chat_show_status_check: CheckBox,
@@ -764,6 +773,54 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		visibility_combo(&chats_panel, &chats_sizer, "Go back and forward in voice messages by", &VOICE_SEEK_CHOICES);
 
 	section_divider(&chats_panel, &chats_sizer);
+	section_header(&chats_panel, &chats_sizer, "Voice Message Transcription");
+	let transcription_check =
+		setting_switch(&chats_panel, &chats_sizer, "Transcribe voice messages with an online speech-to-text service");
+	setting_note(
+		&chats_panel,
+		&chats_sizer,
+		"Works with any OpenAI-compatible transcription service: OpenAI, Groq, or a speech-to-text server of your own. The voice messages you transcribe are sent to that service, nothing else. Transcribe a voice message from its context menu.",
+	);
+	// Each label is created before its field, so screen readers name the
+	// field after it.
+	let transcription_field = |label: &str, style: TextCtrlStyle| {
+		let text = StaticText::builder(&chats_panel).with_label(label).build();
+		text.set_font(&theme::Fonts::body());
+		chats_sizer.add(&text, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
+		let field = TextCtrl::builder(&chats_panel).with_style(dialog_look::field_style(style)).build();
+		field.set_name(label);
+		dialog_look::add_field(&chats_sizer, &field, Field::Line, 0);
+		field
+	};
+	let transcription_endpoint_field = transcription_field(
+		crate::i18n::tr("Server address (for example https://api.openai.com/v1)"),
+		TextCtrlStyle::Default,
+	);
+	let transcription_key_field = transcription_field(
+		crate::i18n::tr("API key (leave empty if your server needs none)"),
+		TextCtrlStyle::Password,
+	);
+	let transcription_model_field = transcription_field(crate::i18n::tr("Model"), TextCtrlStyle::Default);
+	let transcription_language_field = transcription_field(
+		crate::i18n::tr("Language spoken, as a two-letter code like en or de (leave empty to detect it)"),
+		TextCtrlStyle::Default,
+	);
+	dialog_look::paint_fields(
+		&chats_panel,
+		&[
+			(transcription_endpoint_field, Field::Line),
+			(transcription_key_field, Field::Line),
+			(transcription_model_field, Field::Line),
+			(transcription_language_field, Field::Line),
+		],
+	);
+	setting_note(
+		&chats_panel,
+		&chats_sizer,
+		"The API key is kept in Windows Credential Manager, not in whatSnap's settings file or a settings backup.",
+	);
+
+	section_divider(&chats_panel, &chats_sizer);
 	section_header(&chats_panel, &chats_sizer, "Spelling");
 	let spell_check_check =
 		setting_switch(&chats_panel, &chats_sizer, "Check spelling in the message box (F7 goes to the next mistake)");
@@ -1155,6 +1212,11 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		spell_check_check,
 		spell_announce_check,
 		spell_language_combo,
+		transcription_check,
+		transcription_endpoint_field,
+		transcription_key_field,
+		transcription_model_field,
+		transcription_language_field,
 		status_auto_advance_check,
 		new_chat_hide_saved_numbers_check,
 		new_chat_show_status_check,
@@ -1261,7 +1323,14 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		crate::audio::preview_ringtone(whatsnap::RINGTONE_WHATSAPP, device);
 	});
 
-	for toggle in [notifications_check, sounds_check, group_sounds_check, call_ringtone_check, spell_check_check] {
+	for toggle in [
+		notifications_check,
+		sounds_check,
+		group_sounds_check,
+		call_ringtone_check,
+		spell_check_check,
+		transcription_check,
+	] {
 		toggle.on_toggled(move |_| parts.sync_dependent_states());
 	}
 
@@ -1326,6 +1395,15 @@ impl SettingsDialogParts {
 		let spell_on = self.spell_check_check.is_checked();
 		self.spell_announce_check.enable(spell_on);
 		self.spell_language_combo.enable(spell_on);
+		let transcription_on = self.transcription_check.is_checked();
+		for field in [
+			self.transcription_endpoint_field,
+			self.transcription_key_field,
+			self.transcription_model_field,
+			self.transcription_language_field,
+		] {
+			field.enable(transcription_on);
+		}
 	}
 
 	pub fn privacy_controls(&self) -> [PrivacyControl; 6] {
@@ -1628,7 +1706,8 @@ impl SettingsDialogParts {
 		if (probe.audio_speed() - saved.audio_speed()).abs() < 0.01 {
 			probe.audio_speed = saved.audio_speed;
 		}
-		if !VOICE_SEEK_SECONDS.contains(&saved.voice_seek_seconds) && probe.voice_seek_seconds == VOICE_SEEK_SECONDS[1] {
+		if !VOICE_SEEK_SECONDS.contains(&saved.voice_seek_seconds) && probe.voice_seek_seconds == VOICE_SEEK_SECONDS[1]
+		{
 			probe.voice_seek_seconds = saved.voice_seek_seconds;
 		}
 		serde_json::to_value(&probe).ok() != serde_json::to_value(saved).ok()
@@ -1698,6 +1777,11 @@ impl SettingsDialogParts {
 		let languages = crate::ui::spell_check::languages();
 		let index = languages.iter().position(|(tag, _)| tag.eq_ignore_ascii_case(&settings.spell_language));
 		self.spell_language_combo.set_selection(index.map_or(0, |i| i as u32 + 1));
+		self.transcription_check.set_value(settings.transcription_enabled);
+		self.transcription_endpoint_field.set_value(&settings.transcription_endpoint);
+		self.transcription_model_field.set_value(&settings.transcription_model);
+		self.transcription_language_field.set_value(&settings.transcription_language);
+		self.transcription_key_field.set_value(&saved_transcription_key());
 		let theme = serde_json::to_value(settings.theme).ok();
 		set_combo_from_value(&self.theme_combo, THEME_CHOICES, theme.as_ref().and_then(|v| v.as_str()).unwrap_or(""));
 		set_combo_from_value(&self.language_combo, crate::i18n::language_choices(), settings.language.as_str());
@@ -1765,12 +1849,12 @@ impl SettingsDialogParts {
 			{
 				self.reaction_notifications_check.set_value(settings.reaction_notifications);
 			}
-			"isCallsNotificationEnabled" if self.call_notifications_check.is_checked() == previous.call_notifications => {
+			"isCallsNotificationEnabled"
+				if self.call_notifications_check.is_checked() == previous.call_notifications =>
+			{
 				self.call_notifications_check.set_value(settings.call_notifications);
 			}
-			"shouldPlaySoundForCallNotification"
-				if self.call_ringtone_check.is_checked() == previous.call_ringtone =>
-			{
+			"shouldPlaySoundForCallNotification" if self.call_ringtone_check.is_checked() == previous.call_ringtone => {
 				self.call_ringtone_check.set_value(settings.call_ringtone);
 			}
 			"isEnterToSendEnabled" if self.enter_is_send_check.is_checked() == previous.enter_is_send => {
@@ -1813,6 +1897,46 @@ impl SettingsDialogParts {
 		]
 		.into_iter()
 		.find_map(|(field, name)| crate::template::check(&field.get_value()).err().map(|e| (field, name, e)))
+	}
+
+	/// Why the transcription settings can't be saved as they are (already
+	/// translated), with the field to fix.
+	pub fn transcription_error(&self) -> Option<(TextCtrl, &'static str)> {
+		if !self.transcription_check.is_checked() {
+			return None;
+		}
+		let endpoint = self.transcription_endpoint_field.get_value();
+		let endpoint = endpoint.trim();
+		if !endpoint.is_empty() && !endpoint.starts_with("https://") && !endpoint.starts_with("http://") {
+			return Some((
+				self.transcription_endpoint_field,
+				crate::i18n::tr("The transcription server address must start with https:// or http://."),
+			));
+		}
+		let language = self.transcription_language_field.get_value();
+		if !valid_language_code(&language) {
+			return Some((
+				self.transcription_language_field,
+				crate::i18n::tr("Enter the language as a two-letter code, like en or de, or leave it empty."),
+			));
+		}
+		None
+	}
+
+	/// Whether the API key field differs from the key kept in Credential Manager.
+	pub fn transcription_key_changed(&self) -> bool {
+		self.transcription_key_field.get_value().trim() != saved_transcription_key()
+	}
+
+	/// Keeps the API key field's text in Credential Manager (or removes the
+	/// key there when the field is empty). Returns false when Windows
+	/// refused it.
+	pub fn save_transcription_key(&self) -> bool {
+		!self.transcription_key_changed()
+			|| crate::platform::credentials::store_secret(
+				crate::platform::credentials::TRANSCRIPTION_API_KEY,
+				&self.transcription_key_field.get_value(),
+			)
 	}
 
 	pub fn read_chat_settings(&self, settings: &mut crate::settings::Settings) {
@@ -1882,6 +2006,23 @@ impl SettingsDialogParts {
 			.and_then(|i| languages.get(i))
 			.map(|(tag, _)| tag.clone())
 			.unwrap_or_default();
+		settings.transcription_enabled = self.transcription_check.is_checked();
+		for (field, value, default) in [
+			(
+				self.transcription_endpoint_field,
+				&mut settings.transcription_endpoint,
+				crate::settings::DEFAULT_TRANSCRIPTION_ENDPOINT,
+			),
+			(
+				self.transcription_model_field,
+				&mut settings.transcription_model,
+				crate::settings::DEFAULT_TRANSCRIPTION_MODEL,
+			),
+			(self.transcription_language_field, &mut settings.transcription_language, ""),
+		] {
+			let text = field.get_value().trim().to_string();
+			*value = if text.is_empty() { default.to_string() } else { text };
+		}
 		let theme = combo_value(&self.theme_combo, THEME_CHOICES);
 		settings.theme = serde_json::from_value(serde_json::Value::String(theme)).unwrap_or_default();
 		let lang_str = combo_value(&self.language_combo, crate::i18n::language_choices());
@@ -1992,6 +2133,17 @@ thread_local! {
 }
 
 /// The account on row `row` of the Account page's list.
+fn saved_transcription_key() -> String {
+	crate::platform::credentials::read_secret(crate::platform::credentials::TRANSCRIPTION_API_KEY).unwrap_or_default()
+}
+
+/// An ISO 639-1 (or 639-2) language code such as "en" or "deu", or nothing
+/// at all, which lets the transcription service detect the language.
+fn valid_language_code(code: &str) -> bool {
+	let code = code.trim();
+	code.is_empty() || ((2..=3).contains(&code.len()) && code.chars().all(|c| c.is_ascii_alphabetic()))
+}
+
 pub fn shown_account_at(row: usize) -> Option<String> {
 	SHOWN_ACCOUNTS.with(|shown| shown.borrow().0.get(row).cloned())
 }
@@ -2070,7 +2222,17 @@ pub fn combo_value(combo: &ComboBox, choices: &[(&str, &str)]) -> String {
 
 #[cfg(test)]
 mod tests {
-	use super::{VOICE_SPEED_CHOICES, format_storage_size};
+	use super::{VOICE_SPEED_CHOICES, format_storage_size, valid_language_code};
+
+	#[test]
+	fn language_codes_are_two_or_three_letters_or_empty() {
+		for ok in ["", "  ", "en", "de", " fr ", "deu"] {
+			assert!(valid_language_code(ok), "{ok:?}");
+		}
+		for bad in ["e", "english", "en-US", "e1", "pt_BR"] {
+			assert!(!valid_language_code(bad), "{bad:?}");
+		}
+	}
 
 	#[test]
 	fn storage_sizes_format_cleanly() {

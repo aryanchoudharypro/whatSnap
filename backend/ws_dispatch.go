@@ -573,6 +573,8 @@ func (acc *Account) dispatchCommand(conn net.Conn, cmd Command) {
 		acc.handleCopyAlbumToClipboard(conn, cmd.Data)
 	case "play_voice_message":
 		acc.handlePlayVoiceMessage(conn, cmd.Data)
+	case "transcribe_voice":
+		acc.handleTranscribeVoice(conn, cmd.Data)
 	// Recording itself happens client-side (mic capture); these are kept
 	// as accepted no-ops so older frontend builds that still call them
 	// don't error out.

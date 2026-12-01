@@ -4,6 +4,7 @@ pub mod app_link;
 pub mod autostart;
 pub mod clipboard;
 pub mod crash_log;
+pub mod credentials;
 pub mod do_not_disturb;
 #[cfg(target_os = "windows")]
 pub mod end_session;
