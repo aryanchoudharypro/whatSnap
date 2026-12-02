@@ -564,6 +564,138 @@ impl ShortcutButtons {
 	}
 }
 
+#[cfg(target_os = "windows")]
+struct FilterComboAccessible {
+	name: String,
+	shortcut: String,
+	description: String,
+}
+
+#[cfg(target_os = "windows")]
+impl wxdragon::accessible::AccessibleImpl for FilterComboAccessible {
+	fn get_child_count(&self) -> (wxdragon::accessible::AccStatus, i32) {
+		(wxdragon::accessible::AccStatus::NotImplemented, 0)
+	}
+
+	fn get_name(&self, child_id: i32) -> (wxdragon::accessible::AccStatus, Option<String>) {
+		if child_id != 0 {
+			return (wxdragon::accessible::AccStatus::NotImplemented, None);
+		}
+		(wxdragon::accessible::AccStatus::Ok, Some(self.name.clone()))
+	}
+
+	fn get_keyboard_shortcut(&self, child_id: i32) -> (wxdragon::accessible::AccStatus, Option<String>) {
+		if child_id != 0 || self.shortcut.is_empty() {
+			return (wxdragon::accessible::AccStatus::NotImplemented, None);
+		}
+		(wxdragon::accessible::AccStatus::Ok, Some(self.shortcut.clone()))
+	}
+
+	fn get_description(&self, child_id: i32) -> (wxdragon::accessible::AccStatus, Option<String>) {
+		if child_id != 0 || self.description.is_empty() {
+			return (wxdragon::accessible::AccStatus::NotImplemented, None);
+		}
+		(wxdragon::accessible::AccStatus::Ok, Some(self.description.clone()))
+	}
+
+	fn get_help_text(&self, child_id: i32) -> (wxdragon::accessible::AccStatus, Option<String>) {
+		if child_id != 0 || self.description.is_empty() {
+			return (wxdragon::accessible::AccStatus::NotImplemented, None);
+		}
+		(wxdragon::accessible::AccStatus::Ok, Some(self.description.clone()))
+	}
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct FilterShortcuts {
+	combos: [(ComboBox, &'static str); 2],
+	calls_reset_btn: Button,
+	calls_view_btn: Button,
+}
+
+impl FilterShortcuts {
+	pub(crate) fn new(c: &crate::ui::conversations::ConversationsPanelParts) -> Self {
+		Self {
+			combos: [(c.chat_filter_combo, "Filter chats"), (c.calls_filter_combo, "Filter calls")],
+			calls_reset_btn: c.calls_reset_filter_btn,
+			calls_view_btn: c.calls_view_btn,
+		}
+	}
+
+	pub(crate) fn apply(&self, keymap: &crate::keymap::Keymap) {
+		let focus_key = keymap.shortcut_text("focus_filter");
+		let next_key = keymap.shortcut_text("next_filter");
+		let prev_key = keymap.shortcut_text("prev_filter");
+		let reset_key = keymap.shortcut_text("reset_filter");
+		let group_key = keymap.shortcut_text("group_calls");
+		let mut hints = Vec::new();
+		if let (Some(p), Some(n)) = (&prev_key, &next_key) {
+			hints.push(crate::i18n::tr_fmt("{} / {} to cycle", &[p, n]));
+		}
+		if let Some(r) = &reset_key {
+			hints.push(crate::i18n::tr_fmt("{} to reset", &[r]));
+		}
+		let hint_suffix = if hints.is_empty() { String::new() } else { format!(" ({})", hints.join(", ")) };
+		for (combo, base_name) in self.combos {
+			let name = crate::i18n::tr(base_name);
+			let tip = match &focus_key {
+				Some(key) => format!("{name} ({key}){hint_suffix}"),
+				None => format!("{name}{hint_suffix}"),
+			};
+			combo.set_name(name);
+			combo.set_tooltip(&tip);
+			#[cfg(target_os = "windows")]
+			combo.set_accessible(wxdragon::Accessible::new(
+				&combo,
+				FilterComboAccessible {
+					name: name.to_string(),
+					shortcut: focus_key.clone().unwrap_or_default(),
+					description: tip,
+				},
+			));
+		}
+		let reset_tip = match &reset_key {
+			Some(key) => format!("{} ({key})", crate::i18n::tr("Reset call filter to All")),
+			None => crate::i18n::tr("Reset call filter to All").to_string(),
+		};
+		self.calls_reset_btn.set_tooltip(&reset_tip);
+		#[cfg(target_os = "windows")]
+		self.calls_reset_btn.set_accessible(wxdragon::Accessible::new(
+			&self.calls_reset_btn,
+			ShortcutAccessible(reset_key.unwrap_or_default()),
+		));
+		#[cfg(target_os = "windows")]
+		self.calls_view_btn.set_accessible(wxdragon::Accessible::new(
+			&self.calls_view_btn,
+			ShortcutAccessible(group_key.unwrap_or_default()),
+		));
+	}
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) fn combo_is_dropped(combo: &ComboBox) -> bool {
+	use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::{CB_GETDROPPEDSTATE, SendMessageW}};
+	let hwnd = HWND(combo.handle_ptr() as *mut std::ffi::c_void);
+	unsafe { SendMessageW(hwnd, CB_GETDROPPEDSTATE, None, None).0 != 0 }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn combo_is_dropped(_combo: &ComboBox) -> bool {
+	false
+}
+
+#[cfg(target_os = "windows")]
+fn close_combo_dropdown(combo: &ComboBox) {
+	use windows::Win32::{Foundation::{HWND, WPARAM}, UI::WindowsAndMessaging::{CB_SHOWDROPDOWN, SendMessageW}};
+	let hwnd = HWND(combo.handle_ptr() as *mut std::ffi::c_void);
+	unsafe {
+		SendMessageW(hwnd, CB_SHOWDROPDOWN, Some(WPARAM(0)), None);
+	}
+}
+
+#[cfg(not(target_os = "windows"))]
+fn close_combo_dropdown(_combo: &ComboBox) {}
+
 /// Your newest message in the open chat, when it can still be edited and Up
 /// Arrow is set to edit it: like WhatsApp on phones and Windows, only the
 /// very last one you sent, never an older one.
@@ -684,6 +816,19 @@ pub const MENU_ID_ITALIC: i32 = 6093;
 pub const MENU_ID_STRIKETHROUGH: i32 = 6094;
 pub const MENU_ID_INLINE_CODE: i32 = 6095;
 pub const MENU_ID_FIND_CHANNELS: i32 = 6097;
+pub const MENU_ID_NEW_CALL: i32 = 6098;
+pub const MENU_ID_DIALPAD: i32 = 6099;
+pub const MENU_ID_SCHEDULE_CALL: i32 = 6100;
+pub const MENU_ID_SCHEDULED_CALLS: i32 = 6101;
+pub const MENU_ID_MANAGE_FAVORITES: i32 = 6102;
+pub const MENU_ID_EXPORT_CALL_LOG: i32 = 6103;
+pub const MENU_ID_CLEAR_CALL_LOG: i32 = 6104;
+pub const MENU_ID_GROUP_CALLS_BY_CONTACT: i32 = 6105;
+pub const MENU_ID_FOCUS_FILTER: i32 = 6106;
+pub const MENU_ID_NEXT_FILTER: i32 = 6107;
+pub const MENU_ID_PREV_FILTER: i32 = 6108;
+pub const MENU_ID_RESET_FILTER: i32 = 6109;
+pub const MENU_ID_CALL_FILTER_BASE: i32 = 6110;
 
 const CONVERSATION_MENU_IDS: [i32; 23] = [
 	MENU_ID_CHAT_INFO,
@@ -818,7 +963,7 @@ fn chat_list_focus_chat(s: &crate::AppState, list: &ListBox) -> Option<String> {
 }
 
 pub(crate) fn conversation_menu_chat(s: &crate::AppState) -> Option<&str> {
-	if s.active_tab == 1 || s.active_tab == 2 {
+	if matches!(s.active_tab, 1 | 2 | 6) {
 		return None;
 	}
 	s.selected_chat.as_deref()
@@ -907,11 +1052,45 @@ fn conversation_item_applies(s: &crate::AppState, jid: &str, id: i32) -> bool {
 #[derive(Clone, PartialEq)]
 enum MenuEntry {
 	Item(i32, String, String),
+	Radio(i32, String, String, bool),
+	Submenu(String, String, Vec<MenuEntry>),
 	Line,
 }
 
 fn item(id: i32, label: impl Into<String>, help: impl Into<String>) -> MenuEntry {
 	MenuEntry::Item(id, label.into(), help.into())
+}
+
+fn radio_item(id: i32, label: impl Into<String>, help: impl Into<String>, checked: bool) -> MenuEntry {
+	MenuEntry::Radio(id, label.into(), help.into(), checked)
+}
+
+fn submenu_item(label: impl Into<String>, help: impl Into<String>, entries: Vec<MenuEntry>) -> MenuEntry {
+	MenuEntry::Submenu(label.into(), help.into(), entries)
+}
+
+fn fill_menu_entries(menu: &Menu, entries: &[MenuEntry]) {
+	for entry in entries {
+		match entry {
+			MenuEntry::Item(id, label, help) => {
+				menu.append(*id, label, help, ItemKind::Normal);
+			}
+			MenuEntry::Radio(id, label, help, checked) => {
+				menu.append(*id, label, help, ItemKind::Radio);
+				if *checked {
+					menu.check_item(*id, true);
+				}
+			}
+			MenuEntry::Submenu(label, help, sub_entries) => {
+				let sub = Menu::builder().build();
+				fill_menu_entries(&sub, sub_entries);
+				menu.append_submenu(sub, label, help);
+			}
+			MenuEntry::Line => {
+				menu.append_separator();
+			}
+		}
+	}
 }
 
 /// Whether a menu is open or the menu bar is active, as Windows sees it.
@@ -958,14 +1137,7 @@ fn set_menu(menu_bar: &MenuBar, anchor: i32, entries: Vec<MenuEntry>) {
 	while let Some(row) = menu.find_item_by_position(0) {
 		menu.delete_item(&row);
 	}
-	for entry in &entries {
-		match entry {
-			MenuEntry::Item(id, label, help) => {
-				menu.append(*id, label, help, ItemKind::Normal);
-			}
-			MenuEntry::Line => menu.append_separator(),
-		}
-	}
+	fill_menu_entries(&menu, &entries);
 	MENU_LAYOUTS.with(|l| l.borrow_mut().insert(anchor, entries));
 }
 
@@ -1037,24 +1209,47 @@ fn fit_view_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 	entries.push(MenuEntry::Line);
 	let search_base = match s.active_tab {
 		0 => tr("Search &Chats"),
-		1 => tr("Search &Calls"),
-		2 => tr("Search &Status"),
-		3 => tr("Search &Starred Messages"),
-		4 => tr("Search &Archived Chats"),
-		5 => tr("Search Comm&unities"),
-		6 => tr("Search C&hannels"),
+		1 => tr("Search &Status"),
+		2 => tr("Search &Starred Messages"),
+		3 => tr("Search &Archived Chats"),
+		4 => tr("Search Comm&unities"),
+		5 => tr("Search C&hannels"),
+		6 => tr("Search &Calls"),
 		_ => tr("&Search"),
 	};
 	let search_help = match s.active_tab {
-		1 => tr("Filter calls by contact name"),
-		2 => tr("Filter status updates by contact name"),
-		6 => tr("Filter channels by name"),
+		1 => tr("Filter status updates by contact name"),
+		2 => tr("Filter starred messages"),
+		3 => tr("Filter archived chats"),
+		4 => tr("Filter communities by name"),
+		5 => tr("Filter channels by name"),
+		6 => tr("Filter calls by contact name"),
 		_ => tr("Search chats and messages"),
 	};
 	entries.push(item(MENU_ID_SEARCH_GLOBAL, label_with_shortcut(s, search_base, "search"), search_help));
+	entries.push(item(
+		MENU_ID_FOCUS_FILTER,
+		s.keymap.menu_label_for(MENU_ID_FOCUS_FILTER),
+		tr("Move focus to the active filter box"),
+	));
+	entries.push(item(
+		MENU_ID_NEXT_FILTER,
+		s.keymap.menu_label_for(MENU_ID_NEXT_FILTER),
+		tr("Switch to the next filter"),
+	));
+	entries.push(item(
+		MENU_ID_PREV_FILTER,
+		s.keymap.menu_label_for(MENU_ID_PREV_FILTER),
+		tr("Switch to the previous filter"),
+	));
+	entries.push(item(
+		MENU_ID_RESET_FILTER,
+		s.keymap.menu_label_for(MENU_ID_RESET_FILTER),
+		tr("Reset the active filter back to All"),
+	));
 	if s.active_tab == 0 {
 		entries.push(item(MENU_ID_MANAGE_LISTS, tr("Manage &Lists..."), tr("Make, rename or delete your chat lists")));
-	} else if s.active_tab == 6 {
+	} else if s.active_tab == 5 {
 		entries.push(item(
 			MENU_ID_FIND_CHANNELS,
 			tr("Explore &Channels..."),
@@ -1092,7 +1287,8 @@ fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 			tr("End the active call"),
 		));
 		entries.push(MenuEntry::Line);
-	} else if let Some(jid) = conversation_menu_chat(s)
+	} else if let Some(jid) =
+		conversation_menu_chat(s).or_else(|| (s.active_tab == 6).then(|| s.calls_detail_target.as_deref()).flatten())
 		&& crate::ui_commands::calls::can_call(s, jid)
 	{
 		let group = jid.ends_with("@g.us");
@@ -1111,6 +1307,17 @@ fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 		entries.push(MenuEntry::Line);
 	}
 	entries.push(item(
+		MENU_ID_NEW_CALL,
+		tr("&New Call..."),
+		tr("Start a 1-on-1 or multi-contact group call"),
+	));
+	entries.push(item(
+		MENU_ID_DIALPAD,
+		tr("&Dial a Number..."),
+		tr("Enter a phone number to check on WhatsApp, call, or message"),
+	));
+	entries.push(MenuEntry::Line);
+	entries.push(item(
 		MENU_ID_CREATE_CALL_LINK,
 		tr("&Create Call Link..."),
 		tr("Make a link anyone can use to join a call"),
@@ -1121,6 +1328,60 @@ fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 			MENU_ID_JOIN_CALL_LINK,
 			tr("&Join Call Link..."),
 			tr("Join a call from a link someone shared"),
+		));
+	}
+	entries.push(MenuEntry::Line);
+	entries.push(item(
+		MENU_ID_SCHEDULE_CALL,
+		tr("S&chedule Call..."),
+		tr("Schedule a voice or video call invite in a chat"),
+	));
+	entries.push(item(
+		MENU_ID_SCHEDULED_CALLS,
+		tr("&Scheduled Calls..."),
+		tr("See upcoming and recent scheduled call invites"),
+	));
+	entries.push(item(
+		MENU_ID_MANAGE_FAVORITES,
+		tr("Manage &Favorites..."),
+		tr("Add, remove, or reorder favorite call contacts"),
+	));
+	let filter_entries: Vec<MenuEntry> = crate::CallFilter::ALL
+		.iter()
+		.map(|&f| {
+			radio_item(
+				MENU_ID_CALL_FILTER_BASE + f.index() as i32,
+				crate::ui_commands::calls::call_filter_menu_item_label(s, f),
+				tr(f.search_label()),
+				s.calls_filter == f,
+			)
+		})
+		.collect();
+	entries.push(submenu_item(tr("&Filter Calls"), tr("Choose which calls to display"), filter_entries));
+	entries.push(item(
+		MENU_ID_GROUP_CALLS_BY_CONTACT,
+		label_with_shortcut(
+			s,
+			if s.calls_group_by_contact {
+				tr("Use C&hronological Call List")
+			} else {
+				tr("&Group Calls by Contact (Dialer View)")
+			},
+			"group_calls",
+		),
+		tr("Switch between one row per contact and chronological call entries"),
+	));
+	if !s.call_logs.is_empty() {
+		entries.push(MenuEntry::Line);
+		entries.push(item(
+			MENU_ID_EXPORT_CALL_LOG,
+			tr("&Export Call Log (CSV)..."),
+			tr("Save your call history to a CSV spreadsheet"),
+		));
+		entries.push(item(
+			MENU_ID_CLEAR_CALL_LOG,
+			tr("C&lear Call Log..."),
+			tr("Permanently delete your whole call history"),
 		));
 	}
 	set_menu(menu_bar, MENU_ID_CREATE_CALL_LINK, entries);
@@ -1141,6 +1402,17 @@ fn refresh_open_menu_bar(s: &crate::AppState, frame: &Frame) {
 	let Some(menu_bar) = frame.get_menu_bar() else { return };
 	fit_view_menu(s, &menu_bar);
 	fit_calls_menu(s, &menu_bar);
+	let has_filter = (s.active_tab == 0 && !s.chats_unlocked) || s.active_tab == 6;
+	for id in [MENU_ID_FOCUS_FILTER, MENU_ID_NEXT_FILTER, MENU_ID_PREV_FILTER] {
+		if menu_bar.find_item_and_menu(id).is_some() {
+			menu_bar.enable_item(id, has_filter);
+		}
+	}
+	let filter_active = (s.active_tab == 0 && !s.chats_unlocked && s.chat_filter != 0)
+		|| (s.active_tab == 6 && s.calls_filter != crate::CallFilter::All);
+	if menu_bar.find_item_and_menu(MENU_ID_RESET_FILTER).is_some() {
+		menu_bar.enable_item(MENU_ID_RESET_FILTER, filter_active);
+	}
 	let chat = conversation_menu_chat(s);
 	let list_shows_chats = !matches!(s.active_tab, 1 | 2 | 6);
 	for id in CONVERSATION_MENU_IDS {
@@ -1194,14 +1466,7 @@ fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
 		.build();
 
 	let edit_menu = Menu::builder().build();
-	for entry in edit_menu_entries() {
-		match entry {
-			MenuEntry::Item(id, label, help) => {
-				edit_menu.append(id, &label, &help, ItemKind::Normal);
-			}
-			MenuEntry::Line => edit_menu.append_separator(),
-		}
-	}
+	fill_menu_entries(&edit_menu, &edit_menu_entries());
 
 	let mut view_builder = Menu::builder();
 	for &tab in tab_order {
@@ -1216,6 +1481,26 @@ fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
 			crate::i18n::tr("Search chats and messages"),
 		)
 		.append_item(
+			MENU_ID_FOCUS_FILTER,
+			&default_menu_label(MENU_ID_FOCUS_FILTER),
+			crate::i18n::tr("Move focus to the active filter box"),
+		)
+		.append_item(
+			MENU_ID_NEXT_FILTER,
+			&default_menu_label(MENU_ID_NEXT_FILTER),
+			crate::i18n::tr("Switch to the next filter"),
+		)
+		.append_item(
+			MENU_ID_PREV_FILTER,
+			&default_menu_label(MENU_ID_PREV_FILTER),
+			crate::i18n::tr("Switch to the previous filter"),
+		)
+		.append_item(
+			MENU_ID_RESET_FILTER,
+			&default_menu_label(MENU_ID_RESET_FILTER),
+			crate::i18n::tr("Reset the active filter back to All"),
+		)
+		.append_item(
 			MENU_ID_MANAGE_LISTS,
 			crate::i18n::tr("Manage &Lists..."),
 			crate::i18n::tr("Make, rename or delete your chat lists"),
@@ -1223,6 +1508,17 @@ fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
 		.build();
 
 	let call_menu = Menu::builder()
+		.append_item(
+			MENU_ID_NEW_CALL,
+			crate::i18n::tr("&New Call..."),
+			crate::i18n::tr("Start a 1-on-1 or multi-contact group call"),
+		)
+		.append_item(
+			MENU_ID_DIALPAD,
+			crate::i18n::tr("&Dial a Number..."),
+			crate::i18n::tr("Enter a phone number to check on WhatsApp, call, or message"),
+		)
+		.append_separator()
 		.append_item(
 			MENU_ID_CREATE_CALL_LINK,
 			crate::i18n::tr("&Create Call Link..."),
@@ -1232,6 +1528,22 @@ fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
 			MENU_ID_JOIN_CALL_LINK,
 			crate::i18n::tr("&Join Call Link..."),
 			crate::i18n::tr("Join a call from a link someone shared"),
+		)
+		.append_separator()
+		.append_item(
+			MENU_ID_SCHEDULE_CALL,
+			crate::i18n::tr("S&chedule Call..."),
+			crate::i18n::tr("Schedule a voice or video call invite in a chat"),
+		)
+		.append_item(
+			MENU_ID_SCHEDULED_CALLS,
+			crate::i18n::tr("&Scheduled Calls..."),
+			crate::i18n::tr("See upcoming and recent scheduled call invites"),
+		)
+		.append_item(
+			MENU_ID_MANAGE_FAVORITES,
+			crate::i18n::tr("Manage &Favorites..."),
+			crate::i18n::tr("Add, remove, or reorder favorite call contacts"),
 		)
 		.build();
 
@@ -1862,7 +2174,13 @@ pub fn bind_input_handlers(
 					Some(crate::ui::chat_rows::RowArt::from_text(jid, text))
 				}
 			}
-			_ if in_step && s.active_tab == 6 => Some(crate::ui::chat_rows::RowArt::for_call(jid, text)),
+			_ if in_step && s.active_tab == 6 => Some(
+				s.filtered_call_meta
+					.get(index)
+					.and_then(|m| m.as_ref())
+					.map(crate::ui::chat_rows::RowArt::for_call_meta)
+					.unwrap_or_else(|| crate::ui::chat_rows::RowArt::for_call(jid, text)),
+			),
 			_ => Some(crate::ui::chat_rows::RowArt::from_text(jid, text)),
 		}
 	});
@@ -2106,22 +2424,129 @@ pub fn bind_input_handlers(
 		);
 	});
 
-	let tx_create_link = ui_tx.clone();
-	parts.conversations_parts.create_call_link_btn.on_click(move |_| {
-		let _ = tx_create_link.send(UiCommand::CreateCallLink);
+	let tx_calls_new = ui_tx.clone();
+	parts.conversations_parts.calls_new_call_btn.on_click(move |_| {
+		let _ = tx_calls_new.send(UiCommand::CallsNewCall);
 	});
-	let tx_join_link = ui_tx.clone();
-	parts.conversations_parts.join_call_link_btn.on_click(move |_| {
-		let _ = tx_join_link.send(UiCommand::AskCallLink);
+	let tx_calls_dial = ui_tx.clone();
+	parts.conversations_parts.calls_dial_btn.on_click(move |_| {
+		let _ = tx_calls_dial.send(UiCommand::CallsOpenDialer);
+	});
+	let state_calls_more = state.clone();
+	let parts_calls_more = Rc::clone(parts);
+	parts.conversations_parts.calls_more_btn.on_click(move |_| {
+		crate::ui_commands::calls::show_calls_more_menu(&state_calls_more, &parts_calls_more);
+	});
+	let tx_calls_reset_filter = ui_tx.clone();
+	let calls_reset_list = parts.conversations_parts.conversations_list;
+	parts.conversations_parts.calls_reset_filter_btn.on_click(move |_| {
+		calls_reset_list.set_focus();
+		let _ = tx_calls_reset_filter.send(UiCommand::ResetFilter);
+	});
+	let tx_calls_view = ui_tx.clone();
+	parts.conversations_parts.calls_view_btn.on_click(move |_| {
+		let _ = tx_calls_view.send(UiCommand::CallsToggleGrouping);
+	});
+	let tx_calls_sel_all = ui_tx.clone();
+	parts.conversations_parts.calls_select_all_btn.on_click(move |_| {
+		let _ = tx_calls_sel_all.send(UiCommand::CallsSelectAllRows);
+	});
+	let tx_calls_sel_del = ui_tx.clone();
+	parts.conversations_parts.calls_select_delete_btn.on_click(move |_| {
+		let _ = tx_calls_sel_del.send(UiCommand::CallsDeleteSelected);
+	});
+	let tx_calls_sel_cancel = ui_tx.clone();
+	parts.conversations_parts.calls_select_cancel_btn.on_click(move |_| {
+		let _ = tx_calls_sel_cancel.send(UiCommand::CallsToggleSelectMode);
 	});
 
+	let calls_empty_hero = {
+		let state_hero = state.clone();
+		let list_hero = parts.conversations_parts.conversations_list;
+		move || {
+			let s = state_hero.borrow();
+			s.active_tab == 6
+				&& !s.calls_select_mode
+				&& list_hero
+					.get_selection()
+					.and_then(|i| s.filtered_chats.get(i as usize))
+					.is_none_or(|j| j.is_empty())
+		}
+	};
 	let tx_calls_call = ui_tx.clone();
+	let is_hero_call = calls_empty_hero.clone();
 	parts.conversations_parts.calls_call_btn.on_click(move |_| {
-		let _ = tx_calls_call.send(UiCommand::PlaceCall);
+		let cmd = if is_hero_call() { UiCommand::CreateCallLink } else { UiCommand::PlaceCall };
+		let _ = tx_calls_call.send(cmd);
 	});
 	let tx_calls_video = ui_tx.clone();
+	let is_hero_video = calls_empty_hero.clone();
 	parts.conversations_parts.calls_video_btn.on_click(move |_| {
-		let _ = tx_calls_video.send(UiCommand::PlaceVideoCall);
+		let cmd = if is_hero_video() { UiCommand::AskCallLink } else { UiCommand::PlaceVideoCall };
+		let _ = tx_calls_video.send(cmd);
+	});
+	let tx_calls_msg = ui_tx.clone();
+	let is_hero_msg = calls_empty_hero.clone();
+	parts.conversations_parts.calls_msg_btn.on_click(move |_| {
+		let cmd = if is_hero_msg() { UiCommand::CallsScheduleCall } else { UiCommand::CallsMessageSelected };
+		let _ = tx_calls_msg.send(cmd);
+	});
+	let tx_calls_fav = ui_tx.clone();
+	let is_hero_fav = calls_empty_hero;
+	parts.conversations_parts.calls_fav_btn.on_click(move |_| {
+		let cmd = if is_hero_fav() { UiCommand::CallsUpcomingScheduled } else { UiCommand::CallsToggleFavorite };
+		let _ = tx_calls_fav.send(cmd);
+	});
+	let tx_calls_detail_dbl = ui_tx.clone();
+	parts.conversations_parts.calls_details_list.on_item_double_clicked(move |event| {
+		if let Some(idx) = event.get_selection() {
+			let _ = tx_calls_detail_dbl.send(UiCommand::CallsDetailActivated(idx as usize));
+		}
+	});
+	let state_detail_ctx = state.clone();
+	let parts_detail_ctx = Rc::clone(parts);
+	let details_list_ctx = parts.conversations_parts.calls_details_list;
+	parts.conversations_parts.calls_details_list.bind_internal(EventType::CONTEXT_MENU, move |_| {
+		if let Some(idx) = details_list_ctx.get_selection() {
+			crate::ui_commands::calls::show_details_context_menu(&state_detail_ctx, &parts_detail_ctx, idx as usize);
+		}
+	});
+	let calls_detail_del_list = parts.conversations_parts.calls_details_list;
+	let tx_calls_detail_key = ui_tx.clone();
+	let state_detail_menu_key = state.clone();
+	let parts_detail_menu_key = Rc::clone(parts);
+	parts.conversations_parts.calls_details_list.on_key_down(move |event| {
+		if let WindowEventData::Keyboard(ref key_event) = event {
+			let code = key_event.get_key_code();
+			let plain = !key_event.control_down() && !key_event.shift_down() && !key_event.alt_down();
+			if keys::is_context_menu_key(key_event)
+				&& let Some(idx) = calls_detail_del_list.get_selection()
+			{
+				crate::ui_commands::calls::show_details_context_menu(
+					&state_detail_menu_key,
+					&parts_detail_menu_key,
+					idx as usize,
+				);
+				event.skip(false);
+				return;
+			}
+			if key_event.control_down() && !key_event.shift_down() && !key_event.alt_down()
+				&& keys::is_letter(code, 'C')
+				&& let Some(idx) = calls_detail_del_list.get_selection()
+			{
+				let _ = tx_calls_detail_key.send(UiCommand::CallsCopyDetail(idx as usize));
+				event.skip(false);
+				return;
+			}
+			if plain && keys::is_delete(code)
+				&& let Some(idx) = calls_detail_del_list.get_selection()
+			{
+				let _ = tx_calls_detail_key.send(UiCommand::CallsDetailDelete(idx as usize));
+				event.skip(false);
+				return;
+			}
+		}
+		event.skip(true);
 	});
 
 	let tx_answer = ui_tx.clone();
@@ -2598,6 +3023,7 @@ pub fn bind_input_handlers(
 	let keymap = Rc::new(crate::keymap::Keymap::from_saved(&state.borrow().settings.shortcuts));
 	keymap.apply(&parts.frame);
 	ShortcutButtons::new(&parts.conversations_parts).apply(&keymap);
+	FilterShortcuts::new(&parts.conversations_parts).apply(&keymap);
 	state.borrow_mut().keymap = keymap;
 	let pending_shortcuts: Rc<std::cell::RefCell<Option<crate::keymap::Keymap>>> = Rc::default();
 
@@ -2857,6 +3283,14 @@ pub fn bind_input_handlers(
 			let _ = tx_chat_menu.send(UiCommand::FindChannels);
 		} else if id == MENU_ID_SEARCH_GLOBAL {
 			search_field_for_menu.set_focus();
+		} else if id == MENU_ID_FOCUS_FILTER {
+			let _ = tx_chat_menu.send(UiCommand::FocusFilter);
+		} else if id == MENU_ID_NEXT_FILTER {
+			let _ = tx_chat_menu.send(UiCommand::CycleFilter(1));
+		} else if id == MENU_ID_PREV_FILTER {
+			let _ = tx_chat_menu.send(UiCommand::CycleFilter(-1));
+		} else if id == MENU_ID_RESET_FILTER {
+			let _ = tx_chat_menu.send(UiCommand::ResetFilter);
 		} else if id == MENU_ID_SEARCH_CHAT {
 			let _ = tx_chat_menu.send(UiCommand::ToggleSearchPanel);
 		} else if id == MENU_ID_FOCUS_MESSAGE_FIELD {
@@ -3162,6 +3596,7 @@ pub fn bind_input_handlers(
 
 	let tx_call_menu = ui_tx.clone();
 	let state_call_menu = state.clone();
+	let parts_call_menu = Rc::clone(parts);
 	parts.frame.on_menu_selected(move |evt| {
 		let id = evt.get_id();
 		if id == MENU_ID_CALL_MUTE {
@@ -3183,10 +3618,30 @@ pub fn bind_input_handlers(
 			};
 			drop(s);
 			let _ = tx_call_menu.send(command);
+		} else if id == MENU_ID_NEW_CALL {
+			let _ = tx_call_menu.send(UiCommand::CallsNewCall);
+		} else if id == MENU_ID_DIALPAD {
+			let _ = tx_call_menu.send(UiCommand::CallsOpenDialer);
 		} else if id == MENU_ID_CREATE_CALL_LINK {
 			let _ = tx_call_menu.send(UiCommand::CreateCallLink);
 		} else if id == MENU_ID_JOIN_CALL_LINK {
 			let _ = tx_call_menu.send(UiCommand::AskCallLink);
+		} else if id == MENU_ID_SCHEDULE_CALL {
+			let _ = tx_call_menu.send(UiCommand::CallsScheduleCall);
+		} else if id == MENU_ID_SCHEDULED_CALLS {
+			let _ = tx_call_menu.send(UiCommand::CallsUpcomingScheduled);
+		} else if id == MENU_ID_MANAGE_FAVORITES {
+			let _ = tx_call_menu.send(UiCommand::CallsManageFavorites);
+		} else if id == MENU_ID_GROUP_CALLS_BY_CONTACT {
+			let _ = tx_call_menu.send(UiCommand::CallsToggleGrouping);
+		} else if (MENU_ID_CALL_FILTER_BASE..MENU_ID_CALL_FILTER_BASE + crate::CallFilter::ALL.len() as i32).contains(&id) {
+			let _ = tx_call_menu.send(UiCommand::CallsSetFilter((id - MENU_ID_CALL_FILTER_BASE) as usize));
+		} else if id == MENU_ID_EXPORT_CALL_LOG {
+			let _ = tx_call_menu.send(UiCommand::CallsExportCsv);
+		} else if id == MENU_ID_CLEAR_CALL_LOG {
+			let parts_clr = parts_call_menu.clone();
+			let state_clr = state_call_menu.clone();
+			crate::ui_commands::calls::clear_call_log(&state_clr, &parts_clr);
 		}
 	});
 
@@ -3431,6 +3886,7 @@ pub fn bind_input_handlers(
 		keymap.apply(&frame_restore);
 		forget_menu_layouts();
 		shortcut_buttons_restore.apply(&keymap);
+		FilterShortcuts::new(&conv_parts_restore).apply(&keymap);
 		s.keymap = std::rc::Rc::new(keymap);
 		pending_shortcuts_restore.borrow_mut().take();
 
@@ -3827,6 +4283,7 @@ pub fn bind_input_handlers(
 				keymap.apply(&frame_shortcuts_save);
 				forget_menu_layouts();
 				shortcut_buttons_save.apply(&keymap);
+				FilterShortcuts::new(&conv_parts_save).apply(&keymap);
 				s.settings.shortcuts = keymap.saved();
 				s.keymap = Rc::new(keymap);
 			}
@@ -4169,6 +4626,61 @@ pub fn bind_input_handlers(
 			let _ = tx_chat_filter.send(UiCommand::SetChatFilter(idx as usize));
 		}
 	});
+	let tx_calls_filter = ui_tx.clone();
+	parts.conversations_parts.calls_filter_combo.on_selection_changed(move |event| {
+		if let Some(idx) = event.get_selection() {
+			let _ = tx_calls_filter.send(UiCommand::CallsSetFilter(idx as usize));
+		}
+	});
+	let state_calls_combo_blur = state.clone();
+	let parts_calls_combo_blur = Rc::clone(parts);
+	parts.conversations_parts.calls_filter_combo.on_kill_focus(move |event| {
+		if let Ok(s) = state_calls_combo_blur.try_borrow() {
+			crate::ui_commands::calls::refresh_calls_filter_controls(&s, &parts_calls_combo_blur);
+		}
+		event.skip(true);
+	});
+	for combo in [parts.conversations_parts.chat_filter_combo, parts.conversations_parts.calls_filter_combo] {
+		let combo_keys = combo;
+		let list_keys = parts.conversations_parts.conversations_list;
+		let state_combo_keys = state.clone();
+		let tx_combo_keys = ui_tx.clone();
+		combo.on_key_down(move |event| {
+			if let WindowEventData::Keyboard(ref key_event) = event {
+				let code = key_event.get_key_code();
+				let plain = !key_event.control_down() && !key_event.shift_down() && !key_event.alt_down();
+				if plain && keys::is_escape(code) {
+					if combo_is_dropped(&combo_keys) {
+						close_combo_dropdown(&combo_keys);
+					} else {
+						list_keys.set_focus();
+					}
+					event.skip(false);
+					return;
+				}
+				if plain && keys::is_enter(code) && !combo_is_dropped(&combo_keys) {
+					if list_keys.get_selection().is_none() && list_keys.get_count() > 0 {
+						let first = state_combo_keys
+							.borrow()
+							.filtered_chats
+							.iter()
+							.position(|j| !j.is_empty())
+							.unwrap_or(0);
+						list_keys.set_selection(first.min(list_keys.get_count() as usize - 1) as u32, true);
+					}
+					list_keys.set_focus();
+					event.skip(false);
+					return;
+				}
+				if plain && (keys::is_delete(code) || code == Some(WXK_BACK as i32)) && !combo_is_dropped(&combo_keys) {
+					let _ = tx_combo_keys.send(UiCommand::ResetFilter);
+					event.skip(false);
+					return;
+				}
+			}
+			event.skip(true);
+		});
+	}
 
 	let tx_group_selection = ui_tx.clone();
 	parts.group_data_dialog.groups_list.on_selection_changed(move |_| {
@@ -5136,15 +5648,16 @@ pub fn bind_input_handlers(
 					event.skip(false);
 					return;
 				}
-				if keys::is_down(code)
-					&& conv_search.get_insertion_point() >= conv_search.get_last_position()
-					&& (first as u32) < conv_list_search.get_count()
-				{
-					conv_list_search.set_focus();
-					conv_list_search.set_selection(first as u32, true);
-					event.skip(false);
-					return;
-				}
+			}
+			if let Some(first) = first_result.filter(|_| !matches!(active_tab, 1 | 2) && plain)
+				&& keys::is_down(code)
+				&& conv_search.get_insertion_point() >= conv_search.get_last_position()
+				&& (first as u32) < conv_list_search.get_count()
+			{
+				conv_list_search.set_focus();
+				conv_list_search.set_selection(first as u32, true);
+				event.skip(false);
+				return;
 			}
 		}
 		event.skip(true);
@@ -5190,7 +5703,9 @@ pub fn bind_input_handlers(
 
 	let guard_menu_bar = enter_release_handled.clone();
 	parts.frame.on_menu_selected(move |evt| {
-		if (MENU_ID_SETTINGS..=6110).contains(&evt.get_id()) && enter_key_held() {
+		if (MENU_ID_SETTINGS..MENU_ID_CALL_FILTER_BASE + crate::CallFilter::ALL.len() as i32).contains(&evt.get_id())
+			&& enter_key_held()
+		{
 			guard_menu_bar.set(true);
 		}
 	});
@@ -5602,6 +6117,13 @@ pub fn bind_input_handlers(
 			let _ = tx_open_enter.send(UiCommand::OpenConversation(idx as usize));
 		}
 	});
+	let calls_detail_enter_list = parts.conversations_parts.calls_details_list;
+	let tx_calls_detail_enter = ui_tx.clone();
+	keys::on_enter(&parts.conversations_parts.calls_details_list, enter_release_handled.clone(), move || {
+		if let Some(idx) = calls_detail_enter_list.get_selection() {
+			let _ = tx_calls_detail_enter.send(UiCommand::CallsDetailActivated(idx as usize));
+		}
+	});
 
 	let open_chat_menu_key = open_chat_context_menu.clone();
 	let state_conv_delete = state.clone();
@@ -5641,7 +6163,7 @@ pub fn bind_input_handlers(
 			if keys::is_up(key_event.get_key_code()) {
 				let s = state_conv_delete.borrow();
 				let first = s.filtered_chats.iter().position(|jid| !jid.is_empty());
-				if !matches!(s.active_tab, 1 | 2 | 6)
+				if !matches!(s.active_tab, 1 | 2)
 					&& !s.search_query.trim().is_empty()
 					&& first.is_some_and(|first| conv_list_key_delete.get_selection() == Some(first as u32))
 				{
@@ -5652,17 +6174,45 @@ pub fn bind_input_handlers(
 					return;
 				}
 			}
+			if keys::is_space(key_event.get_key_code())
+				&& !key_event.control_down()
+				&& !key_event.shift_down()
+				&& !key_event.alt_down()
+				&& state_conv_delete.borrow().active_tab == 6
+				&& state_conv_delete.borrow().calls_select_mode
+				&& let Some(idx) = conv_list_key_delete.get_selection()
+			{
+				let _ = tx_delete_call.send(UiCommand::CallsToggleRowSelected(idx as usize));
+				event.skip(false);
+				return;
+			}
+			if keys::is_escape(key_event.get_key_code())
+				&& !key_event.control_down()
+				&& !key_event.shift_down()
+				&& !key_event.alt_down()
+				&& state_conv_delete.borrow().active_tab == 6
+				&& state_conv_delete.borrow().calls_select_mode
+			{
+				let _ = tx_delete_call.send(UiCommand::CallsToggleSelectMode);
+				event.skip(false);
+				return;
+			}
 			if keys::is_delete(key_event.get_key_code())
 				&& !key_event.control_down()
 				&& !key_event.shift_down()
 				&& !key_event.alt_down()
 			{
-				if state_conv_delete.borrow().active_tab == 6
-					&& let Some(idx) = conv_list_key_delete.get_selection()
-				{
-					let _ = tx_delete_call.send(UiCommand::DeleteCall(idx as usize));
-					event.skip(false);
-					return;
+				if state_conv_delete.borrow().active_tab == 6 {
+					if state_conv_delete.borrow().calls_select_mode {
+						let _ = tx_delete_call.send(UiCommand::CallsDeleteSelected);
+						event.skip(false);
+						return;
+					}
+					if let Some(idx) = conv_list_key_delete.get_selection() {
+						let _ = tx_delete_call.send(UiCommand::DeleteCall(idx as usize));
+						event.skip(false);
+						return;
+					}
 				}
 				if state_conv_delete.borrow().active_tab == 2
 					&& let Some(idx) = conv_list_key_delete.get_selection()

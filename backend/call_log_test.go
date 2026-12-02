@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waSyncAction"
 	"go.mau.fi/whatsmeow/types"
 	"google.golang.org/protobuf/proto"
@@ -176,5 +177,29 @@ func TestCallLogTimestampPrefersTheCallsOwnTime(t *testing.T) {
 	}
 	if got := callLogTimestamp(&waSyncAction.CallLogRecord{}, mutation); got != mutation.Unix() {
 		t.Errorf("fallback timestamp = %d, want the mutation's %d", got, mutation.Unix())
+	}
+}
+
+func TestDescribeCallLogProto(t *testing.T) {
+	missedTxt, missedRes := describeCallLogProto(&waE2E.CallLogMessage{
+		IsVideo:     proto.Bool(false),
+		CallOutcome: waE2E.CallLogMessage_MISSED.Enum(),
+	}, false, false)
+	if missedTxt != "Missed voice call" || missedRes != "missed" {
+		t.Fatalf("got (%q, %q), want missed voice call", missedTxt, missedRes)
+	}
+	connTxt, connRes := describeCallLogProto(&waE2E.CallLogMessage{
+		IsVideo:      proto.Bool(true),
+		CallOutcome:  waE2E.CallLogMessage_CONNECTED.Enum(),
+		DurationSecs: proto.Int64(125),
+	}, true, true)
+	if connTxt != "Outgoing group video call, 2 minutes 5 seconds" || connRes != "connected" {
+		t.Fatalf("got (%q, %q)", connTxt, connRes)
+	}
+	elseTxt, elseRes := describeCallLogProto(&waE2E.CallLogMessage{
+		CallOutcome: waE2E.CallLogMessage_ACCEPTED_ELSEWHERE.Enum(),
+	}, false, false)
+	if elseTxt != "Voice call, answered on another device" || elseRes != "accepted_elsewhere" {
+		t.Fatalf("got (%q, %q)", elseTxt, elseRes)
 	}
 }

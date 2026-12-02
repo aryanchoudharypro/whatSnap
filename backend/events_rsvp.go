@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/types"
@@ -345,5 +346,164 @@ func (acc *Account) handleSendEvent(conn net.Conn, raw json.RawMessage) {
 		id := acc.wa().GenerateMessageID()
 		acc.startSendingBuiltMessage(id, jid, msg, displayText, quotedID, quotedText, quotedSender)
 		acc.finishSendingBuiltMessage(conn, id, jid, msg, displayText)
+	}()
+}
+
+type ScheduleCallData struct {
+	JID   string `json:"jid"`
+	Title string `json:"title"`
+	Date  string `json:"date"`
+	Time  string `json:"time"`
+	Video bool   `json:"video"`
+}
+
+func (acc *Account) handleScheduleCall(conn net.Conn, raw json.RawMessage) {
+	var data ScheduleCallData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return
+	}
+	fail := func(msg string) { acc.sendEvent(conn, "error", map[string]string{"message": msg}) }
+	jid, err := types.ParseJID(data.JID)
+	if err != nil {
+		fail("invalid jid")
+		return
+	}
+	if isChannelJID(data.JID) {
+		fail("Calls can't be scheduled in channels.")
+		return
+	}
+	title := strings.TrimSpace(data.Title)
+	if title == "" {
+		fail("Enter a call title.")
+		return
+	}
+	start, err := parseEventStart(data.Date, data.Time, time.Local)
+	if err != nil || start.IsZero() {
+		if err != nil {
+			fail("Can't schedule the call: " + err.Error() + ".")
+		} else {
+			fail("Choose both a date and time for the scheduled call.")
+		}
+		return
+	}
+	callType := waE2E.ScheduledCallCreationMessage_VOICE
+	if data.Video {
+		callType = waE2E.ScheduledCallCreationMessage_VIDEO
+	}
+	msg := &waE2E.Message{
+		ScheduledCallCreationMessage: &waE2E.ScheduledCallCreationMessage{
+			ScheduledTimestampMS: proto.Int64(start.UnixMilli()),
+			CallType:             callType.Enum(),
+			Title:                proto.String(title),
+		},
+	}
+	go func() {
+		displayText := acc.extractTextRaw(msg)
+		id := acc.wa().GenerateMessageID()
+		acc.startSendingBuiltMessage(id, jid, msg, displayText, "", "", "")
+		acc.finishSendingBuiltMessage(conn, id, jid, msg, displayText)
+		acc.broadcastEvent("scheduled_calls_changed", map[string]interface{}{})
+	}()
+}
+
+func (acc *Account) handleGetScheduledCalls(conn net.Conn) {
+	go func() {
+		type scheduledCallJSON struct {
+			ID       string `json:"id"`
+			JID      string `json:"jid"`
+			ChatName string `json:"chat_name"`
+			Title    string `json:"title"`
+			When     string `json:"when"`
+			TS       int64  `json:"timestamp"`
+		}
+		out := []scheduledCallJSON{}
+		if acc.db == nil {
+			acc.sendEvent(conn, "scheduled_calls", out)
+			return
+		}
+		rows, err := acc.db.Query(`SELECT id, jid, COALESCE(text, ''), COALESCE(timestamp, 0)
+			FROM messages WHERE text LIKE '[Scheduled Call]%' ORDER BY timestamp DESC LIMIT 100`)
+		if err != nil {
+			acc.sendEvent(conn, "scheduled_calls", out)
+			return
+		}
+		defer rows.Close()
+		nameFor := acc.nameResolver()
+		for rows.Next() {
+			var id, jid, txt string
+			var ts int64
+			if rows.Scan(&id, &jid, &txt, &ts) != nil {
+				continue
+			}
+			if strings.HasPrefix(txt, "[Scheduled Call cancelled]") {
+				continue
+			}
+			detail := strings.TrimSpace(strings.TrimPrefix(txt, "[Scheduled Call]"))
+			lines := strings.SplitN(detail, "\n", 2)
+			title := strings.TrimSpace(lines[0])
+			when := ""
+			if len(lines) > 1 {
+				when = strings.TrimSpace(lines[1])
+				if parsed, perr := time.ParseInLocation("Mon 2 Jan 2006, 15:04", when, time.Local); perr == nil {
+					ts = parsed.Unix()
+				}
+			}
+			out = append(out, scheduledCallJSON{
+				ID: id, JID: jid, ChatName: nameFor(jid), Title: title, When: when, TS: ts,
+			})
+		}
+		acc.sendEvent(conn, "scheduled_calls", out)
+	}()
+}
+
+func (acc *Account) handleCancelScheduledCall(conn net.Conn, raw json.RawMessage) {
+	var data struct {
+		ID  string `json:"id"`
+		JID string `json:"jid"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil || strings.TrimSpace(data.ID) == "" || strings.TrimSpace(data.JID) == "" {
+		return
+	}
+	fail := func(msg string) { acc.sendEvent(conn, "error", map[string]string{"message": msg}) }
+	jid, err := types.ParseJID(data.JID)
+	if err != nil {
+		fail("invalid jid")
+		return
+	}
+	go func() {
+		wa := acc.wa()
+		if wa == nil || !wa.IsLoggedIn() {
+			fail("WhatsApp is not connected.")
+			return
+		}
+		var fromMeInt int
+		if acc.db != nil {
+			_ = acc.db.QueryRow(`SELECT COALESCE(from_me, 0) FROM messages WHERE id = ? AND jid = ?`, data.ID, data.JID).Scan(&fromMeInt)
+		}
+		editMsg := &waE2E.Message{
+			ScheduledCallEditMessage: &waE2E.ScheduledCallEditMessage{
+				Key: &waCommon.MessageKey{
+					RemoteJID: proto.String(jid.String()),
+					FromMe:    proto.Bool(fromMeInt != 0),
+					ID:        proto.String(data.ID),
+				},
+				EditType: waE2E.ScheduledCallEditMessage_CANCEL.Enum(),
+			},
+		}
+		if _, err := wa.SendMessage(context.Background(), jid, editMsg); err != nil {
+			fail("Couldn't cancel the scheduled call: " + err.Error())
+			return
+		}
+		if acc.db != nil {
+			_, _ = acc.db.Exec(`UPDATE messages SET text = '[Scheduled Call cancelled]' WHERE id = ? AND jid = ?`, data.ID, data.JID)
+		}
+		acc.broadcastEvent("message_edited", map[string]interface{}{
+			"jid":        data.JID,
+			"message_id": data.ID,
+			"text":       "[Scheduled Call cancelled]",
+			"edited_at":  time.Now().Unix(),
+			"final":      true,
+		})
+		acc.broadcastEvent("scheduled_calls_changed", map[string]interface{}{})
 	}()
 }

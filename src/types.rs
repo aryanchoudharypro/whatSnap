@@ -146,7 +146,27 @@ pub enum UiCommand {
 	CopyStarredMessage(usize),
 	ShowCallsMenu(usize),
 	DeleteCall(usize),
+	CallsSetFilter(usize),
+	CallsNewCall,
+	CallsOpenDialer,
+	CallsToggleSelectMode,
+	CallsToggleRowSelected(usize),
+	CallsDeleteSelected,
+	CallsManageFavorites,
+	CallsScheduleCall,
+	CallsUpcomingScheduled,
+	CallsMessageSelected,
+	CallsToggleFavorite,
+	CallsDetailActivated(usize),
+	CallsDetailDelete(usize),
+	CallsCopyDetail(usize),
+	CallsExportCsv,
+	CallsToggleGrouping,
+	CallsSelectAllRows,
 	SetChatFilter(usize),
+	FocusFilter,
+	CycleFilter(isize),
+	ResetFilter,
 	SetFavorite {
 		jid: String,
 		favorite: bool,
@@ -571,6 +591,39 @@ pub(crate) struct MessageSearch {
 
 #[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq)]
+pub(crate) struct CallLogParticipant {
+	pub(crate) jid: String,
+	pub(crate) name: String,
+	pub(crate) connected: bool,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum CallDetailAction {
+	None,
+	CallLog { id: String, jid: String, is_video: bool },
+	JoinCall { call_id: String },
+	Participant { jid: String, name: String },
+	CallLink { url: String, is_video: bool },
+	CopyText { value: String, spoken: String },
+	SaveContact { name: String, phone: String },
+	ScheduleWith { jid: String },
+	CancelScheduled { id: String, jid: String, title: String, chat_name: String },
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ScheduledCallItem {
+	pub(crate) id: String,
+	pub(crate) jid: String,
+	pub(crate) chat_name: String,
+	pub(crate) title: String,
+	pub(crate) when: String,
+	pub(crate) timestamp: i64,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CallLogEntry {
 	pub(crate) id: String,
 	pub(crate) jid: String,
@@ -583,6 +636,26 @@ pub(crate) struct CallLogEntry {
 	pub(crate) result: String,
 	/// Seconds the call was connected for; 0 when it never connected.
 	pub(crate) duration: i64,
+	pub(crate) call_link: String,
+	pub(crate) participants: Vec<CallLogParticipant>,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct CallRowMeta {
+	pub(crate) avatar_jid: String,
+	pub(crate) title: String,
+	pub(crate) subtitle: String,
+	pub(crate) extra: String,
+	pub(crate) time: String,
+	pub(crate) has_direction: bool,
+	pub(crate) outgoing: bool,
+	pub(crate) missed: bool,
+	pub(crate) is_video: bool,
+	pub(crate) is_scheduled: bool,
+	pub(crate) is_link: bool,
+	pub(crate) ongoing: bool,
+	pub(crate) starred: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -672,4 +745,340 @@ pub(crate) struct CallParticipant {
 	pub(crate) state: String,
 	/// Their microphone is off, from their last mute state in a group call.
 	pub(crate) muted: bool,
+}
+
+/// Context needed by filters that depend on account state or current time.
+#[derive(Default)]
+pub(crate) struct CallFilterContext<'a> {
+	pub(crate) favorite_jids: Option<&'a [String]>,
+	pub(crate) saved_jids: Option<std::collections::HashSet<String>>,
+	pub(crate) today: Option<whatsnap::Date>,
+	pub(crate) week_cutoff_unix: Option<i64>,
+}
+
+/// Filter options shown in the Calls tab filter box and Call -> Filter calls menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) enum CallFilter {
+	#[default]
+	All = 0,
+	Missed = 1,
+	Incoming = 2,
+	Outgoing = 3,
+	Answered = 4,
+	Unanswered = 5,
+	Voice = 6,
+	Video = 7,
+	OneOnOne = 8,
+	Group = 9,
+	CallLinks = 10,
+	Ongoing = 11,
+	Favorites = 12,
+	Scheduled = 13,
+	Today = 14,
+	ThisWeek = 15,
+	UnknownNumbers = 16,
+}
+
+impl CallFilter {
+	pub(crate) const ALL: [Self; 17] = [
+		Self::All,
+		Self::Missed,
+		Self::Incoming,
+		Self::Outgoing,
+		Self::Answered,
+		Self::Unanswered,
+		Self::Voice,
+		Self::Video,
+		Self::OneOnOne,
+		Self::Group,
+		Self::CallLinks,
+		Self::Ongoing,
+		Self::Favorites,
+		Self::Scheduled,
+		Self::Today,
+		Self::ThisWeek,
+		Self::UnknownNumbers,
+	];
+
+	pub(crate) fn from_index(idx: usize) -> Self {
+		Self::ALL.get(idx).copied().unwrap_or(Self::All)
+	}
+
+	pub(crate) fn index(self) -> usize {
+		self as usize
+	}
+
+	/// Short label shown in the Calls filter dropdown.
+	pub(crate) fn choice_label(self) -> &'static str {
+		match self {
+			Self::All => "All",
+			Self::Missed => "Missed",
+			Self::Incoming => "Incoming",
+			Self::Outgoing => "Outgoing",
+			Self::Answered => "Answered",
+			Self::Unanswered => "Unanswered",
+			Self::Voice => "Voice",
+			Self::Video => "Video",
+			Self::OneOnOne => "1-on-1 calls",
+			Self::Group => "Group calls",
+			Self::CallLinks => "Call links",
+			Self::Ongoing => "Ongoing",
+			Self::Favorites => "Favorites",
+			Self::Scheduled => "Scheduled",
+			Self::Today => "Today",
+			Self::ThisWeek => "Last 7 days",
+			Self::UnknownNumbers => "Unknown numbers",
+		}
+	}
+
+	/// Menu label with keyboard mnemonic for Call / More menus.
+	pub(crate) fn menu_label(self) -> &'static str {
+		match self {
+			Self::All => "&All calls",
+			Self::Missed => "&Missed",
+			Self::Incoming => "&Incoming",
+			Self::Outgoing => "&Outgoing",
+			Self::Answered => "Ans&wered",
+			Self::Unanswered => "&Unanswered",
+			Self::Voice => "&Voice",
+			Self::Video => "Vi&deo",
+			Self::OneOnOne => "&1-on-1 calls",
+			Self::Group => "&Group calls",
+			Self::CallLinks => "Call &links",
+			Self::Ongoing => "O&ngoing",
+			Self::Favorites => "&Favorites",
+			Self::Scheduled => "&Scheduled",
+			Self::Today => "&Today",
+			Self::ThisWeek => "Last &7 days",
+			Self::UnknownNumbers => "Un&known numbers",
+		}
+	}
+
+	/// Heading shown above the list and used as the list's accessible name.
+	pub(crate) fn heading(self) -> &'static str {
+		match self {
+			Self::All => "Calls",
+			Self::Missed => "Missed Calls",
+			Self::Incoming => "Incoming Calls",
+			Self::Outgoing => "Outgoing Calls",
+			Self::Answered => "Answered Calls",
+			Self::Unanswered => "Unanswered Calls",
+			Self::Voice => "Voice Calls",
+			Self::Video => "Video Calls",
+			Self::OneOnOne => "1-on-1 Calls",
+			Self::Group => "Group Calls",
+			Self::CallLinks => "Call Links",
+			Self::Ongoing => "Going On Now",
+			Self::Favorites => "Favorite Contacts",
+			Self::Scheduled => "Scheduled Calls",
+			Self::Today => "Today's Calls",
+			Self::ThisWeek => "Last 7 Days",
+			Self::UnknownNumbers => "Unknown Numbers",
+		}
+	}
+
+	/// Section heading inside the Calls list.
+	pub(crate) fn section_heading(self) -> &'static str {
+		match self {
+			Self::All => "Recent calls",
+			Self::Missed => "Missed calls",
+			Self::Incoming => "Incoming calls",
+			Self::Outgoing => "Outgoing calls",
+			Self::Answered => "Answered calls",
+			Self::Unanswered => "Unanswered calls",
+			Self::Voice => "Voice calls",
+			Self::Video => "Video calls",
+			Self::OneOnOne => "1-on-1 calls",
+			Self::Group => "Group calls",
+			Self::CallLinks => "Call links",
+			Self::Ongoing => "Going on now",
+			Self::Favorites => "Recent calls with favorites",
+			Self::Scheduled => "Scheduled calls",
+			Self::Today => "Today's calls",
+			Self::ThisWeek => "Calls in the last 7 days",
+			Self::UnknownNumbers => "Calls with unknown numbers",
+		}
+	}
+
+	/// Spoken filter name for live-region announcements.
+	pub(crate) fn announced_name(self) -> &'static str {
+		match self {
+			Self::All => "All calls",
+			Self::Missed => "Missed calls",
+			Self::Incoming => "Incoming calls",
+			Self::Outgoing => "Outgoing calls",
+			Self::Answered => "Answered calls",
+			Self::Unanswered => "Unanswered calls",
+			Self::Voice => "Voice calls",
+			Self::Video => "Video calls",
+			Self::OneOnOne => "1-on-1 calls",
+			Self::Group => "Group calls",
+			Self::CallLinks => "Call links",
+			Self::Ongoing => "Ongoing calls",
+			Self::Favorites => "Favorites",
+			Self::Scheduled => "Scheduled calls",
+			Self::Today => "Today's calls",
+			Self::ThisWeek => "Calls from the last 7 days",
+			Self::UnknownNumbers => "Calls with unknown numbers",
+		}
+	}
+
+	/// Search box label and accessible name when this filter is active.
+	pub(crate) fn search_label(self) -> &'static str {
+		match self {
+			Self::All => "Search or enter phone number to place call",
+			Self::Missed => "Search missed calls or enter phone number",
+			Self::Incoming => "Search incoming calls or enter phone number",
+			Self::Outgoing => "Search outgoing calls or enter phone number",
+			Self::Answered => "Search answered calls or enter phone number",
+			Self::Unanswered => "Search unanswered calls or enter phone number",
+			Self::Voice => "Search voice calls or enter phone number",
+			Self::Video => "Search video calls or enter phone number",
+			Self::OneOnOne => "Search 1-on-1 calls or enter phone number",
+			Self::Group => "Search group calls or enter phone number",
+			Self::CallLinks => "Search call links or enter phone number",
+			Self::Ongoing => "Search ongoing calls or enter phone number",
+			Self::Favorites => "Search favorite contacts or enter phone number",
+			Self::Scheduled => "Search scheduled calls or enter phone number",
+			Self::Today => "Search today's calls or enter phone number",
+			Self::ThisWeek => "Search last 7 days' calls or enter phone number",
+			Self::UnknownNumbers => "Search unknown numbers or enter phone number",
+		}
+	}
+
+	/// Empty-state notice shown when this filter matches nothing.
+	pub(crate) fn empty_message(self) -> &'static str {
+		match self {
+			Self::All => "No calls yet",
+			Self::Missed => "No missed calls",
+			Self::Incoming => "No incoming calls",
+			Self::Outgoing => "No outgoing calls",
+			Self::Answered => "No answered calls",
+			Self::Unanswered => "No unanswered calls",
+			Self::Voice => "No voice calls",
+			Self::Video => "No video calls",
+			Self::OneOnOne => "No 1-on-1 calls",
+			Self::Group => "No group calls",
+			Self::CallLinks => "No call links yet",
+			Self::Ongoing => "No ongoing calls",
+			Self::Favorites => "No favorite contacts yet",
+			Self::Scheduled => "No scheduled calls",
+			Self::Today => "No calls today",
+			Self::ThisWeek => "No calls in the last 7 days",
+			Self::UnknownNumbers => "No calls with unknown numbers",
+		}
+	}
+
+	pub(crate) fn is_missed_call(entry: &CallLogEntry) -> bool {
+		!entry.from_me && (entry.result == "missed" || entry.text.starts_with("Missed "))
+	}
+
+	pub(crate) fn is_unanswered_call(entry: &CallLogEntry) -> bool {
+		if Self::is_missed_call(entry) {
+			return true;
+		}
+		if matches!(
+			entry.result.as_str(),
+			"rejected" | "cancelled" | "unavailable" | "failed" | "abandoned" | "missed"
+		) {
+			return true;
+		}
+		let lower = entry.text.to_ascii_lowercase();
+		lower.contains("no answer")
+			|| lower.contains("declined")
+			|| lower.contains("cancelled")
+			|| lower.contains("unavailable")
+			|| lower.contains("failed")
+			|| lower.contains("abandoned")
+	}
+
+	pub(crate) fn is_answered_call(entry: &CallLogEntry) -> bool {
+		if Self::is_unanswered_call(entry) {
+			return false;
+		}
+		if entry.result == "connected" || entry.duration > 0 {
+			return true;
+		}
+		if matches!(entry.result.as_str(), "accepted_elsewhere" | "declined_elsewhere" | "upcoming")
+			|| entry.text.starts_with("Upcoming ")
+		{
+			return false;
+		}
+		entry.text.starts_with("Incoming ") || entry.text.starts_with("Outgoing ")
+	}
+
+	pub(crate) fn shows_recent_calls(self) -> bool {
+		matches!(
+			self,
+			Self::All
+				| Self::Missed
+				| Self::Incoming
+				| Self::Outgoing
+				| Self::Answered
+				| Self::Unanswered
+				| Self::Voice
+				| Self::Video
+				| Self::OneOnOne
+				| Self::Group
+				| Self::CallLinks
+				| Self::Favorites
+				| Self::Today
+				| Self::ThisWeek
+				| Self::UnknownNumbers
+		)
+	}
+
+	pub(crate) fn shows_ongoing_calls(self) -> bool {
+		matches!(
+			self,
+			Self::All
+				| Self::Ongoing
+				| Self::Voice
+				| Self::Video
+				| Self::OneOnOne
+				| Self::Group
+				| Self::Today
+				| Self::ThisWeek
+		)
+	}
+
+	pub(crate) fn shows_scheduled_calls(self) -> bool {
+		matches!(self, Self::Scheduled | Self::Today)
+	}
+
+	#[allow(dead_code)]
+	pub(crate) fn matches_log_entry(self, entry: &CallLogEntry) -> bool {
+		self.matches_log_entry_with(entry, &CallFilterContext::default())
+	}
+
+	pub(crate) fn matches_log_entry_with(self, entry: &CallLogEntry, ctx: &CallFilterContext<'_>) -> bool {
+		let is_group = entry.is_group || entry.jid.ends_with("@g.us");
+		match self {
+			Self::All => true,
+			Self::Missed => Self::is_missed_call(entry),
+			Self::Incoming => !entry.from_me,
+			Self::Outgoing => entry.from_me,
+			Self::Answered => Self::is_answered_call(entry),
+			Self::Unanswered => Self::is_unanswered_call(entry),
+			Self::Voice => !entry.is_video,
+			Self::Video => entry.is_video,
+			Self::OneOnOne => !is_group,
+			Self::Group => is_group,
+			Self::CallLinks => !entry.call_link.is_empty(),
+			Self::Favorites => ctx.favorite_jids.is_some_and(|favs| favs.iter().any(|j| j == &entry.jid)),
+			Self::Today => {
+				entry.timestamp > 0
+					&& ctx.today.is_some_and(|today| {
+						whatsnap::LocalTime::from_unix(entry.timestamp).map(whatsnap::date_key) == Some(today)
+					})
+			}
+			Self::ThisWeek => ctx.week_cutoff_unix.is_some_and(|cutoff| entry.timestamp >= cutoff),
+			Self::UnknownNumbers => {
+				!is_group
+					&& !entry.jid.is_empty()
+					&& ctx.saved_jids.as_ref().is_none_or(|saved| !saved.contains(&entry.jid))
+			}
+			Self::Ongoing | Self::Scheduled => false,
+		}
+	}
 }

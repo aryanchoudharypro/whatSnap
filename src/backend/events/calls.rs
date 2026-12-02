@@ -1028,6 +1028,21 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					let is_group = item.get("is_group").and_then(|v| v.as_bool()).unwrap_or(false);
 					let result = item.get("result").and_then(|v| v.as_str()).unwrap_or("").to_string();
 					let duration = item.get("duration").and_then(|v| v.as_i64()).unwrap_or(0);
+					let call_link = item.get("call_link").and_then(|v| v.as_str()).unwrap_or("").to_string();
+					let participants = item
+						.get("participants")
+						.and_then(|v| v.as_array())
+						.map(|arr| {
+							arr.iter()
+								.filter_map(|p| {
+									let jid = p.get("jid").and_then(|v| v.as_str())?.to_string();
+									let name = p.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+									let connected = p.get("connected").and_then(|v| v.as_bool()).unwrap_or(false);
+									Some(crate::CallLogParticipant { jid, name, connected })
+								})
+								.collect()
+						})
+						.unwrap_or_default();
 					entries.push(CallLogEntry {
 						id,
 						jid,
@@ -1039,6 +1054,8 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						is_group,
 						result,
 						duration,
+						call_link,
+						participants,
 					});
 				}
 				// Opening the tab already showed the last list; most times it
@@ -1048,6 +1065,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					return true;
 				}
 				s.call_logs = entries;
+				crate::platform::tray::refresh_nav_unread_labels(&s, parts);
 				if s.active_tab == 6 {
 					apply_chat_filter(&mut s, parts);
 				}
@@ -1087,7 +1105,45 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 			let s = state.borrow();
 			if s.active_tab == 6 {
 				crate::ui_commands::chat_list::request_call_tab_data(&s);
+			} else {
+				let _ = s.ws_tx.send(serde_json::json!({ "action": "get_call_logs" }).to_string());
 			}
+		}
+		"scheduled_calls" => {
+			if let Some(data) = val.get("data").and_then(|d| d.as_array()) {
+				let items: Vec<crate::ScheduledCallItem> = data
+					.iter()
+					.filter_map(|item| {
+						Some(crate::ScheduledCallItem {
+							id: item.get("id").and_then(|v| v.as_str())?.to_string(),
+							jid: item.get("jid").and_then(|v| v.as_str())?.to_string(),
+							chat_name: item.get("chat_name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+							title: item.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+							when: item.get("when").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+							timestamp: item.get("timestamp").and_then(|v| v.as_i64()).unwrap_or(0),
+						})
+					})
+					.collect();
+				let cb = {
+					let mut s = state.borrow_mut();
+					s.scheduled_calls = items;
+					if s.active_tab == 6 {
+						if s.calls_filter == crate::CallFilter::Scheduled {
+							apply_chat_filter(&mut s, parts);
+						} else {
+							crate::ui_commands::calls::refresh_calls_details_pane(&mut s, parts);
+						}
+					}
+					s.scheduled_calls_cb.clone()
+				};
+				if let Some(cb) = cb {
+					let s = state.borrow();
+					cb(&s.scheduled_calls);
+				}
+			}
+		}
+		"scheduled_calls_changed" => {
+			let _ = state.borrow().ws_tx.send(serde_json::json!({ "action": "get_scheduled_calls" }).to_string());
 		}
 		"call_link_created"
 		| "call_hand"

@@ -405,8 +405,7 @@ func (acc *Account) extractTextRaw(msg *waE2E.Message) string {
 	}
 	if msg.GetPinInChatMessage() != nil || msg.GetKeepInChatMessage() != nil ||
 		msg.GetEncEventResponseMessage() != nil || msg.GetEncCommentMessage() != nil ||
-		msg.GetStickerSyncRmrMessage() != nil || msg.GetScheduledCallEditMessage() != nil ||
-		msg.GetCallLogMesssage() != nil || msg.GetMessageHistoryBundle() != nil {
+		msg.GetStickerSyncRmrMessage() != nil || msg.GetMessageHistoryBundle() != nil {
 		return "[Protocol Message]"
 	}
 	if msg.GetProtocolMessage() != nil {
@@ -497,6 +496,15 @@ func describeOtherMessage(msg *waE2E.Message) string {
 			detail = strings.TrimSpace(detail + "\n" + when)
 		}
 		return withDetail("[Scheduled Call]", detail)
+	case msg.GetScheduledCallEditMessage() != nil:
+		edit := msg.GetScheduledCallEditMessage()
+		if edit.GetEditType() == waE2E.ScheduledCallEditMessage_CANCEL {
+			return "[Scheduled Call cancelled]"
+		}
+		return "[Scheduled Call updated]"
+	case msg.GetCallLogMesssage() != nil:
+		txt, _ := describeCallLogProto(msg.GetCallLogMesssage(), false, len(msg.GetCallLogMesssage().GetParticipants()) > 2)
+		return txt
 	case msg.GetProductMessage() != nil:
 		product := msg.GetProductMessage()
 		detail := product.GetProduct().GetTitle()
@@ -534,6 +542,107 @@ func describeOtherMessage(msg *waE2E.Message) string {
 		return withDetail("[Channel Invite]", detail)
 	}
 	return ""
+}
+
+func describeCallLogProto(cm *waE2E.CallLogMessage, fromMe, isGroup bool) (string, string) {
+	if cm == nil {
+		return "", ""
+	}
+	kind := "Voice call"
+	if cm.GetIsVideo() {
+		kind = "Video call"
+	}
+	if isGroup {
+		kind = "Group " + strings.ToLower(kind)
+	}
+	lower := strings.ToLower(kind)
+	switch cm.GetCallOutcome() {
+	case waE2E.CallLogMessage_MISSED:
+		if fromMe {
+			return fmt.Sprintf("%s, no answer", kind), "missed"
+		}
+		return fmt.Sprintf("Missed %s", lower), "missed"
+	case waE2E.CallLogMessage_REJECTED:
+		if fromMe {
+			return fmt.Sprintf("%s, declined", kind), "rejected"
+		}
+		return fmt.Sprintf("%s, you declined", kind), "rejected"
+	case waE2E.CallLogMessage_ACCEPTED_ELSEWHERE:
+		return fmt.Sprintf("%s, answered on another device", kind), "accepted_elsewhere"
+	case waE2E.CallLogMessage_FAILED:
+		return fmt.Sprintf("%s, failed", kind), "failed"
+	case waE2E.CallLogMessage_SILENCED_BY_DND, waE2E.CallLogMessage_SILENCED_UNKNOWN_CALLER:
+		return fmt.Sprintf("Missed %s (silenced)", lower), "missed"
+	default:
+		direction := "Incoming"
+		if fromMe {
+			direction = "Outgoing"
+		}
+		if d := callDurationText(cm.GetDurationSecs()); d != "" {
+			return fmt.Sprintf("%s %s, %s", direction, lower, d), "connected"
+		}
+		return fmt.Sprintf("%s %s", direction, lower), "connected"
+	}
+}
+
+func (acc *Account) applyLiveCallProtocolEvents(msg *waE2E.Message, msgID string, chatJID types.JID, jid string, fromMe bool, ts int64) {
+	unwrapped := unwrapMessage(msg)
+	if unwrapped == nil || acc.db == nil {
+		return
+	}
+	if unwrapped.GetScheduledCallCreationMessage() != nil {
+		acc.broadcastEvent("scheduled_calls_changed", map[string]interface{}{})
+	}
+	if edit := unwrapped.GetScheduledCallEditMessage(); edit != nil &&
+		edit.GetEditType() == waE2E.ScheduledCallEditMessage_CANCEL {
+		if targetID := edit.GetKey().GetID(); targetID != "" {
+			_, _ = acc.db.Exec(`UPDATE messages SET text = '[Scheduled Call cancelled]' WHERE id = ? AND jid = ?`, targetID, jid)
+			acc.broadcastEvent("message_edited", map[string]interface{}{
+				"jid":        jid,
+				"message_id": targetID,
+				"text":       "[Scheduled Call cancelled]",
+				"edited_at":  ts,
+				"final":      true,
+			})
+			acc.broadcastEvent("scheduled_calls_changed", map[string]interface{}{})
+		}
+	}
+	if cm := unwrapped.GetCallLogMesssage(); cm != nil && msgID != "" {
+		callID := strings.TrimPrefix(msgID, "call:")
+		if acc.callDeleted(callID) {
+			return
+		}
+		isGroup := chatJID.Server == types.GroupServer || len(cm.GetParticipants()) > 2
+		callText, result := describeCallLogProto(cm, fromMe, isGroup)
+		var participants []callParticipantRecord
+		ownPN := types.EmptyJID
+		ownLID := types.EmptyJID
+		if acc.wa() != nil && acc.wa().Store != nil {
+			ownPN = acc.wa().Store.GetJID()
+			ownLID = acc.wa().Store.GetLID()
+		}
+		seen := map[string]bool{}
+		for _, p := range cm.GetParticipants() {
+			pjid, err := types.ParseJID(p.GetJID())
+			if err != nil || pjid.IsEmpty() || ownInSameMode(pjid, ownPN, ownLID) {
+				continue
+			}
+			norm := acc.preferPN(pjid.ToNonAD()).String()
+			if norm == "" || seen[norm] {
+				continue
+			}
+			seen[norm] = true
+			out := p.GetCallOutcome()
+			connected := out == waE2E.CallLogMessage_CONNECTED || out == waE2E.CallLogMessage_ONGOING
+			participants = append(participants, callParticipantRecord{JID: norm, Connected: connected})
+		}
+		acc.storeCallRecord(callRecord{
+			CallID: callID, JID: jid, FromMe: fromMe, IsVideo: cm.GetIsVideo(), IsGroup: isGroup,
+			Result: result, Duration: cm.GetDurationSecs(), Timestamp: ts, Text: callText,
+			Authoritative: false, Participants: participants,
+		})
+		acc.broadcastEvent("call_logs_changed", nil)
+	}
 }
 
 func pollCreation(msg *waE2E.Message) *waE2E.PollCreationMessage {
@@ -1359,6 +1468,15 @@ func (acc *Account) eventHandler(evt interface{}) {
 						}
 						continue
 					}
+					if edit := unwrapMessage(evtMsg.Message).GetScheduledCallEditMessage(); edit != nil &&
+						edit.GetEditType() == waE2E.ScheduledCallEditMessage_CANCEL {
+						if targetID := edit.GetKey().GetID(); targetID != "" {
+							writes = append(writes, func(tx sqlExecer) {
+								_, _ = tx.Exec(`UPDATE messages SET text = '[Scheduled Call cancelled]' WHERE id = ? AND jid = ?`, targetID, jid)
+							})
+						}
+						continue
+					}
 					if len(webMsg.GetEventResponses()) > 0 {
 						eventMsg := webMsg
 						writes = append(writes, func(tx sqlExecer) { acc.historyEventResponses(tx, chatJID, eventMsg) })
@@ -1576,6 +1694,12 @@ func (acc *Account) eventHandler(evt interface{}) {
 			}
 			if v.Data.GetSyncType() == waHistorySync.HistorySync_FULL && v.Data.GetProgress() >= 100 {
 				acc.scheduleHistorySyncCheckpoint()
+			}
+			if (v.Data.GetSyncType() == waHistorySync.HistorySync_FULL && v.Data.GetProgress() >= 100) ||
+				v.Data.GetSyncType() == waHistorySync.HistorySync_RECENT ||
+				v.Data.GetSyncType() == waHistorySync.HistorySync_INITIAL_BOOTSTRAP {
+				acc.broadcastEvent("call_logs_changed", nil)
+				acc.broadcastEvent("scheduled_calls_changed", map[string]interface{}{})
 			}
 		}()
 
@@ -1825,6 +1949,13 @@ func (acc *Account) eventHandler(evt interface{}) {
 			return
 		}
 		debugf("Received events.Message. ID: %s, Sender: %s, Chat: %s, text length: %d", v.Info.ID, v.Info.Sender.String(), v.Info.Chat.String(), len(text))
+		if cm := unwrapMessage(v.Message).GetCallLogMesssage(); cm != nil {
+			callChat, _ := acc.resolveLIDChat(v)
+			callTxt, _ := describeCallLogProto(cm, v.Info.IsFromMe, callChat.Server == types.GroupServer || len(cm.GetParticipants()) > 2)
+			if callTxt != "" {
+				text = callTxt
+			}
+		}
 
 		albumID := ""
 		if mt, _, _, _ := mediaInfoFromMessage(v.Message); mt == "image" || mt == "video" {
@@ -1920,6 +2051,7 @@ func (acc *Account) eventHandler(evt interface{}) {
 					} else if mediaType != "" && !v.IsViewOnce {
 						acc.maybeAutoDownload(v.Message, v.Info, jid, mediaType, mediaSize)
 					}
+					acc.applyLiveCallProtocolEvents(v.Message, v.Info.ID, chatJID, jid, v.Info.IsFromMe, ts)
 				}
 			}
 			acc.broadcastChats()

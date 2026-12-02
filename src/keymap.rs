@@ -124,6 +124,34 @@ pub const ACTIONS: &[ActionDef] = &[
 	ActionDef { id: "go_channels", menu_id: Some(MENU_ID_NAV_CHANNELS), tab: 2, label: "C&hannels", default: "Alt+7" },
 	ActionDef { id: "search", menu_id: Some(MENU_ID_SEARCH_GLOBAL), tab: 2, label: "&Search", default: "Ctrl+/" },
 	ActionDef {
+		id: "focus_filter",
+		menu_id: Some(MENU_ID_FOCUS_FILTER),
+		tab: 2,
+		label: "Jump to &Filter",
+		default: "Alt+F",
+	},
+	ActionDef {
+		id: "next_filter",
+		menu_id: Some(MENU_ID_NEXT_FILTER),
+		tab: 2,
+		label: "Ne&xt Filter",
+		default: "Alt+]",
+	},
+	ActionDef {
+		id: "prev_filter",
+		menu_id: Some(MENU_ID_PREV_FILTER),
+		tab: 2,
+		label: "Pre&vious Filter",
+		default: "Alt+[",
+	},
+	ActionDef {
+		id: "reset_filter",
+		menu_id: Some(MENU_ID_RESET_FILTER),
+		tab: 2,
+		label: "Reset Filter to &All",
+		default: "Alt+Shift+F",
+	},
+	ActionDef {
 		id: "search_in_chat",
 		menu_id: Some(MENU_ID_SEARCH_CHAT),
 		tab: 3,
@@ -203,6 +231,13 @@ pub const ACTIONS: &[ActionDef] = &[
 	ActionDef { id: voice::SEND, menu_id: None, tab: 4, label: "Send Voice Message", default: "Ctrl+Enter" },
 	ActionDef { id: "call_mute", menu_id: Some(MENU_ID_CALL_MUTE), tab: 5, label: "Toggle &Mute", default: "Ctrl+M" },
 	ActionDef { id: "call_end", menu_id: Some(MENU_ID_CALL_END), tab: 5, label: "&End Call", default: "Ctrl+W" },
+	ActionDef {
+		id: "group_calls",
+		menu_id: Some(MENU_ID_GROUP_CALLS_BY_CONTACT),
+		tab: 5,
+		label: "&Group Calls by Contact",
+		default: "Alt+Shift+G",
+	},
 	ActionDef {
 		id: "focus_message_field",
 		menu_id: Some(MENU_ID_FOCUS_MESSAGE_FIELD),

@@ -90,6 +90,7 @@ mod glyph {
 	pub const CHATS: char = '\u{E8BD}';
 	pub const STATUS: char = '\u{EA3A}';
 	pub const STARRED: char = '\u{E734}';
+	pub const STAR_FILLED: char = '\u{E735}';
 	pub const ARCHIVED: char = '\u{E7B8}';
 	pub const COMMUNITIES: char = '\u{E716}';
 	pub const CHANNELS: char = '\u{E789}';
@@ -119,6 +120,9 @@ mod glyph {
 	pub const VOLUME: char = '\u{E767}';
 	pub const VOLUME_OFF: char = '\u{E74F}';
 	pub const MORE: char = '\u{E712}';
+	pub const DIALPAD: char = '\u{E75F}';
+	pub const CALENDAR: char = '\u{E787}';
+	pub const SCHEDULED: char = '\u{E823}';
 }
 
 fn nav_look(text: &str) -> (Option<char>, &str, u32) {
@@ -989,6 +993,20 @@ enum Tone {
 	Stop,
 }
 
+fn matches_fmt_template(label: &str, template: &'static str) -> bool {
+	for pat in [template, crate::i18n::tr(template)] {
+		if let Some((head, tail)) = pat.split_once("{}")
+			&& (!head.is_empty() || !tail.is_empty())
+			&& label.starts_with(head)
+			&& label.ends_with(tail)
+			&& label.len() > head.len() + tail.len()
+		{
+			return true;
+		}
+	}
+	false
+}
+
 fn tile_look(label: &str) -> (Option<char>, &str, Tone) {
 	let is = |k: &'static str| matches_label(label, k);
 	if is("Accept call") {
@@ -1019,10 +1037,32 @@ fn tile_look(label: &str) -> (Option<char>, &str, Tone) {
 		(Some(glyph::EMOJI), crate::i18n::tr("React"), Tone::Plain)
 	} else if is("Voice call") {
 		(Some(glyph::CALLS), crate::i18n::tr("Audio"), Tone::Plain)
-	} else if is("Call") {
-		(Some(glyph::CALLS), crate::i18n::tr("Voice call"), Tone::Plain)
-	} else if is("Video call") {
+	} else if is("Video call") || matches_fmt_template(label, "Video call {}") {
 		(Some(glyph::VIDEO), crate::i18n::tr("Video"), Tone::Plain)
+	} else if matches_fmt_template(label, "Call back {}") {
+		(Some(glyph::CALLS), crate::i18n::tr("Call back"), Tone::Go)
+	} else if is("Call") || matches_fmt_template(label, "Call {}") {
+		(Some(glyph::CALLS), crate::i18n::tr("Voice call"), Tone::Plain)
+	} else if is("New call") {
+		(Some(glyph::CALLS), crate::i18n::tr("New call"), Tone::Go)
+	} else if is("Dialpad") {
+		(Some(glyph::DIALPAD), crate::i18n::tr("Dialpad"), Tone::Plain)
+	} else if is("Schedule call") {
+		(Some(glyph::CALENDAR), crate::i18n::tr("Schedule"), Tone::Plain)
+	} else if is("Scheduled calls") || matches_fmt_template(label, "Scheduled calls ({})") {
+		(Some(glyph::SCHEDULED), crate::i18n::tr("Scheduled"), Tone::Plain)
+	} else if is("Join call") || matches_fmt_template(label, "Join {}") {
+		(Some(glyph::CALLS), crate::i18n::tr("Join"), Tone::Go)
+	} else if is("Message") || is("Open chat") || matches_fmt_template(label, "Message {}") {
+		(Some(glyph::CHATS), crate::i18n::tr("Message"), Tone::Plain)
+	} else if is("Add to favorites") || matches_fmt_template(label, "Add {} to favorites") {
+		(Some(glyph::STARRED), crate::i18n::tr("Favorite"), Tone::Plain)
+	} else if is("Remove from favorites") || matches_fmt_template(label, "Remove {} from favorites") {
+		(Some(glyph::STAR_FILLED), crate::i18n::tr("Favorited"), Tone::On)
+	} else if is("Create call link") {
+		(Some(glyph::LINK), crate::i18n::tr("Call link"), Tone::Plain)
+	} else if is("Join call link") {
+		(Some(glyph::CALLS), crate::i18n::tr("Join link"), Tone::Plain)
 	} else if is("Edit contact") {
 		(Some(glyph::EDIT), crate::i18n::tr("Edit"), Tone::Plain)
 	} else if is("Add contact") {
@@ -1208,6 +1248,8 @@ mod tests {
 	#[test]
 	fn a_tab_with_unread_chats_keeps_its_icon_and_shows_the_count() {
 		assert_eq!(super::nav_look("Chats: 5 unread"), (Some(super::glyph::CHATS), "Chats", 5));
+		assert_eq!(super::nav_look("Calls: 2 missed"), (Some(super::glyph::CALLS), "Calls", 2));
+		assert_eq!(crate::settings::nav_tab_label(6, 2), "Calls: 2 missed");
 		assert_eq!(super::nav_look("Calls"), (Some(super::glyph::CALLS), "Calls", 0));
 	}
 
@@ -1217,6 +1259,18 @@ mod tests {
 		assert_eq!(super::tile_look("Mute microphone").2, super::Tone::Plain);
 		assert_eq!(super::tile_look("Leave call").2, super::Tone::Stop);
 		assert_eq!(super::tile_look("Accept call").1, "Accept");
+		assert_eq!(super::tile_look("Call Ana"), (Some(super::glyph::CALLS), "Voice call", super::Tone::Plain));
+		assert_eq!(super::tile_look("Video call Ana"), (Some(super::glyph::VIDEO), "Video", super::Tone::Plain));
+		assert_eq!(super::tile_look("Message Ana"), (Some(super::glyph::CHATS), "Message", super::Tone::Plain));
+		assert_eq!(super::tile_look("Join Family"), (Some(super::glyph::CALLS), "Join", super::Tone::Go));
+		assert_eq!(super::tile_look("Add Ana to favorites").2, super::Tone::Plain);
+		assert_eq!(super::tile_look("Remove Ana from favorites").2, super::Tone::On);
+		assert_eq!(super::tile_look("New call"), (Some(super::glyph::CALLS), "New call", super::Tone::Go));
+		assert_eq!(super::tile_look("Dialpad"), (Some(super::glyph::DIALPAD), "Dialpad", super::Tone::Plain));
+		assert_eq!(super::tile_look("Schedule call"), (Some(super::glyph::CALENDAR), "Schedule", super::Tone::Plain));
+		assert_eq!(super::tile_look("Call back Ana"), (Some(super::glyph::CALLS), "Call back", super::Tone::Go));
+		assert_eq!(super::tile_look("Scheduled calls"), (Some(super::glyph::SCHEDULED), "Scheduled", super::Tone::Plain));
+		assert_eq!(super::tile_look("Scheduled calls (3)"), (Some(super::glyph::SCHEDULED), "Scheduled", super::Tone::Plain));
 	}
 
 	#[test]

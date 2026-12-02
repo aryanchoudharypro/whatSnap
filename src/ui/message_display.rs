@@ -1,7 +1,7 @@
 use whatsnap::ChatMessage;
 use wxdragon::prelude::*;
 
-use crate::{AppState, CallTarget};
+use crate::{AppState, CallFilter, CallRowMeta, CallTarget};
 
 pub(crate) fn update_loaded_messages(
 	s: &mut AppState,
@@ -134,6 +134,12 @@ pub(crate) fn chat_visible_in_tab(
 }
 
 pub(crate) fn unread_chats_in_tab(s: &AppState, tab: usize) -> usize {
+	if tab == 6 {
+		return group_recent_calls(&s.call_logs, &s.contacts, &s.joinable_calls, "", CallFilter::All, true)
+			.iter()
+			.filter(|g| g.missed)
+			.count();
+	}
 	whatsnap::unread_chat_count(&s.chats, &s.unread_counts, |jid| {
 		chat_visible_in_tab(
 			tab,
@@ -241,6 +247,49 @@ fn chat_search_label(s: &AppState) -> &'static str {
 		_ => "Search or start a new chat",
 	};
 	crate::i18n::tr(key)
+}
+
+pub(crate) fn chat_filter_name(s: &AppState, idx: usize) -> String {
+	if let Some(name) = BUILT_IN_CHAT_FILTERS.get(idx) {
+		crate::i18n::tr(name).to_string()
+	} else {
+		s.chat_lists
+			.get(idx.saturating_sub(BUILT_IN_CHAT_FILTERS.len()))
+			.map(|l| l.name.clone())
+			.unwrap_or_else(|| crate::i18n::tr(BUILT_IN_CHAT_FILTERS[0]).to_string())
+	}
+}
+
+pub(crate) fn active_list_accessible_name(s: &AppState) -> String {
+	match s.active_tab {
+		0 => {
+			if s.chats_unlocked {
+				crate::i18n::tr("Locked Chats").to_string()
+			} else if s.chat_filter == 0 {
+				crate::i18n::tr("Chats").to_string()
+			} else {
+				crate::i18n::tr_fmt("Chats — {}", &[&chat_filter_name(s, s.chat_filter)])
+			}
+		}
+		1 => crate::i18n::tr("Status Updates").to_string(),
+		2 => crate::i18n::tr("Starred Messages").to_string(),
+		3 => crate::i18n::tr("Archived Chats").to_string(),
+		4 => crate::i18n::tr("Communities").to_string(),
+		5 => crate::i18n::tr("Channels").to_string(),
+		6 => {
+			let base = crate::i18n::tr(s.calls_filter.heading());
+			if s.calls_select_mode {
+				let n = s.calls_selected_ids.len();
+				crate::i18n::tr_fmt("{} — selection mode ({} selected)", &[&base, &n])
+			} else if s.calls_filter != CallFilter::All {
+				let count = s.filtered_chats.iter().filter(|j| !j.is_empty()).count();
+				format!("{base} ({count})")
+			} else {
+				base.to_string()
+			}
+		}
+		_ => crate::i18n::tr("Chats").to_string(),
+	}
 }
 
 /// The chat list's search query, ready to match chats against.
@@ -513,7 +562,18 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 		if conv.search_label.get_label() != search_label {
 			conv.search_label.set_label(search_label);
 		}
+		conv.search_field.set_name(search_label);
+	} else if s.active_tab == 6 {
+		let search_label = crate::i18n::tr(s.calls_filter.search_label());
+		if conv.search_label.get_label() != search_label {
+			conv.search_label.set_label(search_label);
+		}
+		conv.search_field.set_name(search_label);
+	} else {
+		conv.search_field.set_name(&conv.search_label.get_label());
 	}
+	let list_name = active_list_accessible_name(s);
+	conv.conversations_list.set_name(&list_name);
 	if conv.locked_chats_btn.is_shown() != show_locked_btn || conv.chat_filter_combo.is_shown() != show_filter {
 		conv.locked_chats_btn.show(show_locked_btn);
 		conv.chat_filter_label.show(show_filter);
@@ -539,6 +599,8 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 	let mut filtered_starred_ids = Vec::new();
 	let mut filtered_status_ids = Vec::new();
 	let mut filtered_call_ids: Vec<String> = Vec::new();
+	let mut filtered_call_groups: Vec<Vec<String>> = Vec::new();
+	let mut filtered_call_meta: Vec<Option<CallRowMeta>> = Vec::new();
 	let mut filtered_message_ids: Vec<String> = Vec::new();
 	let selected_index = list_selected_index(parts);
 	let selected_call_id = selected_index
@@ -620,90 +682,284 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 			filtered_starred_ids.push(String::new());
 		}
 	} else if s.active_tab == 6 {
+		let call_query = chat_search_query(s);
+		let filter_ctx = build_call_filter_context(s);
 		let matches_target = |t: &CallTarget| {
-			lower_query.is_empty()
-				|| t.name.to_lowercase().contains(&lower_query)
-				|| (!t.phone.is_empty() && t.phone.contains(&lower_query))
+			call_matches_query(&call_query, &lower_query, &t.name, (!t.phone.is_empty()).then_some(t.phone.as_str()), None)
 		};
-		let target_label = |t: &CallTarget| t.label.clone();
-		let mut push_section = |heading: &str, rows: Vec<(String, String, String)>| {
-			if rows.is_empty() {
-				return;
-			}
-			labels.push(heading.to_string());
-			filtered.push(String::new());
-			filtered_call_ids.push(String::new());
-			for (label, jid, call_id) in rows {
-				labels.push(label);
-				filtered.push(jid);
-				filtered_call_ids.push(call_id);
-			}
-		};
-
-		let mut ongoing: Vec<(String, String, String)> = crate::ui_commands::calls::active_call_row(s)
-			.filter(|(label, _)| lower_query.is_empty() || label.to_lowercase().contains(&lower_query))
-			.map(|(label, row)| (label, row, String::new()))
-			.into_iter()
-			.collect();
-		for c in &s.joinable_calls {
-			let label = crate::ui_commands::calls::joinable_call_label(s, c);
-			if lower_query.is_empty() || label.to_lowercase().contains(&lower_query) {
-				let row = format!("{}{}", crate::ui_commands::calls::JOIN_ROW_PREFIX, c.call_id);
-				ongoing.push((label, row, String::new()));
-			}
-		}
-		push_section(crate::i18n::tr("Going on now"), ongoing);
-
-		if s.settings.show_frequent_calls {
-			let frequent: Vec<(String, String, String)> = s
-				.call_frequent
-				.iter()
-				.filter(|t| matches_target(t))
-				.map(|t| (target_label(t), t.jid.clone(), String::new()))
-				.collect();
-			push_section(crate::i18n::tr("Frequent contacts"), frequent);
-		}
-
-		let mut recent = Vec::new();
-		for entry in &s.call_logs {
-			let formatted_name;
-			let name = if !entry.peer_name.is_empty() {
-				&entry.peer_name
-			} else if let Some(n) = s.contacts.get(&entry.jid) {
-				n
+		let push_target_row = |t: &CallTarget, starred: bool| -> (String, String, String, Vec<String>, Option<CallRowMeta>) {
+			let subtitle = if t.phone.is_empty() || t.name == t.phone {
+				if starred { crate::i18n::tr("Favorite").to_string() } else { String::new() }
+			} else if t.phone.bytes().all(|b| b.is_ascii_digit()) {
+				crate::ui::contact_picker::format_phone_digits(&t.phone)
 			} else {
-				let raw_user = entry.jid.split('@').next().unwrap_or(&entry.jid);
-				let digits = raw_user.split(':').next().unwrap_or(raw_user);
-				if digits.chars().all(|c| c.is_ascii_digit()) && !digits.is_empty() {
-					formatted_name =
-						whatsnap::phone::format_international(digits).unwrap_or_else(|| format!("+{digits}"));
-					&formatted_name
-				} else {
-					&entry.jid
+				t.phone.clone()
+			};
+			let meta = CallRowMeta {
+				avatar_jid: t.jid.clone(),
+				title: if t.name.is_empty() { t.phone.clone() } else { t.name.clone() },
+				subtitle,
+				starred,
+				..Default::default()
+			};
+			(t.label.clone(), t.jid.clone(), String::new(), Vec::new(), Some(meta))
+		};
+		let mut push_section =
+			|heading: &str, rows: Vec<(String, String, String, Vec<String>, Option<CallRowMeta>)>| {
+				if rows.is_empty() {
+					return;
+				}
+				labels.push(heading.to_string());
+				filtered.push(String::new());
+				filtered_call_ids.push(String::new());
+				filtered_call_groups.push(Vec::new());
+				filtered_call_meta.push(None);
+				for (label, jid, call_id, group_ids, meta) in rows {
+					labels.push(label);
+					filtered.push(jid);
+					filtered_call_ids.push(call_id);
+					filtered_call_groups.push(group_ids);
+					filtered_call_meta.push(meta);
 				}
 			};
 
-			let mut label = format_call_log_label(name, &entry.text, entry.from_me, entry.timestamp);
-			let mut row_jid = entry.jid.clone();
-			if s.joinable_calls.iter().any(|c| c.call_id == entry.id) {
-				label.push_str(crate::i18n::tr(crate::ui_commands::calls::ONGOING_CALL_SUFFIX));
-				row_jid = format!("{}{}", crate::ui_commands::calls::JOIN_ROW_PREFIX, entry.id);
+		let call_filter = s.calls_filter;
+		if call_filter.shows_ongoing_calls() {
+			let mut ongoing: Vec<(String, String, String, Vec<String>, Option<CallRowMeta>)> =
+				crate::ui_commands::calls::active_call_row(s)
+					.filter(|_| active_call_matches_filter(s, call_filter))
+					.filter(|(label, _)| {
+						call_matches_query(&call_query, &lower_query, &s.call_peer_name, None, Some(label))
+					})
+					.map(|(label, row)| {
+						let avatar_jid = s
+							.call_last_target
+							.as_ref()
+							.map(|(j, _)| j.clone())
+							.or_else(|| {
+								s.active_call_id.as_ref().and_then(|cid| {
+									s.joinable_calls.iter().find(|c| &c.call_id == cid).map(|c| c.group_jid.clone())
+								})
+							})
+							.unwrap_or_default();
+						let meta = CallRowMeta {
+							avatar_jid,
+							title: s.call_peer_name.clone(),
+							subtitle: crate::i18n::tr("In progress").to_string(),
+							outgoing: !s.call_is_incoming,
+							is_video: s.call_video.video_call,
+							ongoing: true,
+							..Default::default()
+						};
+						(label, row, String::new(), Vec::new(), Some(meta))
+					})
+					.into_iter()
+					.collect();
+			for c in &s.joinable_calls {
+				if !joinable_call_matches_filter(c, call_filter) {
+					continue;
+				}
+				let label = crate::ui_commands::calls::joinable_call_label(s, c);
+				let title = s
+					.contacts
+					.get(&c.group_jid)
+					.filter(|n| !n.is_empty())
+					.cloned()
+					.or_else(|| (!c.creator_name.is_empty()).then(|| c.creator_name.clone()))
+					.unwrap_or_else(|| crate::i18n::tr("Group call").to_string());
+				if call_matches_query(&call_query, &lower_query, &title, None, Some(&label)) {
+					let row = format!("{}{}", crate::ui_commands::calls::JOIN_ROW_PREFIX, c.call_id);
+					let subtitle = match c.connected {
+						0 => crate::i18n::tr("Going on now").to_string(),
+						1 => crate::i18n::tr("Going on now · 1 person").to_string(),
+						n => crate::i18n::tr_fmt("Going on now · {} people", &[&n]),
+					};
+					let meta = CallRowMeta {
+						avatar_jid: c.group_jid.clone(),
+						title,
+						subtitle,
+						is_video: c.video,
+						ongoing: true,
+						..Default::default()
+					};
+					ongoing.push((label, row, String::new(), Vec::new(), Some(meta)));
+				}
 			}
-
-			if lower_query.is_empty() || label.to_lowercase().contains(&lower_query) || entry.jid.contains(&lower_query)
-			{
-				recent.push((label, row_jid, entry.id.clone()));
-			}
+			let heading = if call_filter == CallFilter::Ongoing && !ongoing.is_empty() {
+				format!("{} ({})", crate::i18n::tr("Going on now"), ongoing.len())
+			} else {
+				crate::i18n::tr("Going on now").to_string()
+			};
+			push_section(&heading, ongoing);
 		}
-		push_section(crate::i18n::tr("Recent calls"), recent);
 
-		let all: Vec<(String, String, String)> = s
-			.call_contacts
-			.iter()
-			.filter(|t| matches_target(t))
-			.map(|t| (target_label(t), t.jid.clone(), String::new()))
-			.collect();
-		push_section(crate::i18n::tr("All contacts"), all);
+		if matches!(call_filter, CallFilter::All | CallFilter::Favorites) && !s.favorite_jids.is_empty() {
+			let favorites: Vec<_> = s
+				.favorite_jids
+				.iter()
+				.filter_map(|jid| favorite_call_target(s, jid))
+				.filter(|target| matches_target(target))
+				.map(|target| push_target_row(&target, true))
+				.collect();
+			let heading = if call_filter == CallFilter::Favorites && !favorites.is_empty() {
+				format!("{} ({})", crate::i18n::tr("Favorites"), favorites.len())
+			} else {
+				crate::i18n::tr("Favorites").to_string()
+			};
+			push_section(&heading, favorites);
+		}
+
+		if call_filter == CallFilter::All && s.settings.show_frequent_calls {
+			let frequent: Vec<_> =
+				s.call_frequent.iter().filter(|t| matches_target(t)).map(|t| push_target_row(t, false)).collect();
+			push_section(crate::i18n::tr("Frequent contacts"), frequent);
+		}
+
+		if call_filter.shows_recent_calls() {
+			let groups = group_recent_calls_with(
+				&s.call_logs,
+				&s.contacts,
+				&s.joinable_calls,
+				&lower_query,
+				call_filter,
+				&filter_ctx,
+				s.calls_group_by_contact,
+			);
+
+			let mut recent = Vec::new();
+			for grp in groups {
+				let entry = grp.first;
+				let count = grp.ids.len();
+				let mut label = format_call_log_label(&grp.name, &entry.text, entry.from_me, entry.timestamp);
+				let mut subtitle = if grp.ongoing {
+					crate::i18n::tr("Going on now").to_string()
+				} else {
+					crate::calls::call_rows::translate_call_text(&entry.text)
+				};
+				if count > 1 && !grp.ongoing {
+					if grp.missed && grp.leading_missed > 0 && grp.leading_missed < count {
+						let tag = crate::i18n::tr_fmt("{} missed, {} total", &[&grp.leading_missed, &count]);
+						label = format!("{label} ({tag})");
+						subtitle = format!("{subtitle} ({tag})");
+					} else if grp.missed && grp.total_missed == count {
+						let tag = crate::i18n::tr_fmt("{} missed", &[&count]);
+						label = format!("{label} ({tag})");
+						subtitle = format!("{subtitle} ({count})");
+					} else {
+						let tag = crate::i18n::tr_fmt("{} calls", &[&count]);
+						label = format!("{label} ({tag})");
+						subtitle = format!("{subtitle} ({count})");
+					}
+				}
+				let mut row_jid = entry.jid.clone();
+				if grp.ongoing {
+					label.push_str(crate::i18n::tr(crate::ui_commands::calls::ONGOING_CALL_SUFFIX));
+					row_jid = format!("{}{}", crate::ui_commands::calls::JOIN_ROW_PREFIX, entry.id);
+				}
+				let is_selected = s.calls_select_mode && grp.ids.iter().any(|id| s.calls_selected_ids.contains(id));
+				if is_selected {
+					label = format!("{}: {label}", crate::i18n::tr("Selected"));
+				}
+				let meta = CallRowMeta {
+					avatar_jid: entry.jid.clone(),
+					title: grp.name,
+					subtitle,
+					extra: if is_selected { "✓".to_string() } else { String::new() },
+					time: format_call_log_time(entry.timestamp),
+					has_direction: true,
+					outgoing: entry.from_me,
+					missed: grp.missed,
+					is_video: entry.is_video,
+					is_link: !entry.call_link.is_empty(),
+					ongoing: grp.ongoing,
+					..Default::default()
+				};
+				recent.push((label, row_jid, entry.id.clone(), grp.ids, Some(meta)));
+			}
+			let base_heading = crate::i18n::tr(call_filter.section_heading());
+			let heading = if call_filter != CallFilter::All && !recent.is_empty() {
+				format!("{base_heading} ({})", recent.len())
+			} else {
+				base_heading.to_string()
+			};
+			push_section(&heading, recent);
+		}
+
+		if call_filter.shows_scheduled_calls() {
+			let mut sched_rows = Vec::new();
+			for it in &s.scheduled_calls {
+				if call_filter == CallFilter::Today
+					&& !filter_ctx.today.is_some_and(|today| {
+						it.timestamp > 0 && whatsnap::LocalTime::from_unix(it.timestamp).map(whatsnap::date_key) == Some(today)
+					}) {
+					continue;
+				}
+				let title = if it.title.is_empty() {
+					crate::i18n::tr("Scheduled call").to_string()
+				} else {
+					it.title.clone()
+				};
+				let peer = if !it.chat_name.is_empty() {
+					it.chat_name.clone()
+				} else {
+					s.contacts
+						.get(&it.jid)
+						.filter(|n| !n.is_empty())
+						.cloned()
+						.unwrap_or_else(|| crate::ui::contact_picker::display_name_for_jid(&it.jid))
+				};
+				let rel = crate::ui::dialogs::calls_dialogs::format_schedule_countdown(it.timestamp);
+				let when_part = match (it.when.is_empty(), rel.is_empty()) {
+					(false, false) => format!("{} ({})", it.when, rel),
+					(false, true) => it.when.clone(),
+					(true, false) => rel,
+					(true, true) => String::new(),
+				};
+				let label = if when_part.is_empty() {
+					crate::i18n::tr_fmt("Scheduled: {} — {}", &[&title, &peer])
+				} else {
+					crate::i18n::tr_fmt("Scheduled: {} — {}, {}", &[&title, &peer, &when_part])
+				};
+				if call_matches_query(&call_query, &lower_query, &peer, None, Some(&label))
+					|| (!lower_query.is_empty() && it.jid.to_lowercase().contains(&lower_query))
+				{
+					let row_id = format!("{}{}", crate::ui_commands::calls::SCHED_ROW_PREFIX, it.id);
+					let meta = CallRowMeta {
+						avatar_jid: it.jid.clone(),
+						title: peer,
+						subtitle: title,
+						time: when_part,
+						is_scheduled: true,
+						..Default::default()
+					};
+					sched_rows.push((label, row_id, String::new(), Vec::new(), Some(meta)));
+				}
+			}
+			let heading = if !sched_rows.is_empty() {
+				format!("{} ({})", crate::i18n::tr("Scheduled calls"), sched_rows.len())
+			} else {
+				crate::i18n::tr("Scheduled calls").to_string()
+			};
+			push_section(&heading, sched_rows);
+		}
+
+		if call_filter == CallFilter::All {
+			let all: Vec<_> =
+				s.call_contacts.iter().filter(|t| matches_target(t)).map(|t| push_target_row(t, false)).collect();
+			push_section(crate::i18n::tr("All contacts"), all);
+		}
+		if labels.is_empty() {
+			let msg = if !lower_query.is_empty() {
+				crate::i18n::tr("No matching calls found")
+			} else {
+				crate::i18n::tr(call_filter.empty_message())
+			};
+			labels.push(msg.to_string());
+			filtered.push(String::new());
+			filtered_call_ids.push(String::new());
+			filtered_call_groups.push(Vec::new());
+			filtered_call_meta.push(None);
+		}
 	} else {
 		let rows = chat_tab_rows(s);
 		filtered = rows.jids;
@@ -716,11 +972,21 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 	s.filtered_starred_message_ids = filtered_starred_ids;
 	s.filtered_status_message_ids = filtered_status_ids;
 	s.filtered_call_ids = filtered_call_ids;
+	s.filtered_call_groups = filtered_call_groups;
+	s.filtered_call_meta = filtered_call_meta;
+	if s.active_tab == 6 {
+		let updated_name = active_list_accessible_name(s);
+		parts.conversations_parts.conversations_list.set_name(&updated_name);
+		crate::ui_commands::calls::refresh_calls_filter_controls(s, parts);
+	}
 
 	// Clearing and refilling the list resets the focused item and makes the
 	// screen reader re-announce, so leave the control untouched when the
 	// backend re-sends chats that produce identical contents.
 	if labels == s.displayed_chat_labels {
+		if s.active_tab == 6 {
+			crate::ui_commands::calls::refresh_calls_details_pane(s, parts);
+		}
 		return;
 	}
 
@@ -782,8 +1048,8 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 		}
 	}
 
-	if (had_focus || list.has_focus()) && list.get_selection().is_none() && list.get_count() > 0 {
-		let first = if matches!(s.active_tab, 1 | 2 | 6) {
+	if (had_focus || list.has_focus() || s.active_tab == 6) && list.get_selection().is_none() && list.get_count() > 0 {
+		let first = if matches!(s.active_tab, 1 | 2) {
 			0
 		} else {
 			s.filtered_chats.iter().position(|j| !j.is_empty()).unwrap_or(0)
@@ -796,6 +1062,9 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 	}
 
 	s.displayed_chat_labels = labels;
+	if s.active_tab == 6 {
+		crate::ui_commands::calls::refresh_calls_details_pane(s, parts);
+	}
 }
 
 /// Where `new` differs from `old` once the rows both start and end with are
@@ -1134,6 +1403,272 @@ pub(crate) fn refresh_voice_action_button(s: &AppState, parts: &crate::ui::conve
 	}
 }
 
+fn build_call_filter_context(s: &AppState) -> crate::CallFilterContext<'_> {
+	let saved_jids: std::collections::HashSet<String> = s
+		.call_contacts
+		.iter()
+		.filter(|c| !c.name.is_empty() && c.name != c.phone)
+		.map(|c| c.jid.clone())
+		.chain(s.all_contacts.iter().filter(|c| c.saved && !c.name.is_empty()).map(|c| c.jid.clone()))
+		.collect();
+	let now_unix = std::time::SystemTime::now()
+		.duration_since(std::time::UNIX_EPOCH)
+		.map(|d| d.as_secs() as i64)
+		.unwrap_or(0);
+	crate::CallFilterContext {
+		favorite_jids: Some(&s.favorite_jids),
+		saved_jids: Some(saved_jids),
+		today: Some(whatsnap::LocalTime::now().date()),
+		week_cutoff_unix: (now_unix > 7 * 86400).then_some(now_unix - 7 * 86400),
+	}
+}
+
+fn is_active_group_call(s: &AppState) -> bool {
+	s.call_last_target.as_ref().is_some_and(|(j, _)| j.ends_with("@g.us"))
+		|| s.call_participants.len() > 1
+		|| s.active_call_id
+			.as_ref()
+			.is_some_and(|cid| s.joinable_calls.iter().any(|c| &c.call_id == cid))
+}
+
+fn active_call_matches_filter(s: &AppState, filter: CallFilter) -> bool {
+	match filter {
+		CallFilter::All | CallFilter::Ongoing | CallFilter::Today | CallFilter::ThisWeek => true,
+		CallFilter::Answered => s.call_connected_segment_start.is_some() || !s.call_connected_duration.is_zero(),
+		CallFilter::Voice => !s.call_video.video_call,
+		CallFilter::Video => s.call_video.video_call,
+		CallFilter::OneOnOne => !is_active_group_call(s),
+		CallFilter::Group => is_active_group_call(s),
+		_ => false,
+	}
+}
+
+fn joinable_call_matches_filter(c: &crate::ui_commands::calls::JoinableCall, filter: CallFilter) -> bool {
+	match filter {
+		CallFilter::All
+		| CallFilter::Ongoing
+		| CallFilter::Group
+		| CallFilter::Today
+		| CallFilter::ThisWeek => true,
+		CallFilter::Voice => !c.video,
+		CallFilter::Video => c.video,
+		_ => false,
+	}
+}
+
+fn call_matches_query(
+	query: &whatsnap::search::Query,
+	lower_query: &str,
+	name: &str,
+	phone: Option<&str>,
+	extra: Option<&str>,
+) -> bool {
+	if lower_query.is_empty() {
+		return true;
+	}
+	query.matches(&whatsnap::search::Searchable { names: &[name], phone })
+		|| name.to_lowercase().contains(lower_query)
+		|| extra.is_some_and(|e| e.to_lowercase().contains(lower_query))
+}
+
+fn favorite_call_target(s: &AppState, jid: &str) -> Option<CallTarget> {
+	if jid.is_empty() || !crate::ui_commands::calls::can_call(s, jid) {
+		return None;
+	}
+	if let Some(t) = s.call_contacts.iter().chain(s.call_frequent.iter()).find(|t| t.jid == jid) {
+		return Some(t.clone());
+	}
+	let name = s
+		.contacts
+		.get(jid)
+		.filter(|n| !n.is_empty())
+		.cloned()
+		.unwrap_or_else(|| crate::ui::contact_picker::display_name_for_jid(jid));
+	let phone = if !jid.ends_with("@g.us") && !jid.ends_with("@lid") {
+		jid.split('@').next().unwrap_or("").to_string()
+	} else {
+		String::new()
+	};
+	let label = if jid.ends_with("@g.us") {
+		format!("{name} ({})", crate::i18n::tr("Group"))
+	} else {
+		call_target_label(&name, &phone)
+	};
+	Some(CallTarget { jid: jid.to_string(), name, phone, label })
+}
+
+pub(crate) fn call_filter_count(s: &AppState, filter: CallFilter) -> usize {
+	let ctx = build_call_filter_context(s);
+	let ongoing = if filter.shows_ongoing_calls() {
+		let active = usize::from(
+			crate::ui_commands::calls::active_call_row(s).is_some() && active_call_matches_filter(s, filter),
+		);
+		let joinable = s.joinable_calls.iter().filter(|c| joinable_call_matches_filter(c, filter)).count();
+		active + joinable
+	} else {
+		0
+	};
+	let favorites = if matches!(filter, CallFilter::All | CallFilter::Favorites) {
+		s.favorite_jids.iter().filter(|jid| favorite_call_target(s, jid).is_some()).count()
+	} else {
+		0
+	};
+	let frequent = if filter == CallFilter::All && s.settings.show_frequent_calls { s.call_frequent.len() } else { 0 };
+	let recent = if filter.shows_recent_calls() {
+		group_recent_calls_with(
+			&s.call_logs,
+			&s.contacts,
+			&s.joinable_calls,
+			"",
+			filter,
+			&ctx,
+			s.calls_group_by_contact,
+		)
+		.len()
+	} else {
+		0
+	};
+	let scheduled = if filter == CallFilter::Scheduled {
+		s.scheduled_calls.len()
+	} else if filter == CallFilter::Today {
+		s.scheduled_calls
+			.iter()
+			.filter(|it| {
+				ctx.today.is_some_and(|today| {
+					it.timestamp > 0 && whatsnap::LocalTime::from_unix(it.timestamp).map(whatsnap::date_key) == Some(today)
+				})
+			})
+			.count()
+	} else {
+		0
+	};
+	let contacts = if filter == CallFilter::All { s.call_contacts.len() } else { 0 };
+	ongoing + favorites + frequent + recent + scheduled + contacts
+}
+
+struct RecentGroup<'a> {
+	first: &'a crate::CallLogEntry,
+	name: String,
+	missed: bool,
+	ongoing: bool,
+	day: Option<whatsnap::Date>,
+	ids: Vec<String>,
+	leading_missed: usize,
+	total_missed: usize,
+	still_missed_prefix: bool,
+}
+
+#[allow(dead_code)]
+fn group_recent_calls<'a>(
+	call_logs: &'a [crate::CallLogEntry],
+	contacts: &std::collections::HashMap<String, String>,
+	joinable_calls: &[crate::ui_commands::calls::JoinableCall],
+	lower_query: &str,
+	filter: CallFilter,
+	group_by_contact: bool,
+) -> Vec<RecentGroup<'a>> {
+	group_recent_calls_with(
+		call_logs,
+		contacts,
+		joinable_calls,
+		lower_query,
+		filter,
+		&crate::CallFilterContext::default(),
+		group_by_contact,
+	)
+}
+
+fn group_recent_calls_with<'a>(
+	call_logs: &'a [crate::CallLogEntry],
+	contacts: &std::collections::HashMap<String, String>,
+	joinable_calls: &[crate::ui_commands::calls::JoinableCall],
+	lower_query: &str,
+	filter: CallFilter,
+	ctx: &crate::CallFilterContext<'_>,
+	group_by_contact: bool,
+) -> Vec<RecentGroup<'a>> {
+	let query = (!lower_query.is_empty()).then(|| whatsnap::search::Query::new(lower_query, None));
+	let mut groups: Vec<RecentGroup<'a>> = Vec::new();
+	for entry in call_logs {
+		if !filter.matches_log_entry_with(entry, ctx) {
+			continue;
+		}
+		let missed = CallFilter::is_missed_call(entry);
+		let name = if !entry.peer_name.is_empty() {
+			entry.peer_name.clone()
+		} else if let Some(n) = contacts.get(&entry.jid) {
+			n.clone()
+		} else {
+			let raw_user = entry.jid.split('@').next().unwrap_or(&entry.jid);
+			let digits = raw_user.split(':').next().unwrap_or(raw_user);
+			if digits.chars().all(|c| c.is_ascii_digit()) && !digits.is_empty() {
+				whatsnap::phone::format_international(digits).unwrap_or_else(|| format!("+{digits}"))
+			} else {
+				entry.jid.clone()
+			}
+		};
+		let is_ongoing = joinable_calls.iter().any(|c| c.call_id == entry.id);
+		let day = whatsnap::LocalTime::from_unix(entry.timestamp).map(whatsnap::date_key);
+		let phone = entry.jid.strip_suffix("@s.whatsapp.net");
+		let translated = crate::calls::call_rows::translate_call_text(&entry.text);
+		let matches_query = query.as_ref().is_none_or(|q| {
+			call_matches_query(q, lower_query, &name, phone, Some(&translated)) || entry.jid.contains(lower_query)
+		});
+		if !matches_query {
+			continue;
+		}
+		let target_idx = if group_by_contact {
+			groups.iter().position(|prev| !prev.ongoing && !is_ongoing && prev.first.jid == entry.jid)
+		} else {
+			groups.last().and_then(|prev| {
+				let same = !prev.ongoing
+					&& !is_ongoing
+					&& prev.first.jid == entry.jid
+					&& prev.first.from_me == entry.from_me
+					&& prev.first.is_video == entry.is_video
+					&& prev.first.is_group == entry.is_group
+					&& prev.missed == missed
+					&& prev.day.is_some()
+					&& prev.day == day;
+				same.then_some(groups.len() - 1)
+			})
+		};
+		if let Some(pos) = target_idx {
+			let prev = &mut groups[pos];
+			prev.ids.push(entry.id.clone());
+			if missed {
+				prev.total_missed += 1;
+			}
+			if entry.timestamp > prev.first.timestamp {
+				prev.first = entry;
+				prev.missed = missed;
+				prev.day = day;
+				prev.leading_missed = usize::from(missed);
+				prev.still_missed_prefix = missed;
+			} else if prev.still_missed_prefix {
+				if missed {
+					prev.leading_missed += 1;
+				} else {
+					prev.still_missed_prefix = false;
+				}
+			}
+		} else {
+			groups.push(RecentGroup {
+				first: entry,
+				name,
+				missed,
+				ongoing: is_ongoing,
+				day,
+				ids: vec![entry.id.clone()],
+				leading_missed: usize::from(missed),
+				total_missed: usize::from(missed),
+				still_missed_prefix: missed,
+			});
+		}
+	}
+	groups
+}
+
 /// A Calls tab contact row: the name, with the phone number after it unless
 /// the name already is or has it.
 pub(crate) fn call_target_label(name: &str, phone: &str) -> String {
@@ -1148,30 +1683,30 @@ pub(crate) fn call_target_label(name: &str, phone: &str) -> String {
 	if name.contains(&shown) { name.to_string() } else { format!("{name}, {shown}") }
 }
 
+pub(crate) fn format_call_log_time(timestamp: i64) -> String {
+	if timestamp <= 0 {
+		return String::new();
+	}
+	let Some(local_dt) = whatsnap::LocalTime::from_unix(timestamp) else {
+		return String::new();
+	};
+	let now_dt = whatsnap::LocalTime::now();
+	let msg_date = local_dt.date();
+	let today = now_dt.date();
+	let yesterday = today.add_days(-1);
+	let time = local_dt.format(whatsnap::clock_format());
+	if msg_date == today {
+		format!("{} {}", crate::i18n::tr("Today"), time)
+	} else if msg_date == yesterday {
+		format!("{} {}", crate::i18n::tr("Yesterday"), time)
+	} else {
+		format!("{} {}", local_dt.format("%d/%m/%Y"), time)
+	}
+}
+
 pub(crate) fn format_call_log_label(name: &str, text: &str, from_me: bool, timestamp: i64) -> String {
 	let call_desc = crate::calls::call_rows::call_log_description(text, name, from_me);
-
-	let time_str = if timestamp > 0 {
-		if let Some(local_dt) = whatsnap::LocalTime::from_unix(timestamp) {
-			let now_dt = whatsnap::LocalTime::now();
-			let msg_date = local_dt.date();
-			let today = now_dt.date();
-			let yesterday = today.add_days(-1);
-			let time = local_dt.format(whatsnap::clock_format());
-			if msg_date == today {
-				format!("{} {}", crate::i18n::tr("Today"), time)
-			} else if msg_date == yesterday {
-				format!("{} {}", crate::i18n::tr("Yesterday"), time)
-			} else {
-				format!("{} {}", local_dt.format("%d/%m/%Y"), time)
-			}
-		} else {
-			String::new()
-		}
-	} else {
-		String::new()
-	};
-
+	let time_str = format_call_log_time(timestamp);
 	if time_str.is_empty() { call_desc } else { format!("{}, {}", call_desc, time_str) }
 }
 
@@ -1223,6 +1758,139 @@ mod tests {
 		);
 		assert_eq!(format_call_log_label("Aryan", "Missed voice call", false, 0), "Missed voice call from Aryan");
 		assert_eq!(format_call_log_label("Aryan", "Voice call, declined", true, 0), "Voice call, declined to Aryan");
+	}
+
+	#[test]
+	fn test_call_target_label_avoids_duplicate_phone() {
+		assert_eq!(call_target_label("Aryan", ""), "Aryan");
+		assert_eq!(call_target_label("919876543210", "919876543210"), "919876543210");
+		assert_eq!(call_target_label("Aryan (919876543210)", "919876543210"), "Aryan (919876543210)");
+		let formatted = call_target_label("Aryan", "919876543210");
+		assert!(formatted.starts_with("Aryan, "));
+	}
+
+	#[test]
+	fn dialer_grouping_collapses_peer_and_updates_to_outgoing_callback() {
+		let mk = |id: &str, jid: &str, name: &str, from_me: bool, text: &str, ts: i64| crate::CallLogEntry {
+			id: id.into(),
+			jid: jid.into(),
+			peer_name: name.into(),
+			from_me,
+			is_video: false,
+			is_group: false,
+			text: text.into(),
+			timestamp: ts,
+			result: if text.starts_with("Missed ") { "missed".into() } else { String::new() },
+			duration: 0,
+			call_link: String::new(),
+			participants: Vec::new(),
+		};
+		// Newest first: you called Aryan back at 500 after 4 earlier missed calls (with Rahul in between).
+		let logs = vec![
+			mk("6", "aryan@s.whatsapp.net", "Aryan", true, "Outgoing voice call", 500),
+			mk("5", "rahul@s.whatsapp.net", "Rahul", false, "Missed voice call", 450),
+			mk("4", "aryan@s.whatsapp.net", "Aryan", false, "Missed voice call", 400),
+			mk("3", "aryan@s.whatsapp.net", "Aryan", false, "Missed voice call", 300),
+			mk("2", "aryan@s.whatsapp.net", "Aryan", false, "Missed voice call", 200),
+			mk("1", "aryan@s.whatsapp.net", "Aryan", false, "Missed voice call", 100),
+		];
+		let contacts = std::collections::HashMap::new();
+
+		// Dialer view (All): Aryan appears once as Outgoing (5 calls), missed alert cleared.
+		let dialer = group_recent_calls(&logs, &contacts, &[], "", CallFilter::All, true);
+		assert_eq!(dialer.len(), 2);
+		assert_eq!(dialer[0].name, "Aryan");
+		assert!(!dialer[0].missed);
+		assert!(dialer[0].first.from_me);
+		assert_eq!(dialer[0].ids.len(), 5);
+		assert_eq!(dialer[1].name, "Rahul");
+		assert!(dialer[1].missed);
+
+		// Missed filter: still finds Rahul (1 missed) & Aryan (4 missed).
+		let missed = group_recent_calls(&logs, &contacts, &[], "", CallFilter::Missed, true);
+		assert_eq!(missed.len(), 2);
+		assert_eq!(missed[0].name, "Rahul");
+		assert_eq!(missed[1].name, "Aryan");
+		assert_eq!(missed[1].ids.len(), 4);
+
+		// Chronological view splits Aryan's outgoing & missed runs when Rahul is between.
+		let chrono = group_recent_calls(&logs, &contacts, &[], "", CallFilter::All, false);
+		assert_eq!(chrono.len(), 3);
+	}
+
+	#[test]
+	fn call_filters_match_direction_media_group_link_and_unanswered() {
+		let mk = |id: &str,
+		          jid: &str,
+		          from_me: bool,
+		          is_video: bool,
+		          is_group: bool,
+		          result: &str,
+		          text: &str,
+		          call_link: &str| crate::CallLogEntry {
+			id: id.into(),
+			jid: jid.into(),
+			peer_name: "Peer".into(),
+			from_me,
+			is_video,
+			is_group,
+			text: text.into(),
+			timestamp: 1_700_000_000,
+			result: result.into(),
+			duration: if result == "connected" { 42 } else { 0 },
+			call_link: call_link.into(),
+			participants: Vec::new(),
+		};
+
+		let logs = vec![
+			mk("1", "a@s.whatsapp.net", false, false, false, "missed", "Missed voice call", ""),
+			mk("2", "b@s.whatsapp.net", true, true, false, "connected", "Outgoing video call, 42 seconds", ""),
+			mk("3", "c@g.us", false, false, true, "connected", "Incoming group voice call, 42 seconds", ""),
+			mk("4", "d@s.whatsapp.net", true, false, false, "rejected", "Voice call, declined", ""),
+			mk("5", "e@s.whatsapp.net", false, true, false, "accepted_elsewhere", "Video call, answered on another device", "abc123"),
+			mk("6", "f@s.whatsapp.net", true, false, false, "missed", "Voice call, no answer", ""),
+		];
+		let contacts = std::collections::HashMap::new();
+
+		let ids = |f: CallFilter| -> Vec<String> {
+			group_recent_calls(&logs, &contacts, &[], "", f, false).into_iter().map(|g| g.first.id.clone()).collect()
+		};
+
+		assert_eq!(ids(CallFilter::All), vec!["1", "2", "3", "4", "5", "6"]);
+		assert_eq!(ids(CallFilter::Missed), vec!["1"]);
+		assert_eq!(ids(CallFilter::Incoming), vec!["1", "3", "5"]);
+		assert_eq!(ids(CallFilter::Outgoing), vec!["2", "4", "6"]);
+		assert_eq!(ids(CallFilter::Answered), vec!["2", "3"]);
+		assert_eq!(ids(CallFilter::Unanswered), vec!["1", "4", "6"]);
+		assert_eq!(ids(CallFilter::Voice), vec!["1", "3", "4", "6"]);
+		assert_eq!(ids(CallFilter::Video), vec!["2", "5"]);
+		assert_eq!(ids(CallFilter::OneOnOne), vec!["1", "2", "4", "5", "6"]);
+		assert_eq!(ids(CallFilter::Group), vec!["3"]);
+		assert_eq!(ids(CallFilter::CallLinks), vec!["5"]);
+
+		// Context-aware filters: Favorites, UnknownNumbers, Today, ThisWeek.
+		let favs = vec!["b@s.whatsapp.net".to_string()];
+		let saved = std::collections::HashSet::from(["a@s.whatsapp.net".to_string(), "b@s.whatsapp.net".to_string()]);
+		let ctx = crate::CallFilterContext {
+			favorite_jids: Some(&favs),
+			saved_jids: Some(saved),
+			today: whatsnap::LocalTime::from_unix(1_700_000_000).map(whatsnap::date_key),
+			week_cutoff_unix: Some(1_700_000_000 - 86400),
+		};
+		let ids_with = |f: CallFilter| -> Vec<String> {
+			group_recent_calls_with(&logs, &contacts, &[], "", f, &ctx, false)
+				.into_iter()
+				.map(|g| g.first.id.clone())
+				.collect()
+		};
+		assert_eq!(ids_with(CallFilter::Favorites), vec!["2"]);
+		assert_eq!(ids_with(CallFilter::UnknownNumbers), vec!["4", "5", "6"]);
+		assert_eq!(ids_with(CallFilter::Today).len(), 6);
+		assert_eq!(ids_with(CallFilter::ThisWeek).len(), 6);
+
+		// Query search supports formatted phone digits as well as call text.
+		let by_phone = group_recent_calls(&logs, &contacts, &[], "42", CallFilter::All, false);
+		assert_eq!(by_phone.len(), 2);
 	}
 }
 

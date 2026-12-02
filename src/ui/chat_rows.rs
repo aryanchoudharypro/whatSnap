@@ -46,6 +46,8 @@ pub(crate) mod icon {
 	pub const LOCK: char = '\u{E72E}';
 	pub const PHONE: char = '\u{E717}';
 	pub const STAR: char = '\u{E735}';
+	pub const CALENDAR: char = '\u{E787}';
+	pub const LINK: char = '\u{E71B}';
 }
 
 #[derive(Clone, Default, PartialEq)]
@@ -63,6 +65,7 @@ pub(crate) struct RowArt {
 	/// Status rings: (updates, unseen); (0, 0) draws one plain ring.
 	pub segments: (u16, u16),
 	pub alert: bool,
+	pub ongoing: bool,
 	pub heading: bool,
 	pub unread: u32,
 	/// WA Web's "@ message" icon: unread messages that mention or reply to you.
@@ -112,6 +115,36 @@ impl RowArt {
 				Some(tag.starts_with("New") || tag.starts_with("Baru"))
 			},
 			segments,
+			..Default::default()
+		}
+	}
+
+	pub(crate) fn for_call_meta(meta: &crate::CallRowMeta) -> Self {
+		let preview_prefix = if meta.has_direction && !meta.ongoing {
+			if meta.outgoing { "\u{2197} " } else { "\u{2199} " }
+		} else {
+			""
+		};
+		let icon = if meta.is_scheduled {
+			icon::CALENDAR
+		} else if meta.is_link {
+			icon::LINK
+		} else if meta.is_video {
+			icon::VIDEO
+		} else {
+			icon::PHONE
+		};
+		Self {
+			jid: meta.avatar_jid.clone(),
+			title: meta.title.clone(),
+			extra: meta.extra.clone(),
+			time: meta.time.clone(),
+			preview_prefix: preview_prefix.to_string(),
+			icon: Some(icon),
+			preview: meta.subtitle.clone(),
+			alert: meta.missed,
+			ongoing: meta.ongoing,
+			starred: meta.starred,
 			..Default::default()
 		}
 	}
@@ -705,8 +738,12 @@ fn paint_row(dc: HDC, width: i32, height: i32, art: &RowArt, fonts: &Fonts, mut 
 		return;
 	}
 
-	if art.alert && theme::use_custom_colours() {
-		c.muted = rgb(Palette::DANGER());
+	if theme::use_custom_colours() {
+		if art.alert {
+			c.muted = rgb(Palette::DANGER());
+		} else if art.ongoing {
+			c.muted = c.accent;
+		}
 	}
 	let mut x = left;
 	if let (Some(ticks), Some(font)) = (art.ticks, fonts.icons) {
@@ -866,5 +903,61 @@ mod tests {
 		let (ic, text) = starred_media_preview("", "Hello world");
 		assert_eq!(ic, None);
 		assert_eq!(text, "Hello world");
+	}
+
+	#[test]
+	fn call_meta_maps_direction_missed_star_and_extra() {
+		let outgoing = crate::CallRowMeta {
+			avatar_jid: "123@g.us".into(),
+			title: "Family".into(),
+			subtitle: "Outgoing video call (3)".into(),
+			extra: "\u{2713}".into(),
+			time: "Today 10:15 AM".into(),
+			has_direction: true,
+			outgoing: true,
+			missed: false,
+			is_video: true,
+			ongoing: false,
+			starred: true,
+			..Default::default()
+		};
+		let art = RowArt::for_call_meta(&outgoing);
+		assert_eq!(art.jid, "123@g.us");
+		assert_eq!(art.title, "Family");
+		assert_eq!(art.preview_prefix, "\u{2197} ");
+		assert_eq!(art.preview, "Outgoing video call (3)");
+		assert_eq!(art.extra, "\u{2713}");
+		assert_eq!(art.time, "Today 10:15 AM");
+		assert_eq!(art.icon, Some(icon::VIDEO));
+		assert!(!art.alert);
+		assert!(art.starred);
+
+		let missed_incoming = crate::CallRowMeta {
+			avatar_jid: "456@s.whatsapp.net".into(),
+			title: "Aryan".into(),
+			subtitle: "Missed voice call".into(),
+			extra: String::new(),
+			time: "Yesterday".into(),
+			has_direction: true,
+			outgoing: false,
+			missed: true,
+			is_video: false,
+			ongoing: false,
+			starred: false,
+			..Default::default()
+		};
+		let art_missed = RowArt::for_call_meta(&missed_incoming);
+		assert_eq!(art_missed.preview_prefix, "\u{2199} ");
+		assert_eq!(art_missed.icon, Some(icon::PHONE));
+		assert!(art_missed.alert);
+		assert!(!art_missed.starred);
+
+		let ongoing = crate::CallRowMeta { ongoing: true, has_direction: true, outgoing: true, ..missed_incoming.clone() };
+		let art_ongoing = RowArt::for_call_meta(&ongoing);
+		assert_eq!(art_ongoing.preview_prefix, "");
+		assert!(art_ongoing.ongoing);
+
+		let scheduled = crate::CallRowMeta { is_scheduled: true, ..missed_incoming };
+		assert_eq!(RowArt::for_call_meta(&scheduled).icon, Some(icon::CALENDAR));
 	}
 }

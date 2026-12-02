@@ -53,8 +53,14 @@ fn ask_name(parent: &impl WxWidget, prompt: &str, title: &str, value: &str) -> O
 
 pub(crate) fn set_filter(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, idx: usize) {
 	let mut s = state.borrow_mut();
+	let total = BUILT_IN_CHAT_FILTERS.len() + s.chat_lists.len();
+	let idx = idx.min(total.saturating_sub(1));
 	s.chat_filter = idx;
+	if parts.conversations_parts.chat_filter_combo.get_selection() != Some(idx as u32) {
+		parts.conversations_parts.chat_filter_combo.set_selection(idx as u32);
+	}
 	apply_chat_filter(&mut s, parts);
+	crate::ui::window::refresh_menu_bar(&s, &parts.frame);
 	// Only the chats: not headings, contacts or messages a search found.
 	let count = s
 		.filtered_chats
@@ -62,9 +68,93 @@ pub(crate) fn set_filter(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>,
 		.zip(&s.filtered_message_ids)
 		.filter(|(jid, message_id)| message_id.is_empty() && s.chats.contains(*jid))
 		.count();
+	let filter_name = crate::ui::message_display::chat_filter_name(&s, idx);
 	drop(s);
 	crate::ui_commands::chat_list::search_all_messages(state);
-	announce(state, parts, &count_chats(count));
+	let spoken = if count == 0 {
+		crate::i18n::tr_fmt("{}: no chats.", &[&filter_name])
+	} else {
+		format!("{filter_name}: {}", count_chats(count))
+	};
+	announce(state, parts, &spoken);
+}
+
+pub(crate) fn focus_filter(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let (tab, unlocked) = {
+		let s = state.borrow();
+		(s.active_tab, s.chats_unlocked)
+	};
+	let cp = &parts.conversations_parts;
+	if tab == 6 && cp.calls_filter_combo.is_shown() {
+		if cp.calls_filter_combo.has_focus() {
+			cp.conversations_list.set_focus();
+		} else {
+			cp.calls_filter_combo.set_focus();
+		}
+	} else if tab == 0 && !unlocked && cp.chat_filter_combo.is_shown() {
+		if cp.chat_filter_combo.has_focus() {
+			cp.conversations_list.set_focus();
+		} else {
+			cp.chat_filter_combo.set_focus();
+		}
+	} else {
+		announce(state, parts, crate::i18n::tr("This tab has no filter."));
+	}
+}
+
+pub(crate) fn cycle_filter(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, delta: isize) {
+	let next = {
+		let s = state.borrow();
+		if s.active_tab == 6 {
+			let total = crate::CallFilter::ALL.len();
+			let next = (s.calls_filter.index() as isize + delta).rem_euclid(total as isize) as usize;
+			Some((true, next))
+		} else if s.active_tab == 0 && !s.chats_unlocked {
+			let total = BUILT_IN_CHAT_FILTERS.len() + s.chat_lists.len();
+			let next = (s.chat_filter as isize + delta).rem_euclid(total as isize) as usize;
+			Some((false, next))
+		} else {
+			None
+		}
+	};
+	match next {
+		Some((true, idx)) => crate::ui_commands::calls::set_calls_filter(state, parts, idx),
+		Some((false, idx)) => set_filter(state, parts, idx),
+		None => announce(state, parts, crate::i18n::tr("This tab has no filter.")),
+	}
+}
+
+pub(crate) fn reset_filter(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	enum ResetAction {
+		Calls,
+		Chats,
+		AlreadyAll(&'static str),
+		Unsupported,
+	}
+	let action = {
+		let s = state.borrow();
+		if s.active_tab == 6 {
+			if s.calls_filter == crate::CallFilter::All {
+				ResetAction::AlreadyAll("Already showing all calls.")
+			} else {
+				ResetAction::Calls
+			}
+		} else if s.active_tab == 0 && !s.chats_unlocked {
+			if s.chat_filter == 0 {
+				ResetAction::AlreadyAll("Already showing all chats.")
+			} else {
+				ResetAction::Chats
+			}
+		} else {
+			ResetAction::Unsupported
+		}
+	};
+	match action {
+		ResetAction::Calls => crate::ui_commands::calls::set_calls_filter(state, parts, 0),
+		ResetAction::Chats => set_filter(state, parts, 0),
+		ResetAction::AlreadyAll(msg) => announce(state, parts, crate::i18n::tr(msg)),
+		ResetAction::Unsupported => announce(state, parts, crate::i18n::tr("This tab has no filter.")),
+	}
 }
 
 pub(crate) fn set_favorite(state: &Rc<RefCell<AppState>>, _parts: &Rc<WindowParts>, jid: String, favorite: bool) {
@@ -498,6 +588,14 @@ pub(crate) fn on_event(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, t
 			);
 			announce(state, parts, &msg);
 		}
+		"favorites_saved" => {
+			let mut s = state.borrow_mut();
+			s.favorite_jids = strings(data, "favorites");
+			apply_chat_filter(&mut s, parts);
+			crate::ui::window::refresh_menu_bar(&s, &parts.frame);
+			drop(s);
+			announce(state, parts, crate::i18n::tr("Favorites updated."));
+		}
 		"list_saved" => {
 			let created = data.get("created").and_then(|c| c.as_bool()).unwrap_or(false);
 			let verb = if created { crate::i18n::tr("created") } else { crate::i18n::tr("renamed") };
@@ -562,6 +660,7 @@ fn update_lists(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, data: &s
 		combo.set_selection(s.chat_filter as u32);
 	}
 	apply_chat_filter(&mut s, parts);
+	crate::ui::window::refresh_menu_bar(&s, &parts.frame);
 	drop(s);
 	let s = state.borrow();
 	if let Some(manager) = &s.list_manager {

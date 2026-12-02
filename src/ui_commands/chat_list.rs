@@ -14,7 +14,7 @@ use crate::{
 };
 
 pub(crate) fn request_call_tab_data(s: &AppState) {
-	for action in ["get_call_logs", "get_call_targets"] {
+	for action in ["get_call_logs", "get_call_targets", "get_scheduled_calls", "get_joinable_calls"] {
 		let _ = s.ws_tx.send(serde_json::json!({ "action": action }).to_string());
 	}
 }
@@ -24,8 +24,22 @@ pub(crate) fn nav_selected(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 		close_locked_chats(state, parts);
 	}
 	parts.conversations_parts.calls_btn_panel.show(idx == 6);
-	parts.conversations_parts.create_call_link_btn.show(idx == 6);
-	parts.conversations_parts.join_call_link_btn.show(idx == 6);
+	parts.conversations_parts.calls_filter_label.show(idx == 6);
+	parts.conversations_parts.calls_filter_combo.show(idx == 6);
+	parts.conversations_parts.calls_new_call_btn.show(idx == 6);
+	parts.conversations_parts.calls_dial_btn.show(idx == 6);
+	parts.conversations_parts.calls_more_btn.show(idx == 6);
+	if idx != 6 {
+		parts.conversations_parts.calls_reset_filter_btn.show(false);
+		parts.conversations_parts.calls_view_btn.show(false);
+	}
+	let show_calls_sel = idx == 6 && state.borrow().calls_select_mode;
+	parts.conversations_parts.calls_select_panel.show(show_calls_sel);
+	if idx != 6 {
+		let mut s = state.borrow_mut();
+		s.calls_select_mode = false;
+		s.calls_selected_ids.clear();
+	}
 	parts.conversations_parts.search_label.set_label(crate::i18n::tr(if idx == 6 {
 		"Search or enter phone number to place call"
 	} else if idx == 1 {
@@ -45,6 +59,7 @@ pub(crate) fn nav_selected(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 			parts.conversations_parts.new_conv_btn.set_label(crate::i18n::tr("New Chat"));
 			parts.conversations_parts.post_media_status_btn.show(false);
 			parts.conversations_parts.status_privacy_btn.show(false);
+			parts.conversations_parts.conversation_panel.show(state.borrow().selected_chat.is_some());
 			parts.conversations_parts.conversations_label.set_label(crate::i18n::tr("Chats"));
 			apply_chat_filter(&mut state.borrow_mut(), parts);
 		}
@@ -72,6 +87,7 @@ pub(crate) fn nav_selected(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 			parts.conversations_parts.locked_chats_btn.show(false);
 			parts.conversations_parts.chat_filter_label.show(false);
 			parts.conversations_parts.chat_filter_combo.show(false);
+			parts.conversations_parts.conversation_panel.show(state.borrow().selected_chat.is_some());
 			parts.conversations_parts.conversations_label.set_label(crate::i18n::tr("Starred Messages"));
 			let payload = serde_json::json!({ "action": "get_starred_messages" });
 			let _ = state.borrow().ws_tx.send(payload.to_string());
@@ -83,6 +99,7 @@ pub(crate) fn nav_selected(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 			parts.conversations_parts.new_conv_btn.set_label(crate::i18n::tr("New Chat"));
 			parts.conversations_parts.post_media_status_btn.show(false);
 			parts.conversations_parts.status_privacy_btn.show(false);
+			parts.conversations_parts.conversation_panel.show(state.borrow().selected_chat.is_some());
 			parts.conversations_parts.conversations_label.set_label(crate::i18n::tr("Archived Chats"));
 			apply_chat_filter(&mut state.borrow_mut(), parts);
 		}
@@ -92,6 +109,7 @@ pub(crate) fn nav_selected(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 			parts.conversations_parts.new_conv_btn.set_label(crate::i18n::tr("New Chat"));
 			parts.conversations_parts.post_media_status_btn.show(false);
 			parts.conversations_parts.status_privacy_btn.show(false);
+			parts.conversations_parts.conversation_panel.show(state.borrow().selected_chat.is_some());
 			parts.conversations_parts.conversations_label.set_label(crate::i18n::tr("Communities"));
 			apply_chat_filter(&mut state.borrow_mut(), parts);
 		}
@@ -102,6 +120,7 @@ pub(crate) fn nav_selected(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 			parts.conversations_parts.post_media_status_btn.set_label(crate::i18n::tr("Create channel..."));
 			parts.conversations_parts.post_media_status_btn.show(true);
 			parts.conversations_parts.status_privacy_btn.show(false);
+			parts.conversations_parts.conversation_panel.show(state.borrow().selected_chat.is_some());
 			parts.conversations_parts.conversations_label.set_label(crate::i18n::tr("Channels"));
 			apply_chat_filter(&mut state.borrow_mut(), parts);
 		}
@@ -114,11 +133,13 @@ pub(crate) fn nav_selected(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 			parts.conversations_parts.chat_filter_label.show(false);
 			parts.conversations_parts.chat_filter_combo.show(false);
 			parts.conversations_parts.conversation_panel.show(false);
-			parts.conversations_parts.conversations_label.set_label(crate::i18n::tr("Recent Calls"));
-			parts.conversations_parts.calls_call_btn.set_label(crate::i18n::tr("Call"));
-			parts.conversations_parts.calls_video_btn.set_label(crate::i18n::tr("Video call"));
+			parts.conversations_parts.conversations_label.set_label(crate::i18n::tr("Calls"));
 			request_call_tab_data(&state.borrow());
-			apply_chat_filter(&mut state.borrow_mut(), parts);
+			let mut s = state.borrow_mut();
+			apply_chat_filter(&mut s, parts);
+			crate::ui_commands::calls::refresh_calls_filter_controls(&s, parts);
+			crate::ui_commands::calls::refresh_calls_details_pane(&mut s, parts);
+			crate::ui::window::refresh_menu_bar(&s, &parts.frame);
 		}
 		_ => {}
 	}
@@ -243,6 +264,19 @@ pub(crate) fn apply_number_lookup(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 			let q = parts.new_conv_dialog.search_field.get_value();
 			crate::ui::contact_picker::apply_contact_picker_filter(&q, state, parts);
 		}
+		return;
+	}
+	if s.dialer_lookup.pending && s.dialer_lookup.digits == query_digits {
+		s.dialer_lookup.pending = false;
+		s.dialer_lookup.jid = field("jid");
+		s.dialer_lookup.phone = field("phone");
+		s.dialer_lookup.name = field("name");
+		let snapshot = s.dialer_lookup.clone();
+		let cb = s.dialer_lookup_cb.clone();
+		drop(s);
+		if let Some(cb) = cb {
+			cb(&snapshot);
+		}
 	}
 }
 
@@ -331,8 +365,25 @@ pub(crate) fn open_conversation(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 		return;
 	}
 	if state.borrow().active_tab == 6 {
+		if state.borrow().calls_select_mode {
+			crate::ui_commands::calls::toggle_row_selected(state, parts, idx);
+			return;
+		}
 		let jid = state.borrow().filtered_chats.get(idx).filter(|j| !j.is_empty()).cloned();
 		if let Some(jid) = jid {
+			if let Some(sched_id) = jid.strip_prefix(crate::ui_commands::calls::SCHED_ROW_PREFIX) {
+				let target = state
+					.borrow()
+					.scheduled_calls
+					.iter()
+					.find(|it| it.id == sched_id)
+					.map(|it| it.jid.clone())
+					.filter(|j| !j.is_empty());
+				if let Some(target) = target {
+					crate::ui_commands::calls::call_contact(state, parts, target, false);
+				}
+				return;
+			}
 			if let Some(call_id) = jid.strip_prefix(crate::ui_commands::calls::JOIN_ROW_PREFIX) {
 				crate::ui_commands::calls::join_group_call(state, parts, Some(call_id.to_string()));
 				return;
@@ -346,11 +397,10 @@ pub(crate) fn open_conversation(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 					.map(|entry| entry.is_video)
 					.unwrap_or(false)
 			};
-			state.borrow_mut().selected_chat = Some(jid);
-			if is_video {
-				crate::ui_commands::calls::place_video_call(state, parts);
+			if let Some(call_id) = crate::ui_commands::calls::joinable_call_for_chat(&state.borrow(), &jid).map(|c| c.call_id.clone()) {
+				crate::ui_commands::calls::join_group_call(state, parts, Some(call_id));
 			} else {
-				crate::ui_commands::calls::place_call(state, parts);
+				crate::ui_commands::calls::call_contact(state, parts, jid, is_video);
 			}
 		}
 		return;
@@ -386,25 +436,9 @@ pub(crate) fn conversation_selection_changed(idx: usize, state: &Rc<RefCell<AppS
 		more_message_results(state);
 	}
 	if active_tab == 6 {
-		let jid = state.borrow().filtered_chats.get(idx).filter(|j| !j.is_empty()).cloned();
-		if let Some(jid) = jid {
-			if !jid.starts_with(crate::ui_commands::calls::JOIN_ROW_PREFIX) {
-				state.borrow_mut().selected_chat = Some(jid.clone());
-				let s = state.borrow();
-				let peer_name = s.contacts.get(&jid).cloned().unwrap_or_else(|| {
-					let raw_phone = jid.split('@').next().unwrap_or(&jid);
-					whatsnap::phone::format_international(raw_phone).unwrap_or_else(|| format!("+{raw_phone}"))
-				});
-				drop(s);
-				let (call_lbl, video_lbl) = (
-					crate::i18n::tr_fmt("Call {}", &[&peer_name]),
-					crate::i18n::tr_fmt("Video call {}", &[&peer_name]),
-				);
-				parts.conversations_parts.calls_call_btn.set_label(&call_lbl);
-				parts.conversations_parts.calls_video_btn.set_label(&video_lbl);
-				parts.conversations_parts.calls_btn_panel.layout();
-			}
-		}
+		let mut s = state.borrow_mut();
+		crate::ui_commands::calls::refresh_calls_details_pane(&mut s, parts);
+		crate::ui::window::refresh_menu_bar(&s, &parts.frame);
 	}
 }
 
@@ -416,6 +450,10 @@ pub(crate) fn open_chat_by_phone(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 }
 
 pub(crate) fn open_chat_by_jid(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, jid: String) {
+	if matches!(state.borrow().active_tab, 1 | 2 | 6) {
+		crate::ui_commands::calls::open_chat_from_calls(state, parts, &jid);
+		return;
+	}
 	open_chat_for_jid(&jid, state, parts);
 }
 
