@@ -34,6 +34,7 @@ struct State {
 	rows: Vec<Row>,
 	next_id: u64,
 	selected: Option<usize>,
+	hovered: Option<usize>,
 	top: usize,
 	top_offset: i32,
 	row_height: i32,
@@ -506,6 +507,7 @@ impl MessageList {
 			let rows: Vec<Row> = texts.iter().map(|t| state.new_row("", t)).collect();
 			state.rows = rows;
 			state.selected = None;
+			state.hovered = None;
 			state.frozen = None;
 			state.top = 0;
 			state.top_offset = 0;
@@ -542,6 +544,7 @@ impl MessageList {
 			let mut state = shared.state.borrow_mut();
 			state.rows = Vec::new();
 			state.selected = None;
+			state.hovered = None;
 			state.frozen = None;
 			state.top = 0;
 			state.exposed = 0..0;
@@ -1058,6 +1061,40 @@ impl MessageList {
 			event.skip(true);
 		});
 		let list = *self;
+		self.panel.on_mouse_motion(move |event| {
+			if let WindowEventData::MouseButton(ref mouse) = event
+				&& let Some(pos) = mouse.get_position()
+			{
+				let hit = list.row_at(pos.y);
+				let changed = {
+					let shared = list.shared();
+					let mut state = shared.state.borrow_mut();
+					if state.hovered != hit {
+						state.hovered = hit;
+						true
+					} else {
+						false
+					}
+				};
+				if changed {
+					list.panel.refresh(false, None);
+				}
+			}
+			event.skip(true);
+		});
+		let list = *self;
+		self.panel.on_mouse_leave(move |event| {
+			let changed = {
+				let shared = list.shared();
+				let mut state = shared.state.borrow_mut();
+				state.hovered.take().is_some()
+			};
+			if changed {
+				list.panel.refresh(false, None);
+			}
+			event.skip(true);
+		});
+		let list = *self;
 		self.panel.on_mouse_right_up(move |event| {
 			if let WindowEventData::MouseButton(ref mouse) = event
 				&& let Some(pos) = mouse.get_position()
@@ -1251,6 +1288,7 @@ impl MessageList {
 					text: &row.text,
 					selected: state.selected == Some(index),
 					focused,
+					hovered: state.hovered == Some(index),
 					check: state.checkable.then_some(row.checked),
 				},
 			);

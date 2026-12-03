@@ -333,6 +333,11 @@ pub enum UiCommand {
 	},
 	SeekAudioAbsolute(i32),
 	CloseConversation,
+	OpenReactions {
+		filter_emoji: Option<String>,
+		open_viewer: bool,
+	},
+	QuickReactSlot(usize),
 	ReactToMessage {
 		message_id: String,
 		sender_jid: String,
