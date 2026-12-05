@@ -342,6 +342,7 @@ func (acc *Account) migrateDB() error {
 		return err
 	}
 	acc.addColumnIfMissing(colCache, "blocked_contacts", "pn", "TEXT DEFAULT ''")
+	acc.ensureTranscriptTable()
 
 	acc.purgeExpiredStatuses()
 	cleanupScratchTempDirs(24 * time.Hour)

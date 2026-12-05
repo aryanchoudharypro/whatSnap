@@ -22,6 +22,7 @@ You use whatSnap at your own risk. If you can't afford to lose your WhatsApp acc
   - Replies, forwarding, editing, deleting, reactions, and stars.
   - Photos, videos, audio files, documents, contacts (open a contact someone sends you to message or save them), stickers, and sending view once media. Like WhatsApp Web, view once messages you receive can only be opened on your phone.
   - Voice messages, which you can pause while you record. whatSnap can remove background noise from them.
+  - Transcripts of voice messages, through an OpenAI-compatible speech-to-text service that you set up (off by default). See [Transcribing Voice Messages](#transcribing-voice-messages).
   - Polls, quizzes, and events.
   - Mentions, link previews, and disappearing messages.
   - Replies from Meta AI. whatSnap shows them as plain text without markdown symbols, and announces a reply once Meta AI finishes writing it.
@@ -220,19 +221,33 @@ The newest message is at the bottom. When you go up, whatSnap loads older messag
 | `S` | Star or unstar. |
 | `F` | Forward. |
 | `V` | Vote in a poll, or answer an event. |
+| `X` | Transcribe a voice message. |
 | `Delete` | Delete. |
 | `Ctrl+C` | Copy the text or the file of the message. |
 | `Ctrl+V` | Send the files that you copied. |
 | `Ctrl+Space` | Turn selection mode on or off. |
 | `Applications key` or `Shift+F10` | Open the actions menu of the message. |
 
-If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, and `Alt+J` goes back. `Alt+E`, `Alt+L` and `Alt+T` stay `Jump to Message Field` and `Read New Messages Aloud`, so to edit, go forward or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
+If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, `Alt+X` transcribes, and `Alt+J` goes back. `Alt+E`, `Alt+L` and `Alt+T` stay `Jump to Message Field` and `Read New Messages Aloud`, so to edit, go forward or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
 
 While a voice message plays, `Left Arrow` and `J` go back 5 seconds, and `Right Arrow` and `L` go forward 5 seconds. To go back and forward by another amount, from 2 seconds to 1 minute, use `Go back and forward in voice messages by` on the Chats tab of the settings. When it is paused, these keys do nothing to it, so it stays paused. To change the speed, press `[` for slower or `]` for faster, or use the speed button. Its name is the current speed, for example `1.0x`. Like WA Web, the speed you pick is kept for every voice message.
 
 To stop a voice message, press `Shift+Space`. The next time you play it, it starts from the beginning. When you close the chat or open another chat, the voice message stops too.
 
-The actions menu of a message has these items, when they apply to the message: `Copy`, `Copy Link`, `Reply`, `Forward...`, `Edit`, `Delete`, `React...`, `Reactions...`, `Star` or `Unstar`, `Retry send`, `Request again`, `Save voice message...`, `Message Info`, `Copy all photos`, `Copy Number`, `Message Number`, `Message Contact`, `View Contact...`, `Download Contact...`, `Open in maps`, and `Report...`. `Copy Link` copies a link in the message, and asks which one when there are several. `Reactions...` lists who reacted and with what, with the count of each emoji first. When you react, whatSnap says "Reacted with" and the emoji, or "Reaction removed". In a group, a submenu for the sender lets you message or call them. In a channel, a submenu lets you pin a post, or see who reacted or voted.
+### Transcribing Voice Messages
+
+whatSnap can turn a voice message into text, so you can read it with your screen reader or braille display instead of listening to it. It uses a speech-to-text service that you choose: OpenAI, Groq, or a server of your own, such as a self-hosted faster-whisper server. Any service that offers an OpenAI-compatible `/audio/transcriptions` endpoint works. Nothing extra is downloaded or installed.
+
+Transcription is off until you turn it on. The voice messages that you transcribe are sent to that service, and nothing is sent until you ask for a transcript. To set it up, open the Chats tab of the settings, turn on `Transcribe voice messages with an online speech-to-text service`, and fill in:
+
+- `Server address`: the address of the service's API, for example `https://api.openai.com/v1` for OpenAI or `https://api.groq.com/openai/v1` for Groq. For a server of your own, use its address, such as `http://localhost:8000/v1`.
+- `API key`: the key from your account with the service. Leave it empty if your server needs none. whatSnap keeps the key in Windows Credential Manager, so it is never in the settings file or in a settings backup.
+- `Model`: `whisper-1` by default, which is OpenAI's. Groq calls it `whisper-large-v3-turbo`, for example, and a server of your own names its models in its documentation.
+- `Language spoken`: a two-letter code such as `en` or `de`, if your voice messages are always in one language. Leave it empty and the service detects the language.
+
+To transcribe a voice message, select it and press `X`, or choose `Transcribe` in its actions menu. whatSnap says "Transcribing voice message..." and then reads the transcript out. The transcript is added to the message in the list, after its duration, for example `Voice message Duration: 0:12. Transcript: See you at eight.` To read it word by word or copy it, press `Shift+Enter`. whatSnap keeps the transcript, so pressing `X` on that message again reads it without asking the service. To ask the service again, for example after you change the model or the language, choose `Transcribe again` in the actions menu. When a message is deleted, its transcript is deleted too. View once voice messages can't be transcribed.
+
+The actions menu of a message has these items, when they apply to the message: `Copy`, `Copy Link`, `Reply`, `Forward...`, `Edit`, `Delete`, `React...`, `Reactions...`, `Star` or `Unstar`, `Retry send`, `Request again`, `Save voice message...`, `Message Info`, `Copy all photos`, `Transcribe` or `Transcribe again`, `Copy Number`, `Message Number`, `Message Contact`, `View Contact...`, `Download Contact...`, `Open in maps`, and `Report...`. `Copy Link` copies a link in the message, and asks which one when there are several. `Reactions...` lists who reacted and with what, with the count of each emoji first. When you react, whatSnap says "Reacted with" and the emoji, or "Reaction removed". In a group, a submenu for the sender lets you message or call them. In a channel, a submenu lets you pin a post, or see who reacted or voted.
 
 ### Locations
 A location shows its place name and address when it has them. Press `Enter` on it, or use `Open in maps` in its actions menu, to open it in Google Maps, like WhatsApp Web. Like WhatsApp Web, a live location can only be followed on your phone; whatSnap opens the place where the sharing started.
@@ -484,6 +499,7 @@ The choices for the "Who can" settings are Everyone, My Contacts, My Contacts Ex
 - `Play the next voice message automatically`
 - `Default playback speed`
 - `Go back and forward in voice messages by`: from 2 seconds to 1 minute. 5 seconds by default.
+- `Transcribe voice messages with an online speech-to-text service`, with `Server address`, `API key`, `Model` and `Language spoken`. Off by default. See [Transcribing Voice Messages](#transcribing-voice-messages).
 - `Check spelling in the message box`
 - `Say when a word you type is misspelled`
 - `Play next status update automatically`
@@ -672,6 +688,7 @@ You can't change these keys:
 | Voice message: stop | Messages | `Shift+Space` |
 | Voice message: slower | Messages | `[` |
 | Voice message: faster | Messages | `]` |
+| Voice message: transcribe | Messages | `X` |
 | Selection mode on or off | Messages | `Ctrl+Space` |
 | View Message Text | Messages | `Shift+Enter` |
 

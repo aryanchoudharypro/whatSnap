@@ -1901,6 +1901,34 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				}
 			}
 		}
+		"voice_transcript" => {
+			if let Some(data) = val.get("data") {
+				let message_id = data.get("message_id").and_then(|m| m.as_str()).unwrap_or("");
+				let text = data.get("text").and_then(|t| t.as_str()).unwrap_or("").trim();
+				let mut s = state.borrow_mut();
+				let asked = s.transcribing.remove(message_id);
+				let is_group = s.selected_chat.as_ref().is_some_and(|j| j.ends_with("@g.us"));
+				if let Some(di) = update_loaded_message(&mut s, message_id, |m| m.transcript = text.to_string())
+					&& let Some(item) = s.display_items.get(di)
+				{
+					parts.conversations_parts.messages_list.set_string(di as u32, &item.format_display(is_group));
+				}
+				drop(s);
+				if asked && !text.is_empty() {
+					let spoken = crate::i18n::tr_fmt("Transcript: {}", &[&text]);
+					crate::platform::announce::announce(parts.conversations_parts.messages_announcer, &spoken);
+				}
+			}
+		}
+		"voice_transcript_failed" => {
+			if let Some(data) = val.get("data") {
+				let message_id = data.get("message_id").and_then(|m| m.as_str()).unwrap_or("");
+				let reason = data.get("message").and_then(|m| m.as_str()).unwrap_or("");
+				state.borrow_mut().transcribing.remove(message_id);
+				let spoken = crate::i18n::tr_fmt("Couldn't transcribe the voice message: {}", &[&reason]);
+				crate::platform::announce::announce(parts.conversations_parts.messages_announcer, &spoken);
+			}
+		}
 		"media_saved" => {
 			if let Some(data) = val.get("data") {
 				let path = data.get("path").and_then(|p| p.as_str()).unwrap_or("");

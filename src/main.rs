@@ -350,6 +350,8 @@ struct AppState {
 	mention_dismissed_at: Option<usize>,
 	pending_receipts: std::collections::HashMap<String, String>,
 	downloads_in_progress: std::collections::HashMap<String, i64>,
+	/// Voice messages sent off for a transcript that hasn't come back yet.
+	transcribing: std::collections::HashSet<String>,
 	uploads_in_progress: std::collections::HashMap<String, i64>,
 	pending_copy_announcements: std::collections::HashSet<String>,
 	search_target_id: Option<String>,
@@ -1213,6 +1215,7 @@ pub(crate) fn new_app_state(
 		mention_dismissed_at: None,
 		pending_receipts: std::collections::HashMap::new(),
 		downloads_in_progress: std::collections::HashMap::new(),
+		transcribing: std::collections::HashSet::new(),
 		uploads_in_progress: std::collections::HashMap::new(),
 		pending_copy_announcements: std::collections::HashSet::new(),
 		search_target_id: None,
@@ -1424,6 +1427,9 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::FilterGroupMembers(query) => ui_commands::contacts_groups::filter_group_members(state, parts, query),
 		UiCommand::DownloadMediaMessage(message_id) => {
 			ui_commands::attachments::download_media_message(state, parts, message_id)
+		}
+		UiCommand::TranscribeVoice { message_id, again } => {
+			ui_commands::voice::transcribe_voice(state, parts, message_id, again)
 		}
 		UiCommand::OpenMediaMessage(message_id) => {
 			ui_commands::attachments::open_media_message(state, parts, message_id)

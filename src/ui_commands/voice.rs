@@ -718,3 +718,80 @@ fn sync_recording_clock(s: &AppState) {
 	});
 	crate::ui::conversations::set_recording_clock(clock);
 }
+
+/// Asks the transcription service from Settings what voice message
+/// `message_id` says. The answer comes back as the backend's
+/// `voice_transcript` event, which shows it in the message's row and reads it
+/// out. A transcript already there is read out again, unless `again` asks the
+/// service anew (after changing the model or language, say).
+pub(crate) fn transcribe_voice(
+	state: &Rc<RefCell<AppState>>,
+	parts: &Rc<WindowParts>,
+	message_id: String,
+	again: bool,
+) {
+	let announcer = parts.conversations_parts.messages_announcer;
+	let mut s = state.borrow_mut();
+	if !s.settings.transcription_enabled {
+		drop(s);
+		offer_transcription_setup(state, parts);
+		return;
+	}
+	let Some(msg) = s.messages.iter().find(|m| m.id == message_id).cloned() else { return };
+	if !msg.is_voice() || msg.is_deleted {
+		return;
+	}
+	if !again && !msg.transcript.trim().is_empty() {
+		drop(s);
+		let text = crate::i18n::tr_fmt("Transcript: {}", &[&msg.transcript.trim()]);
+		crate::platform::announce::announce(announcer, &text);
+		return;
+	}
+	if !s.transcribing.insert(message_id.clone()) {
+		drop(s);
+		crate::platform::announce::announce(announcer, crate::i18n::tr("Still transcribing this voice message."));
+		return;
+	}
+	let api_key = crate::platform::credentials::read_secret(crate::platform::credentials::TRANSCRIPTION_API_KEY)
+		.unwrap_or_default();
+	let payload = serde_json::json!({
+		"action": "transcribe_voice",
+		"data": {
+			"id": message_id,
+			"endpoint": s.settings.transcription_endpoint,
+			"api_key": api_key,
+			"model": s.settings.transcription_model,
+			"language": s.settings.transcription_language,
+			"force": again,
+		}
+	});
+	let _ = s.ws_tx.send(payload.to_string());
+	drop(s);
+	crate::platform::announce::announce(announcer, crate::i18n::tr("Transcribing voice message..."));
+}
+
+/// Transcription is off until the user sets up a service, since it sends
+/// voice messages away. Asking for a transcript then offers to go there.
+fn offer_transcription_setup(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let answer = MessageDialog::builder(
+		&parts.frame,
+		crate::i18n::tr(
+			"Transcribing voice messages isn't set up yet. It sends the voice messages you transcribe to an online speech-to-text service of your choice. Set it up in Settings now?",
+		),
+		crate::i18n::tr("Transcribe Voice Message"),
+	)
+	.with_style(MessageDialogStyle::YesNo | MessageDialogStyle::IconQuestion)
+	.build()
+	.show_modal();
+	if answer != wxdragon::id::ID_YES {
+		return;
+	}
+	use crate::ui::dialogs::settings_dialog::{CATEGORY_CHATS, FOCUS_TRANSCRIPTION};
+	state.borrow_mut().open_settings_at = Some((CATEGORY_CHATS, Some(FOCUS_TRANSCRIPTION.to_string())));
+	unsafe {
+		wxdragon::ffi::wxd_Window_PostMenuCommand(
+			parts.frame.handle_ptr() as *mut wxdragon::ffi::wxd_Window_t,
+			crate::ui::window::MENU_ID_SETTINGS,
+		);
+	}
+}

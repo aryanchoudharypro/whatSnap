@@ -376,6 +376,18 @@ func (acc *Account) fetchMessagesWhere(jid, filter string, limit, offset int, be
 			}
 		}
 	}
+	var voiceIDs []string
+	for _, m := range msgs {
+		if (m.MediaType == "voice" || m.MediaType == "audio") && !m.IsDeleted {
+			voiceIDs = append(voiceIDs, m.ID)
+		}
+	}
+	if len(voiceIDs) > 0 {
+		transcripts := acc.transcriptsForMessageIDs(voiceIDs)
+		for i := range msgs {
+			msgs[i].Transcript = transcripts[msgs[i].ID]
+		}
+	}
 	return msgs
 }
 

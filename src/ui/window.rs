@@ -2723,6 +2723,8 @@ pub fn bind_input_handlers(
 		refresh_accounts_open(open_focus.as_deref());
 		if open_category == CATEGORY_ACCOUNT {
 			settings_parts_open.accounts_list.set_focus();
+		} else if open_focus.as_deref() == Some(crate::ui::dialogs::settings_dialog::FOCUS_TRANSCRIPTION) {
+			settings_parts_open.transcription_check.set_focus();
 		}
 		autostart_check.set_value(crate::platform::autostart::is_enabled());
 		crate::ui::show_modal_again(&settings_dialog);
@@ -3590,6 +3592,7 @@ pub fn bind_input_handlers(
 			let dirty = pending_shortcuts_leave.borrow().is_some()
 				|| settings_parts.autostart_check.is_checked() != crate::platform::autostart::is_enabled()
 				|| settings_parts.has_unsaved_local_changes(&state.borrow().settings)
+				|| settings_parts.transcription_key_changed()
 				|| settings_parts.has_unsaved_account_changes(&state.borrow());
 			if !dirty {
 				return true;
@@ -3799,6 +3802,30 @@ pub fn bind_input_handlers(
 						return;
 					}
 				}
+			}
+			if let Some((field, error)) = settings_parts_ok.transcription_error() {
+				drop(s);
+				MessageDialog::builder(&settings_dialog_ok, error, crate::i18n::tr("Settings"))
+					.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconWarning)
+					.build()
+					.show_modal();
+				settings_parts_ok.select_category(crate::ui::dialogs::settings_dialog::CATEGORY_CHATS);
+				field.set_focus();
+				return;
+			}
+			if !settings_parts_ok.save_transcription_key() {
+				drop(s);
+				MessageDialog::builder(
+					&settings_dialog_ok,
+					crate::i18n::tr("Windows couldn't keep the transcription API key in Credential Manager."),
+					crate::i18n::tr("Settings"),
+				)
+				.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconWarning)
+				.build()
+				.show_modal();
+				settings_parts_ok.select_category(crate::ui::dialogs::settings_dialog::CATEGORY_CHATS);
+				settings_parts_ok.transcription_key_field.set_focus();
+				return;
 			}
 			if let Some((field, name, error)) = settings_parts_ok.template_error() {
 				drop(s);
@@ -5885,6 +5912,8 @@ pub fn bind_input_handlers(
 			let copy_link_id = 3021;
 			let reactions_id = 3022;
 			let open_maps_id = 3023;
+			let transcribe_id = 3024;
+			let transcribe_again_id = 3025;
 
 			let s = state_ctx.borrow();
 			let chat_jid = s.selected_chat.clone().unwrap_or_default();
@@ -6129,6 +6158,23 @@ pub fn bind_input_handlers(
 					crate::i18n::tr("&Save voice message..."),
 					crate::i18n::tr("Save voice message to device"),
 				);
+				let transcribed = matches!(
+					display_item.as_ref(),
+					Some(whatsnap::DisplayItem::Single(m)) if !m.transcript.trim().is_empty()
+				);
+				menu_builder = if transcribed {
+					menu_builder.append_item(
+						transcribe_again_id,
+						crate::i18n::tr("Transcribe a&gain"),
+						crate::i18n::tr("Ask the transcription service for this voice message's text again"),
+					)
+				} else {
+					menu_builder.append_item(
+						transcribe_id,
+						crate::i18n::tr("&Transcribe"),
+						crate::i18n::tr("Turn this voice message into text"),
+					)
+				};
 			}
 			if !reaction_details.is_empty() {
 				menu_builder = menu_builder.append_item(
@@ -6632,6 +6678,17 @@ pub fn bind_input_handlers(
 					}
 				} else if id == save_voice_id {
 					let _ = tx_play_media_clone.send(UiCommand::SaveMediaAs);
+				} else if id == transcribe_id || id == transcribe_again_id {
+					let s = state_clone.borrow();
+					let msg_id = match s.display_items.get(idx as usize) {
+						Some(whatsnap::DisplayItem::Single(m)) => Some(m.id.clone()),
+						_ => None,
+					};
+					drop(s);
+					if let Some(message_id) = msg_id {
+						let again = id == transcribe_again_id;
+						let _ = tx_play_media_clone.send(UiCommand::TranscribeVoice { message_id, again });
+					}
 				} else if id == copy_all_id {
 					let s = state_clone.borrow();
 					if let Some(whatsnap::DisplayItem::Album { messages, .. }) = s.display_items.get(idx as usize) {
@@ -6978,6 +7035,20 @@ pub fn bind_input_handlers(
 				} else {
 					event.skip(true);
 				}
+			} else if pressed(message_list::TRANSCRIBE) {
+				let voice_id = msgs_list_play.get_selection().and_then(|idx| {
+					let s = state_play.borrow();
+					match s.display_items.get(idx as usize)? {
+						whatsnap::DisplayItem::Single(m) if m.is_voice() && !m.is_deleted => Some(m.id.clone()),
+						_ => None,
+					}
+				});
+				if let Some(message_id) = voice_id {
+					let _ = tx_close_list.send(UiCommand::TranscribeVoice { message_id, again: false });
+				} else {
+					crate::platform::announce::announce(msgs_announcer, crate::i18n::tr("Not a voice message."));
+				}
+				event.skip(false);
 			} else if pressed(message_list::STATUS) {
 				let said = msgs_list_play.get_selection().and_then(|idx| {
 					let s = state_play.borrow();

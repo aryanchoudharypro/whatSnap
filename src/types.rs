@@ -439,6 +439,13 @@ pub enum UiCommand {
 	OpenChannelAdminInvite(String),
 	JoinGroupInvite(String),
 	DownloadMediaMessage(String),
+	/// Turn a voice message into text through the transcription service set
+	/// up in Settings. `again` asks the service anew for one already
+	/// transcribed.
+	TranscribeVoice {
+		message_id: String,
+		again: bool,
+	},
 	OpenMediaMessage(String),
 	SaveMediaMessageAs(String),
 	OpenChatByPhone(String),

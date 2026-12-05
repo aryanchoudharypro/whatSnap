@@ -21,6 +21,7 @@ pub mod message_list {
 	pub const SPEED_DOWN: &str = "message_speed_down";
 	pub const SPEED_UP: &str = "message_speed_up";
 	pub const STATUS: &str = "message_status";
+	pub const TRANSCRIBE: &str = "message_transcribe";
 }
 
 pub mod voice {
@@ -276,6 +277,7 @@ pub const ACTIONS: &[ActionDef] = &[
 	},
 	ActionDef { id: message_list::SPEED_DOWN, menu_id: None, tab: 6, label: "Voice message: slower", default: "[" },
 	ActionDef { id: message_list::SPEED_UP, menu_id: None, tab: 6, label: "Voice message: faster", default: "]" },
+	ActionDef { id: message_list::TRANSCRIBE, menu_id: None, tab: 6, label: "Voice message: transcribe", default: "X" },
 	ActionDef {
 		id: message_list::SELECTION_MODE,
 		menu_id: None,

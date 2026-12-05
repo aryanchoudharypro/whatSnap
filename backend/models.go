@@ -256,6 +256,8 @@ type MessageJSON struct {
 	LinkTitle     string `json:"linkTitle,omitempty"`
 	LinkDesc      string `json:"linkDescription,omitempty"`
 	LinkURL       string `json:"linkUrl,omitempty"`
+	// The voice message's transcript, once the user has asked for one.
+	Transcript string `json:"transcript,omitempty"`
 	// Always a list, never null: the Rust side's `#[serde(default)]` covers a
 	// missing field but not an explicit null, which would fail to deserialize.
 	Reactions []ReactionInfo `json:"reactions"`

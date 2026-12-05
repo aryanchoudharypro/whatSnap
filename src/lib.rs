@@ -128,6 +128,10 @@ pub struct ChatMessage {
 	pub expiring: bool,
 	#[serde(default)]
 	pub sticker_favorite: bool,
+	/// What a voice message says, once the user has had it transcribed
+	/// (see the backend's transcribe.go). Empty for everything else.
+	#[serde(default)]
+	pub transcript: String,
 }
 
 pub fn format_file_size(bytes: i64) -> Option<String> {
@@ -596,23 +600,9 @@ impl ChatMessage {
 
 		let is_voice = self.is_audio || self.text.starts_with("[Voice Message]") || self.text.starts_with("[Audio]");
 		if is_voice {
-			let prefix = if self.text.starts_with("[Audio]") { i18n::tr("Audio") } else { i18n::tr("Voice message") };
-			let tag = if self.text.starts_with("[Audio]") { "[Audio]" } else { "[Voice Message]" };
-
-			if self.text == tag || self.text.is_empty() {
-				prefix.to_string()
-			} else if self.text.starts_with(tag) {
-				let rest = self.text[tag.len()..].trim();
-				if rest.is_empty() {
-					prefix.to_string()
-				} else if rest.starts_with('(') && rest.ends_with(')') {
-					format!("{prefix} {}{}", i18n::tr("Duration: "), &rest[1..rest.len() - 1])
-				} else {
-					format!("{prefix} {rest}")
-				}
-			} else {
-				self.text.clone()
-			}
+			let voice = self.voice_body_text();
+			let transcript = self.transcript.trim();
+			if transcript.is_empty() { voice } else { i18n::tr_fmt("{}. Transcript: {}", &[&voice, &transcript]) }
 		} else if self.text.is_empty() {
 			if self.is_document() || self.media_type == "document" {
 				format!("{}: {}", i18n::tr("Document"), self.display_filename())
@@ -631,6 +621,28 @@ impl ChatMessage {
 			format!("{details}{sep}{results}")
 		} else if self.text.starts_with('[') {
 			friendly_preview_text(&self.text)
+		} else {
+			self.text.clone()
+		}
+	}
+
+	/// "Voice message Duration: 0:12" or "Audio ...": what [`Self::body_text`]
+	/// says for a voice message before any transcript.
+	fn voice_body_text(&self) -> String {
+		let prefix = if self.text.starts_with("[Audio]") { i18n::tr("Audio") } else { i18n::tr("Voice message") };
+		let tag = if self.text.starts_with("[Audio]") { "[Audio]" } else { "[Voice Message]" };
+
+		if self.text == tag || self.text.is_empty() {
+			prefix.to_string()
+		} else if self.text.starts_with(tag) {
+			let rest = self.text[tag.len()..].trim();
+			if rest.is_empty() {
+				prefix.to_string()
+			} else if rest.starts_with('(') && rest.ends_with(')') {
+				format!("{prefix} {}{}", i18n::tr("Duration: "), &rest[1..rest.len() - 1])
+			} else {
+				format!("{prefix} {rest}")
+			}
 		} else {
 			self.text.clone()
 		}
@@ -909,9 +921,9 @@ impl ChatMessage {
 			let voice = i18n::tr("Voice message");
 			let audio = i18n::tr("Audio");
 			if orig.contains(voice) {
-				return orig.replace(voice, &format!("{voice} ({prog})"));
+				return orig.replacen(voice, &format!("{voice} ({prog})"), 1);
 			} else if orig.contains(audio) {
-				return orig.replace(audio, &format!("{audio} ({prog})"));
+				return orig.replacen(audio, &format!("{audio} ({prog})"), 1);
 			}
 		}
 		orig
@@ -2616,6 +2628,30 @@ mod sequential_voice_tests {
 
 	fn msg(id: &str, text: &str, media_type: &str) -> ChatMessage {
 		ChatMessage { id: id.into(), text: text.into(), media_type: media_type.into(), ..Default::default() }
+	}
+
+	#[test]
+	fn a_transcript_follows_the_voice_message() {
+		let mut voice = ChatMessage {
+			id: "v1".into(),
+			text: "[Voice Message] (0:12)".into(),
+			sender_name: "Ravi".into(),
+			is_audio: true,
+			media_type: "voice".into(),
+			..Default::default()
+		};
+		assert_eq!(voice.body_text(), "Voice message Duration: 0:12");
+		voice.transcript = " See you at eight. ".into();
+		assert_eq!(voice.body_text(), "Voice message Duration: 0:12. Transcript: See you at eight.");
+		assert_eq!(voice.format_display(false), "Ravi: Voice message Duration: 0:12. Transcript: See you at eight.");
+		// The download progress goes after the label, not into the transcript.
+		voice.transcript = "Voice message from the office".into();
+		assert_eq!(
+			voice.format_display_with_progress(false, Some("40%")),
+			"Ravi: Voice message (40%) Duration: 0:12. Transcript: Voice message from the office"
+		);
+		voice.is_deleted = true;
+		assert_eq!(voice.body_text(), "This message was deleted");
 	}
 
 	#[test]
