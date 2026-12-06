@@ -10006,3 +10006,6 @@ msgstr ""
 msgid "{} set the username @{}"
 msgstr ""
 
+msgid "WhatsApp doesn't let this account create a username yet. When it does, you can create one on your phone."
+msgstr ""
+

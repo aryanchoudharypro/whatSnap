@@ -9745,3 +9745,6 @@ msgstr ""
 msgid "Åland Islands"
 msgstr ""
 
+msgid "WhatsApp doesn't let this account create a username yet. When it does, you can create one on your phone."
+msgstr ""
+

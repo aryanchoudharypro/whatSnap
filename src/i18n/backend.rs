@@ -111,7 +111,7 @@ static RICH_PREFIX_TEXTS: [&str; 11] = [
 ];
 
 /// Error and status messages said exactly like this.
-static BACKEND_TEXTS: [&str; 105] = [
+static BACKEND_TEXTS: [&str; 106] = [
 	"Disconnected: Logged out from primary device.",
 	"Logged out from primary device.",
 	"Disconnected: Connection lost. Attempting to reconnect...",
@@ -217,6 +217,7 @@ static BACKEND_TEXTS: [&str; 105] = [
 	"Too many attempts. Try again later.",
 	"This account can't be reached with their key right now. Please try again later or contact them by phone number.",
 	"Couldn't check this username. Try again.",
+	"WhatsApp doesn't let this account create a username yet. When it does, you can create one on your phone.",
 ];
 
 /// "Something failed: {}" errors, the reason kept as it is.

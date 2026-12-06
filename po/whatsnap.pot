@@ -7691,6 +7691,9 @@ msgstr ""
 msgid "WhatsApp doesn't allow Nobody for Groups privacy."
 msgstr ""
 
+msgid "WhatsApp doesn't let this account create a username yet. When it does, you can create one on your phone."
+msgstr ""
+
 msgid "WhatsApp error 479: Failed to delete for everyone. The message key mismatch or the revoke time limit expired."
 msgstr ""
 
