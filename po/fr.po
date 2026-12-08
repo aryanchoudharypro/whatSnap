@@ -10082,17 +10082,17 @@ msgid " (Group admin)"
 msgstr " (Admin du groupe)"
 
 msgid "Learn more"
-msgstr ""
+msgstr "En savoir plus"
 
 msgid "To send and receive new messages in this chat, use your primary phone."
-msgstr ""
+msgstr "Pour envoyer et recevoir de nouveaux messages dans cette discussion, utilisez votre téléphone principal."
 
 msgid "Couldn't copy to clipboard: {}"
-msgstr ""
+msgstr "Impossible de copier dans le presse-papiers : {}"
 
 msgid "This file has expired. Asking the sender's phone for it..."
-msgstr ""
+msgstr "Ce fichier a expiré. Demande en cours au téléphone de l'expéditeur..."
 
 msgid "{} couldn't be downloaded."
-msgstr ""
+msgstr "Fichiers non téléchargés : {}."
 

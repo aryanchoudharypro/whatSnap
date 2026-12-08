@@ -26,7 +26,7 @@ use windows::{
 	core::{BSTR, HSTRING, Interface},
 };
 
-use crate::package::{app_dir, is_indonesian, log};
+use crate::package::{app_dir, is_french, is_indonesian, log};
 
 enum Shared {
 	Files(Vec<PathBuf>),
@@ -60,8 +60,13 @@ pub fn handle_share_activation() -> i32 {
 			0
 		}
 		Ok(None) => {
-			let msg =
-				if is_indonesian() { "whatSnap tidak dapat mengirim item ini." } else { "whatSnap can't send this." };
+			let msg = if is_indonesian() {
+				"whatSnap tidak dapat mengirim item ini."
+			} else if is_french() {
+				"whatSnap ne peut pas envoyer cet élément."
+			} else {
+				"whatSnap can't send this."
+			};
 			let _ = operation.ReportError(&HSTRING::from(msg));
 			1
 		}
@@ -69,6 +74,8 @@ pub fn handle_share_activation() -> i32 {
 			log(&format!("Reading what was shared failed: {e}"));
 			let msg = if is_indonesian() {
 				format!("whatSnap tidak dapat membaca item yang dibagikan: {e}")
+			} else if is_french() {
+				format!("whatSnap n'a pas pu lire l'élément partagé : {e}")
 			} else {
 				format!("whatSnap couldn't read what was shared: {e}")
 			};
@@ -167,7 +174,13 @@ fn save_bitmap(data: &DataPackageView, folder: &Path) -> windows::core::Result<P
 	reader.LoadAsync(size)?.join()?;
 	let mut bytes = vec![0u8; size as usize];
 	reader.ReadBytes(&mut bytes)?;
-	let prefix = if is_indonesian() { "Gambar dibagikan" } else { "Shared picture" };
+	let prefix = if is_indonesian() {
+		"Gambar dibagikan"
+	} else if is_french() {
+		"Image partagée"
+	} else {
+		"Shared picture"
+	};
 	let path = folder.join(format!("{prefix}.{extension}"));
 	std::fs::write(&path, &bytes)?;
 	Ok(path)
