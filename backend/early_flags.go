@@ -28,7 +28,15 @@ const (
 	flagGroupHistoryFromMention      = 35554 // group_history_send_adding_from_mention
 	flagGroupHistoryAdminApproval    = 35556 // group_history_send_admin_approval
 	flagGroupHistoryAdminDefaultOn   = 36500 // group_history_send_admin_set_default_on
+	flagVoiceChatCompanion           = 17052 // voice_chat_companion_experience_version
+	flagGroupCallWaveReceiving       = 29161 // group_calling_wave_receiving_enabled
 )
+
+// voiceChatsEnabled is WA Web's isWebVoiceChatEnabled: linked devices start
+// and join group voice chats from companion experience version 2.
+func (acc *Account) voiceChatsEnabled() bool {
+	return acc.serverFlagInt(flagVoiceChatCompanion, 0) >= 2
+}
 
 // groupHistoryAddShareOn: WA Web offers sharing history when adding someone
 // from a contact card or a mention.
@@ -80,5 +88,6 @@ func (acc *Account) earlyFeatureFlags() map[string]interface{} {
 		"scheduledMedia":     acc.serverFlagOn(flagScheduledMedia),
 		"historyFromContact": acc.serverFlagOn(flagGroupHistorySend) && acc.serverFlagOn(flagGroupHistoryFromContact),
 		"soundStickers":      acc.serverFlagOn(flagSoundStickers) && acc.serverFlagOn(flagSoundStickerPlayback),
+		"voiceChat":          acc.voiceChatsEnabled(),
 	}
 }

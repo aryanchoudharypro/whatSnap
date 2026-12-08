@@ -40,6 +40,7 @@ pub struct ConversationsPanelParts {
 	pub place_call_btn: Button,
 	pub place_video_call_btn: Button,
 	pub join_call_btn: Button,
+	pub start_voice_chat_btn: Button,
 	pub conv_menu_btn: Button,
 	pub top_btns_panel: Panel,
 
@@ -769,6 +770,12 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	top_btns_sizer.add(&join_call_btn, 0, SizerFlag::Right | SizerFlag::AlignCenterVertical, 5);
 	join_call_btn.show(false);
 
+	let start_voice_chat_btn = Button::builder(&top_btns_panel).with_label(crate::i18n::tr("Start voice chat")).build();
+	start_voice_chat_btn.set_font(&theme::Fonts::body());
+	crate::ui::owner_draw::install_header(&start_voice_chat_btn, header_bg);
+	top_btns_sizer.add(&start_voice_chat_btn, 0, SizerFlag::Right | SizerFlag::AlignCenterVertical, 5);
+	start_voice_chat_btn.show(false);
+
 	let search_in_conv_btn =
 		Button::builder(&top_btns_panel).with_label(crate::i18n::tr("Search in conversation")).build();
 	search_in_conv_btn.set_font(&theme::Fonts::body());
@@ -1201,6 +1208,7 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 		place_call_btn,
 		place_video_call_btn,
 		join_call_btn,
+		start_voice_chat_btn,
 		conv_menu_btn,
 		top_btns_panel,
 		search_panel,

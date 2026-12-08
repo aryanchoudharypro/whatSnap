@@ -472,6 +472,12 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				s.scheduled_messages_enabled = data.get("scheduledMessages").and_then(|v| v.as_bool()).unwrap_or(true);
 				s.early = data.get("early").and_then(|e| serde_json::from_value(e.clone()).ok()).unwrap_or_default();
 				crate::ui::window::refresh_menu_bar(&s, &parts.frame);
+				// Voice chats join the joinable list only once the flag allows them.
+				let _ = s.ws_tx.send(serde_json::json!({ "action": "get_joinable_calls" }).to_string());
+				if let Some(jid) = s.selected_chat.clone() {
+					crate::ui_commands::calls::apply_call_buttons(&s, parts, &jid);
+					parts.conversations_parts.top_btns_panel.layout();
+				}
 			}
 		}
 		"synced_setting" => {

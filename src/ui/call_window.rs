@@ -42,6 +42,7 @@ pub struct CallWindowParts {
 	pub camera_device_combo: ComboBox,
 	pub add_participant_btn: Button,
 	pub raise_hand_btn: Button,
+	pub wave_btn: Button,
 	pub react_btn: Button,
 	pub leave_btn: Button,
 	pub callback_btn: Button,
@@ -265,6 +266,11 @@ pub fn build_call_window() -> CallWindowParts {
 	btn_sizer.add(&raise_hand_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
 	raise_hand_btn.show(false);
 
+	let wave_btn = Button::builder(&btn_panel).with_label(crate::i18n::tr("Wave to everyone")).build();
+	crate::ui::owner_draw::install_tile(&wave_btn, CALL_BG);
+	btn_sizer.add(&wave_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
+	wave_btn.show(false);
+
 	let react_btn = Button::builder(&btn_panel).with_label(crate::i18n::tr("React...")).build();
 	crate::ui::owner_draw::install_tile(&react_btn, CALL_BG);
 	btn_sizer.add(&react_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
@@ -354,6 +360,7 @@ pub fn build_call_window() -> CallWindowParts {
 		camera_device_combo,
 		add_participant_btn,
 		raise_hand_btn,
+		wave_btn,
 		react_btn,
 		leave_btn,
 		callback_btn,

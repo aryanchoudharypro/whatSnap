@@ -26,6 +26,8 @@ pub struct EarlyFlags {
 	pub scheduled_media: bool,
 	/// WhatsApp's chat themes (wa_web_chat_themes).
 	pub chat_themes: bool,
+	/// Group voice chats: start, join and wave (voice_chat_companion_experience_version >= 2).
+	pub voice_chat: bool,
 }
 
 impl Default for EarlyFlags {
@@ -42,6 +44,7 @@ impl Default for EarlyFlags {
 			history_from_contact: false,
 			scheduled_media: false,
 			chat_themes: false,
+			voice_chat: false,
 		}
 	}
 }
@@ -349,6 +352,8 @@ pub enum UiCommand {
 		video: bool,
 	},
 	JoinGroupCall(Option<String>),
+	StartVoiceChat,
+	WaveVoiceChat,
 	AnswerCall,
 	RejectCall,
 	AnswerWaitingCall,

@@ -2609,6 +2609,9 @@ msgstr ""
 msgid "Couldn't vote: {}"
 msgstr ""
 
+msgid "Couldn't wave to the group."
+msgstr ""
+
 msgid "Couldn't work out when this message can be scheduled."
 msgstr ""
 
@@ -3869,6 +3872,9 @@ msgstr ""
 msgid "Join this group call"
 msgstr ""
 
+msgid "Join voice chat"
+msgstr ""
+
 msgid "Joined your call link"
 msgstr ""
 
@@ -3879,6 +3885,9 @@ msgid "Joining call..."
 msgstr ""
 
 msgid "Joining group..."
+msgstr ""
+
+msgid "Joining voice chat..."
 msgstr ""
 
 msgid "Jordan"
@@ -3951,6 +3960,9 @@ msgid "Leave call"
 msgstr ""
 
 msgid "Leave this group"
+msgstr ""
+
+msgid "Leave voice chat"
 msgstr ""
 
 msgid "Lebanon"
@@ -6890,10 +6902,16 @@ msgstr ""
 msgid "Start time, like 18:30 (optional)"
 msgstr ""
 
+msgid "Start voice chat"
+msgstr ""
+
 msgid "Start whatSnap when Windows starts"
 msgstr ""
 
 msgid "Starting group call in {}"
+msgstr ""
+
+msgid "Starting voice chat..."
 msgstr ""
 
 msgid "Startup & Window"
@@ -7892,6 +7910,12 @@ msgstr ""
 msgid "Voice call with"
 msgstr ""
 
+msgid "Voice chat"
+msgstr ""
+
+msgid "Voice chat in {}"
+msgstr ""
+
 msgid "Voice message"
 msgstr ""
 
@@ -7992,6 +8016,15 @@ msgid "Warning: voice messages sent in stereo might not play on iPhones. WhatsAp
 msgstr ""
 
 msgid "Wasabi"
+msgstr ""
+
+msgid "Wave to everyone"
+msgstr ""
+
+msgid "Waved to the group."
+msgstr ""
+
+msgid "Waving to the group..."
 msgstr ""
 
 msgid "We couldn't complete your request."
@@ -9366,6 +9399,12 @@ msgid "{} want to join the call. Choose Let in or Don't let in under People."
 msgstr ""
 
 msgid "{} wants to join the call. Choose Let in or Don't let in under People."
+msgstr ""
+
+msgid "{} wants to talk now. Join the conversation!"
+msgstr ""
+
+msgid "{} wants you to join the call"
 msgstr ""
 
 msgid "{} was deleted."

@@ -29,6 +29,7 @@ pub(crate) fn show_call_buttons(s: &AppState, parts: &WindowParts) {
 	let c = &parts.call_parts;
 	c.raise_hand_btn.set_label(crate::i18n::tr(if s.call_video.hand_raised { "Lower hand" } else { "Raise hand" }));
 	c.raise_hand_btn.show(group);
+	c.wave_btn.show(group && s.call_voice_chat && s.early.voice_chat);
 	c.react_btn.show(true);
 	c.frame.layout();
 }
@@ -36,6 +37,7 @@ pub(crate) fn show_call_buttons(s: &AppState, parts: &WindowParts) {
 pub(crate) fn hide_call_buttons(parts: &WindowParts) {
 	let c = &parts.call_parts;
 	c.raise_hand_btn.show(false);
+	c.wave_btn.show(false);
 	c.react_btn.show(false);
 	c.people_panel.show(false);
 }

@@ -502,6 +502,10 @@ func (acc *Account) dispatchCommand(conn net.Conn, cmd Command) {
 		acc.handleJoinGroupCall(cmd.Data)
 	case "get_joinable_calls":
 		acc.handleGetJoinableCalls()
+	case "start_voice_chat":
+		acc.handleStartVoiceChat(cmd.Data)
+	case "wave_voice_chat":
+		acc.handleWaveVoiceChat(cmd.Data)
 	case "raise_hand":
 		acc.handleCallToggle(conn, cmd.Data, "hand")
 	case "call_reaction":

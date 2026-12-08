@@ -156,6 +156,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					let _ = s.ws_tx.send(msg.to_string());
 				} else {
 					s.active_call_id = Some(call_id.to_string());
+					s.call_voice_chat = data.get("voice_chat").and_then(|v| v.as_bool()).unwrap_or(false);
 					crate::ui_commands::calls::refresh_active_call_row(&mut s, parts);
 					s.call_participants.clear();
 					s.active_call_video_send = None;
@@ -625,6 +626,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 
 					crate::audio::stop_call_reconnect_tone(&mut s);
 					s.active_call_id = None;
+					s.call_voice_chat = false;
 					crate::ui_commands::calls::refresh_active_call_row(&mut s, parts);
 					s.active_call_audio = None;
 					s.call_connected_segment_start = None;
@@ -722,6 +724,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						parts.call_parts.leave_btn.show(false);
 						parts.call_parts.add_participant_btn.show(false);
 						parts.call_parts.raise_hand_btn.show(false);
+						parts.call_parts.wave_btn.show(false);
 						parts.call_parts.react_btn.show(false);
 						parts.call_parts.people_panel.show(false);
 						parts.call_parts.input_device_group.show(false);
@@ -764,6 +767,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				let mut s = state.borrow_mut();
 				if s.active_call_id.as_deref() == Some(call_id) {
 					s.active_call_id = None;
+					s.call_voice_chat = false;
 					crate::audio::stop_call_reconnect_tone(&mut s);
 					crate::ui_commands::calls::refresh_active_call_row(&mut s, parts);
 					s.active_call_audio = None;
@@ -793,6 +797,40 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					announce_call(parts, &message, Priority::High);
 				}
 			}
+		}
+		"voice_chat_wave" => {
+			// WA Web's voice chat wave notification: "X wants to talk now".
+			let Some(data) = val.get("data") else { return true };
+			let s = state.borrow();
+			let call_id = data.get("call_id").and_then(|c| c.as_str()).unwrap_or("");
+			let group_jid = data.get("group_jid").and_then(|g| g.as_str()).unwrap_or("");
+			if s.active_call_id.as_deref() == Some(call_id) || s.muted_jids.contains(group_jid) {
+				return true;
+			}
+			let sender = data.get("sender_name").and_then(|n| n.as_str()).filter(|n| !n.is_empty());
+			let sender = sender.unwrap_or(crate::i18n::tr("Someone"));
+			let group = s.contacts.get(group_jid).cloned().unwrap_or_default();
+			let voice_chat = data.get("voice_chat").and_then(|v| v.as_bool()).unwrap_or(false);
+			let title = if group.is_empty() { crate::i18n::tr("Voice chat").to_string() } else { group };
+			let body = if voice_chat {
+				crate::i18n::tr_fmt("{} wants to talk now. Join the conversation!", &[&sender])
+			} else {
+				crate::i18n::tr_fmt("{} wants you to join the call", &[&sender])
+			};
+			let toast = s.settings.notifications_enabled && s.settings.call_notifications;
+			drop(s);
+			announce_call(parts, &format!("{title}: {body}"), Priority::Medium);
+			if toast {
+				show_toast_notification(&title, &body);
+			}
+		}
+		"voice_chat_waved" => {
+			let ok = val.get("data").and_then(|d| d.get("ok")).and_then(|o| o.as_bool()).unwrap_or(false);
+			announce_call(
+				parts,
+				crate::i18n::tr(if ok { "Waved to the group." } else { "Couldn't wave to the group." }),
+				Priority::Medium,
+			);
 		}
 		"call_reminder" => {
 			// WA Web's WACallLinkJoinedNotification / WAWaitingRoomNotification.
@@ -913,6 +951,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						crate::ui_commands::calls::clear_waiting_call(&mut s, parts);
 					}
 					s.active_call_id = Some(call_id.to_string());
+					s.call_voice_chat = false;
 					crate::ui_commands::calls::refresh_active_call_row(&mut s, parts);
 					s.call_answer_deadline = None;
 					let chat_jid = data.get("chat_jid").and_then(|j| j.as_str());

@@ -33,7 +33,8 @@ type liveCall struct {
 	rejectedByOwn bool
 	// roster is every group call participant seen, by JID, with the last
 	// state the server gave; it fills the synced call log record.
-	roster map[string]string
+	roster    map[string]string
+	voiceChat bool
 }
 
 // trackLiveCall starts tracking a call this device rings for or places.
@@ -98,6 +99,12 @@ func (acc *Account) noteOfflineMissedCall(evt interface{}) {
 	if !offer.Offline && !silent && !expired {
 		return
 	}
+	reason := offerSilenceReason(offer)
+	voiceChat := strings.HasPrefix(reason, "vc_")
+	if !acc.silentOfferLogsMissedCall(reason) {
+		log.Printf("Call %s: silent offer (%s) shown as a notice, not a missed call", offer.CallID, reason)
+		return
+	}
 	chatJID := offer.CallCreator
 	if chatJID.IsEmpty() {
 		chatJID = offer.From
@@ -116,13 +123,14 @@ func (acc *Account) noteOfflineMissedCall(evt interface{}) {
 	}
 	creatorStr, keyChat := liveCallKey(chatJID, offer.CallCreator)
 	c := &liveCall{
-		chatJID:  acc.preferPN(chatJID).String(),
-		creator:  creatorStr,
-		keyChat:  keyChat,
-		incoming: true,
-		video:    offer.Video,
-		group:    offer.Group != nil,
-		started:  started,
+		chatJID:   acc.preferPN(chatJID).String(),
+		creator:   creatorStr,
+		keyChat:   keyChat,
+		incoming:  true,
+		video:     offer.Video,
+		group:     offer.Group != nil,
+		started:   started,
+		voiceChat: voiceChat,
 	}
 	text := liveCallText(c, "", started)
 	if silent {
@@ -168,6 +176,9 @@ func liveCallText(c *liveCall, reason string, now time.Time) string {
 	}
 	if c.group {
 		kind = "Group " + strings.ToLower(kind)
+	}
+	if c.voiceChat {
+		kind = "Voice chat"
 	}
 	lower := strings.ToLower(kind)
 
@@ -327,4 +338,32 @@ func answeredElsewhereText(fromMe, video, group, authoritative bool, result stri
 	}
 	c := &liveCall{incoming: true, video: video, group: group}
 	return liveCallText(c, "accepted_elsewhere", time.Time{}), true
+}
+
+// offerSilenceReason is the reason on an offer's <silence> child, if any.
+func offerSilenceReason(offer *events.CallOffer) string {
+	if offer.Data == nil {
+		return ""
+	}
+	silence, ok := offer.Data.GetOptionalChildByTag("silence")
+	if !ok {
+		return ""
+	}
+	return silence.AttrGetter().OptionalString("reason")
+}
+
+// silentOfferLogsMissedCall follows WA's engine on linked devices: a wave
+// (vc_wave, wave) is only a notification; vc_init is a missed voice chat
+// when voice chats are on and dropped when not; vc_wave_all is a wave when
+// they are on and, below that, the one notice logged as a missed call.
+func (acc *Account) silentOfferLogsMissedCall(reason string) bool {
+	switch reason {
+	case "vc_wave", "wave":
+		return false
+	case "vc_init":
+		return acc.voiceChatsEnabled()
+	case "vc_wave_all":
+		return !acc.voiceChatsEnabled()
+	}
+	return true
 }

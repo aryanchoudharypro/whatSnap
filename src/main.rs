@@ -406,6 +406,8 @@ struct AppState {
 	call_video_port: Option<u16>,
 	active_call_id: Option<String>,
 	call_placing: bool,
+	/// The call we are in is a group voice chat.
+	call_voice_chat: bool,
 	call_pending_cancel: bool,
 	joinable_calls: Vec<ui_commands::calls::JoinableCall>,
 	/// Set when we send answer_call for an incoming call, cleared on
@@ -1103,6 +1105,7 @@ pub(crate) fn new_app_state(
 		call_video_port: None,
 		active_call_id: None,
 		call_placing: false,
+		call_voice_chat: false,
 		call_pending_cancel: false,
 		joinable_calls: Vec::new(),
 		call_answer_deadline: None,
@@ -1471,6 +1474,8 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::PlaceVideoCall => ui_commands::calls::place_video_call(state, parts),
 		UiCommand::CallContact { jid, video } => ui_commands::calls::call_contact(state, parts, jid, video),
 		UiCommand::JoinGroupCall(call_id) => ui_commands::calls::join_group_call(state, parts, call_id),
+		UiCommand::StartVoiceChat => ui_commands::calls::start_voice_chat(state, parts),
+		UiCommand::WaveVoiceChat => ui_commands::calls::wave_voice_chat(state, parts),
 		UiCommand::AnswerCall => ui_commands::calls::answer_call(state, parts),
 		UiCommand::RejectCall => ui_commands::calls::reject_call(state, parts),
 		UiCommand::AnswerWaitingCall => ui_commands::calls::answer_waiting_call(state, parts),

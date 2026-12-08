@@ -29,12 +29,20 @@ pub(crate) struct JoinableCall {
 	pub creator_name: String,
 	pub video: bool,
 	pub connected: u64,
+	/// A group voice chat rather than a call that rang.
+	pub voice_chat: bool,
 }
 
 pub(crate) const JOIN_ROW_PREFIX: &str = "join:";
 
 pub(crate) fn joinable_call_label(s: &AppState, call: &JoinableCall) -> String {
-	let kind = if call.video { "Group video call" } else { "Group voice call" };
+	let kind = if call.voice_chat {
+		"Voice chat"
+	} else if call.video {
+		"Group video call"
+	} else {
+		"Group voice call"
+	};
 	let place = match s.contacts.get(&call.group_jid) {
 		Some(name) if !call.group_jid.is_empty() => crate::i18n::tr_fmt(" in {}", &[name]),
 		_ if !call.creator_name.is_empty() => crate::i18n::tr_fmt(" started by {}", &[&call.creator_name]),
@@ -64,7 +72,9 @@ pub(crate) fn active_call_row(s: &AppState) -> Option<(String, String)> {
 	if s.call_shows_incoming() || s.call_peer_name.is_empty() {
 		return None;
 	}
-	let label = if s.call_video.video_call {
+	let label = if s.call_voice_chat {
+		crate::i18n::tr_fmt("Voice chat in {}", &[&s.call_peer_name])
+	} else if s.call_video.video_call {
 		crate::i18n::tr_fmt("Video call with {}", &[&s.call_peer_name])
 	} else {
 		crate::i18n::tr_fmt("Call with {}", &[&s.call_peer_name])
@@ -94,7 +104,18 @@ pub(crate) fn apply_call_buttons(s: &AppState, parts: &WindowParts, jid: &str) {
 	let c = &parts.conversations_parts;
 	c.place_call_btn.show(can_call && !joinable);
 	c.place_video_call_btn.show(can_call && !joinable);
+	c.join_call_btn.set_label(crate::i18n::tr(if joinable_call_for_chat(s, jid).is_some_and(|c| c.voice_chat) {
+		"Join voice chat"
+	} else {
+		"Join call"
+	}));
 	c.join_call_btn.show(joinable);
+	c.start_voice_chat_btn.show(can_call && !joinable && can_start_voice_chat(s, jid));
+}
+
+/// WA Web offers a voice chat in groups once the server turns voice chats on for linked devices.
+pub(crate) fn can_start_voice_chat(s: &AppState, jid: &str) -> bool {
+	s.early.voice_chat && jid.ends_with("@g.us") && !s.community_jids.contains(jid)
 }
 
 pub(crate) fn mark_joinable_rows(s: &AppState, parts: &WindowParts) {
@@ -131,6 +152,7 @@ pub(crate) fn on_joinable_calls(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 					creator_name: c.get("creator_name").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
 					video: c.get("video").and_then(|v| v.as_bool()).unwrap_or(false),
 					connected: c.get("connected").and_then(|v| v.as_u64()).unwrap_or(0),
+					voice_chat: c.get("voice_chat").and_then(|v| v.as_bool()).unwrap_or(false),
 				})
 				.filter(|c| !c.call_id.is_empty())
 				.collect()
@@ -152,7 +174,7 @@ pub(crate) fn on_joinable_calls(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 }
 
 pub(crate) fn join_group_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, call_id: Option<String>) {
-	let mut s = state.borrow_mut();
+	let s = state.borrow();
 	if call_id.is_some() && call_id == s.active_call_id {
 		drop(s);
 		parts.call_parts.frame.show(true);
@@ -179,32 +201,86 @@ pub(crate) fn join_group_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 		"data": { "call_id": call.call_id, "video": false }
 	});
 	let _ = s.ws_tx.send(msg.to_string());
-	if !call.group_jid.is_empty() {
-		s.selected_chat = Some(call.group_jid.clone());
+	drop(s);
+	open_group_call_window(state, parts, &call.group_jid, call.video, call.voice_chat, false);
+}
+
+/// Starts a voice chat in the open group, or joins the one already going on there.
+pub(crate) fn start_voice_chat(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let s = state.borrow();
+	let Some(jid) = s.selected_chat.clone().filter(|j| can_call(&s, j) && can_start_voice_chat(&s, j)) else {
+		return;
+	};
+	if let Some(call_id) = joinable_call_for_chat(&s, &jid).map(|c| c.call_id.clone()) {
+		drop(s);
+		join_group_call(state, parts, Some(call_id));
+		return;
 	}
+	if s.active_call_id.is_some() || s.call_placing {
+		drop(s);
+		announce_call(parts, crate::i18n::tr("You're already in a call."), Priority::High);
+		return;
+	}
+	let msg = serde_json::json!({ "action": "start_voice_chat", "data": { "group_jid": jid } });
+	let _ = s.ws_tx.send(msg.to_string());
+	drop(s);
+	open_group_call_window(state, parts, &jid, false, true, true);
+}
+
+/// Waves to the group from the voice chat we are in, so members get a "wants to talk now" notice.
+pub(crate) fn wave_voice_chat(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let s = state.borrow();
+	let Some(call_id) = s.active_call_id.clone().filter(|_| s.call_voice_chat) else { return };
+	let msg = serde_json::json!({ "action": "wave_voice_chat", "data": { "call_id": call_id } });
+	let _ = s.ws_tx.send(msg.to_string());
+	drop(s);
+	announce_call(parts, crate::i18n::tr("Waving to the group..."), Priority::Medium);
+}
+
+fn open_group_call_window(
+	state: &Rc<RefCell<AppState>>,
+	parts: &Rc<WindowParts>,
+	group_jid: &str,
+	video: bool,
+	voice_chat: bool,
+	starting: bool,
+) {
+	let mut s = state.borrow_mut();
+	if !group_jid.is_empty() {
+		s.selected_chat = Some(group_jid.to_string());
+	}
+	s.call_voice_chat = voice_chat;
 	s.call_placing = true;
 	s.call_pending_cancel = false;
-	let group_name = s.contacts.get(&call.group_jid).cloned().unwrap_or_else(|| call.group_jid.clone());
+	let group_name = s.contacts.get(group_jid).cloned().unwrap_or_else(|| group_jid.to_string());
 	s.call_is_incoming = false;
 	s.call_peer_name = group_name.clone();
 	s.call_start_muted = s.settings.call_start_muted;
 	s.call_connected_segment_start = None;
 	s.call_connected_duration = std::time::Duration::ZERO;
 	s.call_is_reconnecting = false;
-	s.call_video = CallVideo { video_call: call.video, ..Default::default() };
+	s.call_video = CallVideo { video_call: video, ..Default::default() };
 	s.call_peer_is_saved = true;
+	let status = crate::i18n::tr(match (voice_chat, starting) {
+		(true, true) => "Starting voice chat...",
+		(true, false) => "Joining voice chat...",
+		_ => "Joining call...",
+	});
 	let c = &parts.call_parts;
-	let win_title = crate::calls::helpers::format_call_window_title(false, true, call.video, &group_name, true, None);
+	let win_title = if voice_chat {
+		crate::i18n::tr_fmt("Voice chat in {}", &[&group_name])
+	} else {
+		crate::calls::helpers::format_call_window_title(false, true, video, &group_name, true, None)
+	};
 	c.frame.set_title(&win_title);
-	c.status_label.set_label(crate::i18n::tr("Joining call..."));
-	c.caller_info.set_value(&crate::calls::helpers::call_outgoing_info_text(
-		&group_name,
-		None,
-		call.video,
-		true,
-		crate::i18n::tr("Calling..."),
-	));
-	crate::calls::helpers::update_call_avatar(parts, &call.group_jid);
+	c.status_label.set_label(status);
+	let info = if voice_chat {
+		format!("{}\r\n{}", win_title, status)
+	} else {
+		crate::calls::helpers::call_outgoing_info_text(&group_name, None, video, true, crate::i18n::tr("Calling..."))
+	};
+	c.caller_info.set_value(&info);
+	crate::calls::helpers::update_call_avatar(parts, group_jid);
 	c.caller_info.show(true);
 	c.accept_btn.show(false);
 	c.reject_btn.show(false);
@@ -222,12 +298,12 @@ pub(crate) fn join_group_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 	c.camera_btn.show(false);
 	c.add_participant_btn.show(false);
 	crate::ui_commands::call_extras::hide_call_buttons(parts);
-	c.leave_btn.set_label(crate::i18n::tr("Leave call"));
+	c.leave_btn.set_label(crate::i18n::tr(if voice_chat { "Leave voice chat" } else { "Leave call" }));
 	c.leave_btn.show(true);
 	crate::calls::helpers::show_call_device_combos(&s, parts);
 	c.frame.show(true);
 	drop(s);
-	announce_call(parts, crate::i18n::tr("Joining call..."), Priority::High);
+	announce_call(parts, status, Priority::High);
 }
 
 fn place_call_impl(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, video: bool) {
@@ -542,6 +618,7 @@ pub(crate) fn reject_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>
 		parts.call_parts.callback_btn.show(false);
 		parts.call_parts.close_btn.show(false);
 		s.active_call_id = None;
+		s.call_voice_chat = false;
 		crate::audio::stop_call_reconnect_tone(&mut s);
 		refresh_active_call_row(&mut s, parts);
 		s.active_call_video_send = None;
@@ -637,6 +714,7 @@ fn end_call_locally(s: &mut AppState, parts: &WindowParts) {
 	parts.call_parts.camera_device_group.show(false);
 	parts.call_parts.device_settings_btn.set_label(crate::i18n::tr("Device settings"));
 	s.active_call_id = None;
+	s.call_voice_chat = false;
 	refresh_active_call_row(s, parts);
 	s.active_call_audio = None;
 	s.active_call_video_send = None;

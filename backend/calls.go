@@ -483,6 +483,7 @@ func (acc *Account) initCallClient() {
 	acc.callClient.SetProtectIP(acc.protectIPInCalls())
 	acc.callClient.SetCallerIsContact(acc.isSavedContact)
 	acc.watchJoinableCalls(acc.callClient)
+	acc.watchWaves(acc.callClient)
 	acc.watchCallReminders(acc.callClient)
 
 	acc.callClient.OnIncomingCall(func(call *meowcaller.Call) {

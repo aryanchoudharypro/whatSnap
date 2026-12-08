@@ -2224,6 +2224,10 @@ pub fn bind_input_handlers(
 	parts.conversations_parts.join_call_btn.on_click(move |_| {
 		let _ = tx_join_call.send(UiCommand::JoinGroupCall(None));
 	});
+	let tx_start_voice_chat = ui_tx.clone();
+	parts.conversations_parts.start_voice_chat_btn.on_click(move |_| {
+		let _ = tx_start_voice_chat.send(UiCommand::StartVoiceChat);
+	});
 
 	let tx_conv_menu = ui_tx.clone();
 	let state_conv_menu = state.clone();
@@ -2336,6 +2340,10 @@ pub fn bind_input_handlers(
 	let tx_raise_hand = ui_tx.clone();
 	parts.call_parts.raise_hand_btn.on_click(move |_| {
 		let _ = tx_raise_hand.send(UiCommand::ToggleCallHand);
+	});
+	let tx_wave = ui_tx.clone();
+	parts.call_parts.wave_btn.on_click(move |_| {
+		let _ = tx_wave.send(UiCommand::WaveVoiceChat);
 	});
 	let tx_call_react = ui_tx.clone();
 	parts.call_parts.react_btn.on_click(move |_| {
