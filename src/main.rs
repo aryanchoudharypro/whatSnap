@@ -1458,8 +1458,8 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::SendTyping { jid, state: typing_state, media } => {
 			ui_commands::messaging::send_typing(state, parts, jid, typing_state, media)
 		}
-		UiCommand::ForwardMessage { message_id, to_jids } => {
-			ui_commands::messaging::forward_message(state, parts, message_id, to_jids)
+		UiCommand::ForwardMessages { message_ids, to_jids } => {
+			ui_commands::messaging::forward_messages(state, parts, message_ids, to_jids)
 		}
 		UiCommand::PlaceCall => ui_commands::calls::place_call(state, parts),
 		UiCommand::PlaceVideoCall => ui_commands::calls::place_video_call(state, parts),

@@ -400,8 +400,8 @@ pub enum UiCommand {
 	OpenNewContactForm,
 	DeleteContact,
 	ShowChatPrivacy,
-	ForwardMessage {
-		message_id: String,
+	ForwardMessages {
+		message_ids: Vec<String>,
 		to_jids: Vec<String>,
 	},
 	TogglePinChat {

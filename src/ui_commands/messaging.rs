@@ -276,15 +276,24 @@ pub(crate) fn forward_message(
 	message_id: String,
 	to_jids: Vec<String>,
 ) {
-	if to_jids.is_empty() {
+	forward_messages(state, parts, vec![message_id], to_jids);
+}
+
+pub(crate) fn forward_messages(
+	state: &Rc<RefCell<AppState>>,
+	parts: &Rc<WindowParts>,
+	message_ids: Vec<String>,
+	to_jids: Vec<String>,
+) {
+	if message_ids.is_empty() || to_jids.is_empty() {
 		return;
 	}
 	if state.borrow().is_any_locked(&to_jids) && !state.borrow().chats_unlocked {
-		state.borrow_mut().pending_forward = Some((vec![message_id], to_jids));
+		state.borrow_mut().pending_forward = Some((message_ids, to_jids));
 		crate::ui_commands::chat_list::prompt_locked_chats(state, parts);
 		return;
 	}
-	execute_forward(state, parts, vec![message_id], to_jids);
+	execute_forward(state, parts, message_ids, to_jids);
 }
 
 pub(crate) fn execute_forward(
