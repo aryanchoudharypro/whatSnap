@@ -9472,604 +9472,604 @@ msgid "Åland Islands"
 msgstr "Kepulauan Åland"
 
 msgid "Export Server &Flags..."
-msgstr ""
+msgstr "Ekspor &Flag Server..."
 
 msgid "Save the feature flags WhatsApp's server sends your account, next to WA Web's defaults"
-msgstr ""
+msgstr "Simpan flag fitur yang dikirim server WhatsApp ke akun Anda, berdampingan dengan bawaan WA Web"
 
 msgid "Export server flags as"
-msgstr ""
+msgstr "Ekspor flag server sebagai"
 
 msgid "Text file (*.txt)|*.txt"
-msgstr ""
+msgstr "File teks (*.txt)|*.txt"
 
 msgid "Server flags exported to {}. {} flags, {} differ from WA Web's defaults, {} unknown to WA Web."
-msgstr ""
+msgstr "Flag server diekspor ke {}. {} flag, {} berbeda dari bawaan WA Web, {} tidak dikenal oleh WA Web."
 
 msgid "10 items"
-msgstr ""
+msgstr "10 item"
 
 msgid "20 items"
-msgstr ""
+msgstr "20 item"
 
 msgid "5 items"
-msgstr ""
+msgstr "5 item"
 
 msgid "50 items"
-msgstr ""
+msgstr "50 item"
 
 msgid "Add Username Key..."
-msgstr ""
+msgstr "Tambah Kunci Nama Pengguna..."
 
 msgid "Add a username key so only people who know it can message you by your username. Add one now?"
-msgstr ""
+msgstr "Tambahkan kunci nama pengguna agar hanya orang yang mengetahuinya yang bisa mengirim pesan menggunakan nama pengguna Anda. Tambahkan sekarang?"
 
 msgid "Are you sure you want to remove your username key? Anyone who has your username will be able to message you."
-msgstr ""
+msgstr "Yakin ingin menghapus kunci nama pengguna Anda? Siapa saja yang mengetahui nama pengguna Anda akan bisa mengirim pesan kepada Anda."
 
 msgid "Change Username"
-msgstr ""
+msgstr "Ubah Nama Pengguna"
 
 msgid "Change Username Key..."
-msgstr ""
+msgstr "Ubah Kunci Nama Pengguna..."
 
 msgid "Change Username..."
-msgstr ""
+msgstr "Ubah Nama Pengguna..."
 
 msgid "Choose a username with at least one letter."
-msgstr ""
+msgstr "Pilih nama pengguna dengan minimal satu huruf."
 
 msgid "Contact me by username: Everyone. People who don't have your number saved will see your username."
-msgstr ""
+msgstr "Hubungi saya lewat nama pengguna: Semua orang. Orang yang tidak menyimpan nomor Anda akan melihat nama pengguna Anda."
 
 msgid "Contact me by username: People who know my key. Contacts, people who know your phone number and people you're already talking to won't need your key."
-msgstr ""
+msgstr "Hubungi saya lewat nama pengguna: Orang yang mengetahui kunci saya. Kontak, orang yang mengetahui nomor telepon Anda, dan orang yang sudah berkomunikasi dengan Anda tidak memerlukan kunci tersebut."
 
 msgid "Couldn't check this username. Try again."
-msgstr ""
+msgstr "Tidak dapat memeriksa nama pengguna ini. Coba lagi."
 
 msgid "Couldn't find message"
-msgstr ""
+msgstr "Pesan tidak ditemukan"
 
 msgid "Create Username"
-msgstr ""
+msgstr "Buat Nama Pengguna"
 
 msgid "Create Username..."
-msgstr ""
+msgstr "Buat Nama Pengguna..."
 
 msgid "Create a username for phone number privacy. People who don't have your number saved will see your username."
-msgstr ""
+msgstr "Buat nama pengguna untuk menjaga privasi nomor telepon. Orang yang tidak menyimpan nomor Anda akan melihat nama pengguna Anda."
 
 msgid "Delete @{}? People who don't have your phone number saved won't be able to find you by it, and your username key will be removed too. Someone else may take this username."
-msgstr ""
+msgstr "Hapus @{}? Orang yang tidak menyimpan nomor telepon Anda tidak akan bisa menemukan Anda dengannya, dan kunci nama pengguna Anda juga akan dihapus. Orang lain mungkin mengambil nama pengguna ini."
 
 msgid "Delete Username"
-msgstr ""
+msgstr "Hapus Nama Pengguna"
 
 msgid "Delete Username..."
-msgstr ""
+msgstr "Hapus Nama Pengguna..."
 
 msgid "Enter @{}'s username key:"
-msgstr ""
+msgstr "Masukkan kunci nama pengguna @{}:"
 
 msgid "No chat is open."
-msgstr ""
+msgstr "Tidak ada chat yang terbuka."
 
 msgid "No message there."
-msgstr ""
+msgstr "Tidak ada pesan di sana."
 
 msgid "One screen"
-msgstr ""
+msgstr "Satu layar"
 
 msgid "Page Up and Page Down in the chat list and message list move by"
-msgstr ""
+msgstr "Page Up dan Page Down di daftar chat dan daftar pesan berpindah sebesar"
 
 msgid "People can find you with @{}:<key>."
-msgstr ""
+msgstr "Orang dapat menemukan Anda dengan @{}:<key>."
 
 msgid "People in your conversations will see your new username after you change it."
-msgstr ""
+msgstr "Orang di percakapan Anda akan melihat nama pengguna baru Anda setelah diubah."
 
 msgid "People who don't have your number saved will see your username."
-msgstr ""
+msgstr "Orang yang tidak menyimpan nomor Anda akan melihat nama pengguna Anda."
 
 msgid "People will be able to find you with this username."
-msgstr ""
+msgstr "Orang akan dapat menemukan Anda dengan nama pengguna ini."
 
 msgid "Press Enter to type their username key"
-msgstr ""
+msgstr "Tekan Enter untuk mengetik kunci nama pengguna mereka"
 
 msgid "Read 10th newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-10"
 
 msgid "Read 2nd newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-2"
 
 msgid "Read 3rd newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-3"
 
 msgid "Read 4th newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-4"
 
 msgid "Read 5th newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-5"
 
 msgid "Read 6th newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-6"
 
 msgid "Read 7th newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-7"
 
 msgid "Read 8th newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-8"
 
 msgid "Read 9th newest message"
-msgstr ""
+msgstr "Baca pesan terbaru ke-9"
 
 msgid "Read newest message"
-msgstr ""
+msgstr "Baca pesan terbaru"
 
 msgid "Remove Key"
-msgstr ""
+msgstr "Hapus Kunci"
 
 msgid "Remove Username Key"
-msgstr ""
+msgstr "Hapus Kunci Nama Pengguna"
 
 msgid "Remove Username Key..."
-msgstr ""
+msgstr "Hapus Kunci Nama Pengguna..."
 
 msgid "Reply privatel&y"
-msgstr ""
+msgstr "Balas secara priba&di"
 
 msgid "Reply to this message in a chat with its sender"
-msgstr ""
+msgstr "Balas pesan ini di chat bersama pengirimnya"
 
 msgid "Replying privately to {}: {}. Type your reply and press Enter."
-msgstr ""
+msgstr "Membalas secara pribadi ke {}: {}. Ketik balasan Anda lalu tekan Enter."
 
 msgid "Reserved Username"
-msgstr ""
+msgstr "Nama Pengguna Dipesan"
 
 msgid "Save Key"
-msgstr ""
+msgstr "Simpan Kunci"
 
 msgid "Search name, number or @username"
-msgstr ""
+msgstr "Cari nama, nomor, atau @username"
 
 msgid "Search name, number or username"
-msgstr ""
+msgstr "Cari nama, nomor, atau nama pengguna"
 
 msgid "See this group's info, members and settings"
-msgstr ""
+msgstr "Lihat info, anggota, dan pengaturan grup ini"
 
 msgid "Suggest a Different Key"
-msgstr ""
+msgstr "Sarankan Kunci Lain"
 
 msgid "The newest messages aren't loaded. Press End in the message list first."
-msgstr ""
+msgstr "Pesan terbaru belum dimuat. Tekan End di daftar pesan terlebih dahulu."
 
 msgid "This account can't be reached with their key right now. Please try again later or contact them by phone number."
-msgstr ""
+msgstr "Akun ini tidak dapat dihubungi dengan kuncinya saat ini. Coba lagi nanti atau hubungi lewat nomor telepon."
 
 msgid "This key is meant to be shared along with your username."
-msgstr ""
+msgstr "Kunci ini dimaksudkan untuk dibagikan bersama nama pengguna Anda."
 
 msgid "This username is available."
-msgstr ""
+msgstr "Nama pengguna ini tersedia."
 
 msgid "This username is not available."
-msgstr ""
+msgstr "Nama pengguna ini tidak tersedia."
 
 msgid "This username is not on WhatsApp."
-msgstr ""
+msgstr "Nama pengguna ini tidak terdaftar di WhatsApp."
 
 msgid "Too many attempts. Try again later."
-msgstr ""
+msgstr "Terlalu banyak percobaan. Coba lagi nanti."
 
 msgid "Use between {} characters for your username."
-msgstr ""
+msgstr "Gunakan antara {} karakter untuk nama pengguna Anda."
 
 msgid "Username"
-msgstr ""
+msgstr "Nama Pengguna"
 
 msgid "Username Key"
-msgstr ""
+msgstr "Kunci Nama Pengguna"
 
 msgid "Username deleted"
-msgstr ""
+msgstr "Nama pengguna dihapus"
 
 msgid "Username key"
-msgstr ""
+msgstr "Kunci nama pengguna"
 
 msgid "Username key added"
-msgstr ""
+msgstr "Kunci nama pengguna ditambahkan"
 
 msgid "Username key changed"
-msgstr ""
+msgstr "Kunci nama pengguna diubah"
 
 msgid "Username key removed"
-msgstr ""
+msgstr "Kunci nama pengguna dihapus"
 
 msgid "Username saved"
-msgstr ""
+msgstr "Nama pengguna disimpan"
 
 msgid "Usernames"
-msgstr ""
+msgstr "Nama Pengguna"
 
 msgid "Usernames are coming soon. We'll let you know when yours is ready to use."
-msgstr ""
+msgstr "Nama pengguna akan segera hadir. Kami akan memberi tahu saat nama pengguna Anda siap digunakan."
 
 msgid "Usernames can only have a-z, 0-9, periods and underscores."
-msgstr ""
+msgstr "Nama pengguna hanya boleh berisi a-z, 0-9, titik, dan garis bawah."
 
 msgid "Usernames can't end with a domain."
-msgstr ""
+msgstr "Nama pengguna tidak boleh diakhiri dengan domain."
 
 msgid "Usernames can't start or end with a period or have 2 periods in a row."
-msgstr ""
+msgstr "Nama pengguna tidak boleh diawali atau diakhiri titik, atau memiliki 2 titik berurutan."
 
 msgid "Usernames can't start with www."
-msgstr ""
+msgstr "Nama pengguna tidak boleh diawali dengan www."
 
 msgid "We couldn't complete your request."
-msgstr ""
+msgstr "Kami tidak dapat menyelesaikan permintaan Anda."
 
 msgid "Wrong key entered. Try again."
-msgstr ""
+msgstr "Kunci yang dimasukkan salah. Coba lagi."
 
 msgid "You can edit your username and key on your primary phone."
-msgstr ""
+msgstr "Anda dapat mengedit nama pengguna dan kunci di ponsel utama Anda."
 
 msgid "You can't make changes to your username right now. Try again later."
-msgstr ""
+msgstr "Anda tidak dapat mengubah nama pengguna saat ini. Coba lagi nanti."
 
 msgid "You changed your username to @{}."
-msgstr ""
+msgstr "Anda mengubah nama pengguna menjadi @{}."
 
 msgid "Your username is now @{}."
-msgstr ""
+msgstr "Nama pengguna Anda sekarang @{}."
 
 msgid "{} changed their username to @{}"
-msgstr ""
+msgstr "{} mengubah nama penggunanya menjadi @{}"
 
 msgid "{} deleted their username"
-msgstr ""
+msgstr "{} menghapus nama penggunanya"
 
 msgid "{} needs a username key"
-msgstr ""
+msgstr "{} memerlukan kunci nama pengguna"
 
 msgid "{} needs a username key. Start a new chat to enter it."
-msgstr ""
+msgstr "{} memerlukan kunci nama pengguna. Mulai chat baru untuk memasukkannya."
 
 msgid "{} set the username @{}"
-msgstr ""
+msgstr "{} menetapkan nama pengguna @{}"
 
 msgid "&Ends:"
-msgstr ""
+msgstr "&Berakhir:"
 
 msgid "Also send {} the group's recent messages?"
-msgstr ""
+msgstr "Kirimkan juga pesan terbaru grup kepada {}?"
 
 msgid "Change this poll's question for everyone"
-msgstr ""
+msgstr "Ubah pertanyaan polling ini untuk semua orang"
 
 msgid "Couldn't download the sticker's sound."
-msgstr ""
+msgstr "Tidak dapat mengunduh suara stiker."
 
 msgid "Couldn't play the sticker's sound."
-msgstr ""
+msgstr "Tidak dapat memutar suara stiker."
 
 msgid "Don't end"
-msgstr ""
+msgstr "Tidak berakhir"
 
 msgid "Edit poll &question..."
-msgstr ""
+msgstr "Edit &pertanyaan polling..."
 
 msgid "Edit poll question"
-msgstr ""
+msgstr "Edit pertanyaan polling"
 
 msgid "Everyone (@all)"
-msgstr ""
+msgstr "Semua orang (@all)"
 
 msgid "Hide voter names"
-msgstr ""
+msgstr "Sembunyikan nama pemilih"
 
 msgid "In 1 hour"
-msgstr ""
+msgstr "Dalam 1 jam"
 
 msgid "In 24 hours"
-msgstr ""
+msgstr "Dalam 24 jam"
 
 msgid "In 3 days"
-msgstr ""
+msgstr "Dalam 3 hari"
 
 msgid "In 7 days"
-msgstr ""
+msgstr "Dalam 7 hari"
 
 msgid "In 8 hours"
-msgstr ""
+msgstr "Dalam 8 jam"
 
 msgid "Message history"
-msgstr ""
+msgstr "Riwayat pesan"
 
 msgid "Music"
-msgstr ""
+msgstr "Musik"
 
 msgid "Mute @a&ll mentions"
-msgstr ""
+msgstr "Bisukan sebutan @a&ll"
 
 msgid "Never expires"
-msgstr ""
+msgstr "Tidak pernah kedaluwarsa"
 
 msgid "New question:"
-msgstr ""
+msgstr "Pertanyaan baru:"
 
 msgid "Not now"
-msgstr ""
+msgstr "Nanti saja"
 
 msgid "Only text can be scheduled on this account."
-msgstr ""
+msgstr "Hanya teks yang dapat dijadwalkan di akun ini."
 
 msgid "Only the person who made a poll can edit it."
-msgstr ""
+msgstr "Hanya pembuat polling yang dapat mengeditnya."
 
 msgid "Play &sound"
-msgstr ""
+msgstr "Putar &suara"
 
 msgid "Play this sound sticker's sound"
-msgstr ""
+msgstr "Putar suara stiker bersuara ini"
 
 msgid "Polls can only be edited for 15 minutes after they're sent."
-msgstr ""
+msgstr "Polling hanya dapat diedit selama 15 menit setelah dikirim."
 
 msgid "Sc&hedule..."
-msgstr ""
+msgstr "&Jadwalkan..."
 
 msgid "Schedule photo or video"
-msgstr ""
+msgstr "Jadwalkan foto atau video"
 
 msgid "Scheduling..."
-msgstr ""
+msgstr "Menjadwalkan..."
 
 msgid "Send history"
-msgstr ""
+msgstr "Kirim riwayat"
 
 msgid "Sound sticker"
-msgstr ""
+msgstr "Stiker bersuara"
 
 msgid "Sound stickers can't be played on this account yet."
-msgstr ""
+msgstr "Stiker bersuara belum dapat diputar di akun ini."
 
 msgid "The poll needs a question."
-msgstr ""
+msgstr "Polling memerlukan pertanyaan."
 
 msgid "The poll question is too long."
-msgstr ""
+msgstr "Pertanyaan polling terlalu panjang."
 
 msgid "This poll can't be edited here."
-msgstr ""
+msgstr "Polling ini tidak dapat diedit di sini."
 
 msgid "This poll has ended, so it can't be edited."
-msgstr ""
+msgstr "Polling ini telah berakhir sehingga tidak dapat diedit."
 
 msgid "This poll has ended."
-msgstr ""
+msgstr "Polling ini telah berakhir."
 
 msgid "This sticker has no sound."
-msgstr ""
+msgstr "Stiker ini tidak memiliki suara."
 
 msgid "Unmute @a&ll mentions"
-msgstr ""
+msgstr "Bunyikan sebutan @a&ll"
 
 msgid "WhatsApp hasn't turned on editing polls for your account."
-msgstr ""
+msgstr "WhatsApp belum mengaktifkan fitur edit polling untuk akun Anda."
 
 msgid "Whether messages that mention everyone with @all still notify you in this muted group"
-msgstr ""
+msgstr "Apakah pesan yang menyebut semua orang dengan @all tetap memberi notifikasi di grup yang dibisukan ini"
 
 msgid "You changed the chat theme"
-msgstr ""
+msgstr "Anda mengubah tema chat"
 
 msgid "You reset the chat theme"
-msgstr ""
+msgstr "Anda mengatur ulang tema chat"
 
 msgid "{} changed the chat theme"
-msgstr ""
+msgstr "{} mengubah tema chat"
 
 msgid "{} reset the chat theme"
-msgstr ""
+msgstr "{} mengatur ulang tema chat"
 
 msgid "&Change emoji..."
-msgstr ""
+msgstr "&Ubah emoji..."
 
 msgid "&Emojis:"
-msgstr ""
+msgstr "&Emoji:"
 
 msgid "&Filter by reaction:"
-msgstr ""
+msgstr "&Filter menurut reaksi:"
 
 msgid "&People:"
-msgstr ""
+msgstr "&Orang:"
 
 msgid "&Reactions..."
-msgstr ""
+msgstr "&Reaksi..."
 
 msgid "&Reactions:"
-msgstr ""
+msgstr "&Reaksi:"
 
 msgid "&Remove my reaction"
-msgstr ""
+msgstr "&Hapus reaksi saya"
 
 msgid "&Remove reaction"
-msgstr ""
+msgstr "&Hapus reaksi"
 
 msgid "&Reset to defaults"
-msgstr ""
+msgstr "&Atur ulang ke bawaan"
 
 msgid "&Search emoji:"
-msgstr ""
+msgstr "&Cari emoji:"
 
 msgid ", and 1 more reaction"
-msgstr ""
+msgstr ", dan 1 reaksi lainnya"
 
 msgid ", and {} more reactions"
-msgstr ""
+msgstr ", dan {} reaksi lainnya"
 
 msgid ", reactions: {}"
-msgstr ""
+msgstr ", reaksi: {}"
 
 msgid "1 matching emoji."
-msgstr ""
+msgstr "1 emoji cocok."
 
 msgid "1 person reacted with {}"
-msgstr ""
+msgstr "1 orang bereaksi dengan {}"
 
 msgid "All ({})"
-msgstr ""
+msgstr "Semua ({})"
 
 msgid "All reactions ({}):"
-msgstr ""
+msgstr "Semua reaksi ({}):"
 
 msgid "Always read every person and emoji"
-msgstr ""
+msgstr "Selalu bacakan setiap orang dan emoji"
 
 msgid "Always read summary counts"
-msgstr ""
+msgstr "Selalu bacakan ringkasan jumlah"
 
 msgid "Announce incoming reactions in the open chat"
-msgstr ""
+msgstr "Umumkan reaksi masuk di chat yang terbuka"
 
 msgid "C&hange reaction"
-msgstr ""
+msgstr "&Ubah reaksi"
 
 msgid "C&lear"
-msgstr ""
+msgstr "&Bersihkan"
 
 msgid "Can't react to this message."
-msgstr ""
+msgstr "Tidak dapat memberi reaksi pada pesan ini."
 
 msgid "Choose emoji for Ctrl+{}"
-msgstr ""
+msgstr "Pilih emoji untuk Ctrl+{}"
 
 msgid "Cleared Ctrl+{}."
-msgstr ""
+msgstr "Ctrl+{} dibersihkan."
 
 msgid "Click to reconnect."
-msgstr ""
+msgstr "Klik untuk menyambungkan ulang."
 
 msgid "Computer not connected"
-msgstr ""
+msgstr "Komputer tidak terhubung"
 
 msgid "Ctrl+1 to Ctrl+0 are on, but all 10 quick reaction keys are empty."
-msgstr ""
+msgstr "Ctrl+1 hingga Ctrl+0 aktif, tetapi semua 10 tombol reaksi cepat masih kosong."
 
 msgid "Ctrl+{} has no quick reaction."
-msgstr ""
+msgstr "Ctrl+{} tidak memiliki reaksi cepat."
 
 msgid "Ctrl+{} set to {}."
-msgstr ""
+msgstr "Ctrl+{} diatur ke {}."
 
 msgid "Ctrl+{}: (empty)"
-msgstr ""
+msgstr "Ctrl+{}: (kosong)"
 
 msgid "Ctrl+{}: {}"
-msgstr ""
+msgstr "Ctrl+{}: {}"
 
 msgid "Customize Quick Reactions (Ctrl+1 to Ctrl+0)"
-msgstr ""
+msgstr "Sesuaikan Reaksi Cepat (Ctrl+1 hingga Ctrl+0)"
 
 msgid "Customize Quick Reactions (Ctrl+1 to Ctrl+0)..."
-msgstr ""
+msgstr "Sesuaikan Reaksi Cepat (Ctrl+1 hingga Ctrl+0)..."
 
 msgid "Delete to remove"
-msgstr ""
+msgstr "Tekan Delete untuk menghapus"
 
 msgid "How reactions are read in chats"
-msgstr ""
+msgstr "Cara reaksi dibacakan di chat"
 
 msgid "Link preview:"
-msgstr ""
+msgstr "Pratinjau tautan:"
 
 msgid "Link preview: {}Remove"
-msgstr ""
+msgstr "Pratinjau tautan: {}Hapus"
 
 msgid "Make sure your computer has an active Internet connection."
-msgstr ""
+msgstr "Pastikan komputer Anda memiliki koneksi Internet yang aktif."
 
 msgid "No emojis matching \"{}\"."
-msgstr ""
+msgstr "Tidak ada emoji yang cocok dengan \"{}\"."
 
 msgid "No reactions yet."
-msgstr ""
+msgstr "Belum ada reaksi."
 
 msgid "People:"
-msgstr ""
+msgstr "Orang:"
 
 msgid "Press Ctrl+1 to Ctrl+0 on a message to react with your quick reactions"
-msgstr ""
+msgstr "Tekan Ctrl+1 hingga Ctrl+0 pada pesan untuk bereaksi dengan reaksi cepat Anda"
 
 msgid "Quick reactions, used with Ctrl+1 to Ctrl+0 on a message:"
-msgstr ""
+msgstr "Reaksi cepat, digunakan dengan Ctrl+1 hingga Ctrl+0 pada pesan:"
 
 msgid "R&eact"
-msgstr ""
+msgstr "Beri r&eaksi"
 
 msgid "Re&act / Reactions..."
-msgstr ""
+msgstr "Beri re&aksi / Reaksi..."
 
 msgid "Re&act..."
-msgstr ""
+msgstr "Beri re&aksi..."
 
 msgid "React to message or see who reacted"
-msgstr ""
+msgstr "Beri reaksi pada pesan atau lihat siapa yang bereaksi"
 
 msgid "Reaction removed. No reactions remaining."
-msgstr ""
+msgstr "Reaksi dihapus. Tidak ada reaksi tersisa."
 
 msgid "Reset quick reaction keys to defaults."
-msgstr ""
+msgstr "Tombol reaksi cepat diatur ulang ke bawaan."
 
 msgid "See who reacted to this message"
-msgstr ""
+msgstr "Lihat siapa yang bereaksi pada pesan ini"
 
 msgid "Show a View reactions button after messages in Tab order"
-msgstr ""
+msgstr "Tampilkan tombol Lihat reaksi setelah pesan dalam urutan Tab"
 
 msgid "Summary when 4 or more (Recommended)"
-msgstr ""
+msgstr "Ringkasan saat 4 atau lebih (Disarankan)"
 
 msgid "View reactions"
-msgstr ""
+msgstr "Lihat reaksi"
 
 msgid "WhatsApp doesn't let this account create a username yet. When it does, you can create one on your phone."
-msgstr ""
+msgstr "WhatsApp belum mengizinkan akun ini membuat nama pengguna. Jika sudah tersedia, Anda dapat membuatnya di ponsel."
 
 msgid "Who reacted"
-msgstr ""
+msgstr "Siapa yang bereaksi"
 
 msgid "Who reacted ({})"
-msgstr ""
+msgstr "Siapa yang bereaksi ({})"
 
 msgid "recent"
-msgstr ""
+msgstr "terbaru"
 
 msgid "your reaction"
-msgstr ""
+msgstr "reaksi Anda"
 
 msgid "{} ({}):"
-msgstr ""
+msgstr "{} ({}):"
 
 msgid "{} matching emojis."
-msgstr ""
+msgstr "{} emoji cocok."
 
 msgid "{} people reacted with {}"
-msgstr ""
+msgstr "{} orang bereaksi dengan {}"
 
 msgid "{} reactions across {} emojis"
-msgstr ""
+msgstr "{} reaksi dari {} emoji"
 
 msgid "{} {} including you"
-msgstr ""
+msgstr "{} {} termasuk Anda"
 
 msgid " (Community admin)"
 msgstr " (Admin komunitas)"
@@ -10081,19 +10081,19 @@ msgid " (Group admin)"
 msgstr " (Admin grup)"
 
 msgid "Learn more"
-msgstr ""
+msgstr "Pelajari selengkapnya"
 
 msgid "To send and receive new messages in this chat, use your primary phone."
-msgstr ""
+msgstr "Untuk mengirim dan menerima pesan baru di chat ini, gunakan ponsel utama Anda."
 
 msgid "Couldn't copy to clipboard: {}"
-msgstr ""
+msgstr "Tidak dapat menyalin ke papan klip: {}"
 
 msgid "This file has expired. Asking the sender's phone for it..."
-msgstr ""
+msgstr "File ini telah kedaluwarsa. Meminta salinan dari ponsel pengirim..."
 
 msgid "{} couldn't be downloaded."
-msgstr ""
+msgstr "{} tidak dapat diunduh."
 
 msgid "&Mention ({})..."
 msgstr "&Sebut ({})..."
@@ -10145,4 +10145,49 @@ msgstr "Anda menyebut mereka dalam pembaruan status"
 
 msgid "[You mentioned this group in a status update]"
 msgstr "Anda menyebut grup ini dalam pembaruan status"
+
+msgid "Couldn't connect. Please try again later."
+msgstr "Tidak dapat terhubung. Silakan coba lagi nanti."
+
+msgid "Couldn't join this call."
+msgstr "Tidak dapat bergabung ke panggilan ini."
+
+msgid "Each group can only have one ongoing call at a time."
+msgstr "Setiap grup hanya dapat memiliki satu panggilan berlangsung pada satu waktu."
+
+msgid "Empty"
+msgstr "Kosong"
+
+msgid "Invalid call link"
+msgstr "Tautan panggilan tidak valid"
+
+msgid "Move &up"
+msgstr "Pindah ke a&tas"
+
+msgid "Move do&wn"
+msgstr "Pindah ke ba&wah"
+
+msgid "Open whatSnap to install it."
+msgstr "Buka whatSnap untuk menginstalnya."
+
+msgid "Please update WhatsApp to join this call."
+msgstr "Perbarui WhatsApp untuk bergabung ke panggilan ini."
+
+msgid "This call is full."
+msgstr "Panggilan ini penuh."
+
+msgid "This person's version of WhatsApp doesn't support group calls. Ask them to update WhatsApp and try again."
+msgstr "Versi WhatsApp orang ini tidak mendukung panggilan grup. Minta mereka memperbarui WhatsApp lalu coba lagi."
+
+msgid "View the channel's status updates"
+msgstr "Lihat pembaruan status saluran ini"
+
+msgid "whatSnap update available"
+msgstr "Pembaruan whatSnap tersedia"
+
+msgid "{} can't join WhatsApp group calls right now."
+msgstr "{} tidak dapat bergabung ke panggilan grup WhatsApp saat ini."
+
+msgid "{} moved to Ctrl+{}."
+msgstr "{} dipindahkan ke Ctrl+{}."
 
