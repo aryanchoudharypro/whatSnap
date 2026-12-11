@@ -303,6 +303,12 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 					crate::ui_commands::messaging::mark_composing(&mut s, &jid, "audio");
 				}
 
+				let cp = &parts.conversations_parts;
+				let refocus = cp.message_field.has_focus()
+					|| cp.add_attachment_btn.has_focus()
+					|| cp.emoji_btn.has_focus()
+					|| cp.send_message_btn.has_focus()
+					|| cp.record_voice_btn.has_focus();
 				parts.conversations_parts.message_field.show(false);
 				parts.conversations_parts.add_attachment_btn.show(false);
 				parts.conversations_parts.emoji_btn.show(false);
@@ -317,7 +323,9 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 				parts.conversations_parts.send_voice_btn.show(true);
 				parts.conversations_parts.pause_resume_btn.set_label(crate::i18n::tr("Pause recording"));
 				parts.conversations_parts.conversation_panel.layout();
-				parts.conversations_parts.send_voice_btn.set_focus();
+				if refocus {
+					parts.conversations_parts.send_voice_btn.set_focus();
+				}
 				crate::platform::announce::announce(
 					parts.conversations_parts.messages_announcer,
 					crate::i18n::tr("Recording voice message..."),
@@ -461,6 +469,7 @@ pub(crate) fn send_voice_message(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 		crate::platform::announce::announce(parts.conversations_parts.messages_announcer, sent);
 	}
 
+	let refocus = recorder_has_focus(&parts.conversations_parts);
 	parts.conversations_parts.discard_voice_btn.show(false);
 	parts.conversations_parts.pause_resume_btn.show(false);
 	parts.conversations_parts.preview_voice_btn.show(false);
@@ -469,8 +478,23 @@ pub(crate) fn send_voice_message(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 	parts.conversations_parts.record_voice_btn.enable(true);
 	parts.conversations_parts.pause_resume_btn.enable(true);
 	crate::ui::chat_ui::update_composer_buttons(&state.borrow(), &parts.conversations_parts);
-	parts.conversations_parts.message_field.set_focus();
+	if refocus {
+		parts.conversations_parts.message_field.set_focus();
+	}
 	parts.conversations_parts.conversation_panel.layout();
+}
+
+/// True when the keyboard is on one of the recording controls, which hide once
+/// the recording is sent or discarded. Only then does focus move to the
+/// message box; from anywhere else (Ctrl+Enter or Escape in the message list)
+/// it stays where it was.
+fn recorder_has_focus(cp: &crate::ui::conversations::ConversationsPanelParts) -> bool {
+	cp.send_voice_btn.has_focus()
+		|| cp.discard_voice_btn.has_focus()
+		|| cp.pause_resume_btn.has_focus()
+		|| cp.preview_voice_btn.has_focus()
+		|| cp.view_once_voice_check.has_focus()
+		|| cp.record_voice_btn.has_focus()
 }
 
 pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
@@ -502,6 +526,7 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 		}
 	}
 
+	let refocus = recorder_has_focus(&parts.conversations_parts);
 	parts.conversations_parts.discard_voice_btn.show(false);
 	parts.conversations_parts.pause_resume_btn.show(false);
 	parts.conversations_parts.preview_voice_btn.show(false);
@@ -510,7 +535,9 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 	parts.conversations_parts.record_voice_btn.enable(true);
 	parts.conversations_parts.pause_resume_btn.enable(true);
 	crate::ui::chat_ui::update_composer_buttons(&state.borrow(), &parts.conversations_parts);
-	parts.conversations_parts.message_field.set_focus();
+	if refocus {
+		parts.conversations_parts.message_field.set_focus();
+	}
 	parts.conversations_parts.conversation_panel.layout();
 	crate::platform::announce::announce(
 		parts.conversations_parts.messages_announcer,

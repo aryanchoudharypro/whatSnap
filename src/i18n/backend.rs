@@ -74,7 +74,7 @@ static NAMED_TEXTS: [&str; 4] =
 	["{} added you", "{} is now a group admin", "{} changed their phone number", "{} is no longer a group admin"];
 
 /// Special messages said exactly like this.
-static RICH_TEXTS: [&str; 20] = [
+static RICH_TEXTS: [&str; 23] = [
 	"[Event]",
 	"[Event cancelled]",
 	"[Scheduled Call]",
@@ -85,6 +85,9 @@ static RICH_TEXTS: [&str; 20] = [
 	"[Asked for your phone number]",
 	"[Payment] Open WhatsApp on your phone to see this payment.",
 	"[Mentioned you in a status update]",
+	"[Mentioned this group in a status update]",
+	"[You mentioned them in a status update]",
+	"[You mentioned this group in a status update]",
 	"[Channel Invite]",
 	"[Group Invite]",
 	"[Channel Admin Invite]",
@@ -113,7 +116,12 @@ static RICH_PREFIX_TEXTS: [&str; 11] = [
 ];
 
 /// Error and status messages said exactly like this.
-static BACKEND_TEXTS: [&str; 119] = [
+static BACKEND_TEXTS: [&str; 124] = [
+	"Invalid call link",
+	"This call is full.",
+	"Please update WhatsApp to join this call.",
+	"Couldn't connect. Please try again later.",
+	"Couldn't join this call.",
 	"Disconnected: Logged out from primary device.",
 	"Logged out from primary device.",
 	"Disconnected: Connection lost. Attempting to reconnect...",
@@ -550,6 +558,9 @@ pub fn translate_backend_message(msg: &str) -> String {
 	}
 	if let Some(count) = quoted(msg, "Admin invites sent to ", " people.") {
 		return crate::i18n::tr_fmt("Admin invites sent to {} people.", &[&count]);
+	}
+	if let Some(name) = msg.strip_suffix(" can't join WhatsApp group calls right now.") {
+		return crate::i18n::tr_fmt("{} can't join WhatsApp group calls right now.", &[&name]);
 	}
 	if let Some(name) = msg.strip_suffix(" is already in the call.") {
 		return crate::i18n::tr_fmt("{} is already in the call.", &[&name]);

@@ -16,6 +16,7 @@ const DELETE: i32 = 4305;
 const PRIVACY: i32 = 4306;
 const POST_TEXT: i32 = 4307;
 const POST_MEDIA: i32 = 4308;
+const POST_VOICE: i32 = 4309;
 
 pub(crate) const STATUS_REACTIONS: [&str; 8] = ["😍", "😂", "😮", "😢", "🙏", "👏", "🎉", "💯"];
 /// WA Web's status like (WAWebStatusLikeEmojis.STATUS_LIKE_EMOJI): a real
@@ -132,6 +133,11 @@ pub(crate) fn show_status_menu(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowP
 					POST_MEDIA,
 					crate::i18n::tr("Post &photo/video status update..."),
 					crate::i18n::tr("Choose a photo or video to post as status"),
+				)
+				.append_item(
+					POST_VOICE,
+					crate::i18n::tr("Post &voice status update..."),
+					crate::i18n::tr("Record a voice note to post as status"),
 				);
 		} else {
 			builder = builder
@@ -147,6 +153,11 @@ pub(crate) fn show_status_menu(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowP
 					crate::i18n::tr("Choose a photo or video to post as status"),
 				)
 				.append_item(
+					POST_VOICE,
+					crate::i18n::tr("Add v&oice status update..."),
+					crate::i18n::tr("Record a voice note to post as status"),
+				)
+				.append_item(
 					VIEWERS,
 					crate::i18n::tr("&Viewed by..."),
 					crate::i18n::tr("See who has seen one of your status updates, and their reactions"),
@@ -157,6 +168,13 @@ pub(crate) fn show_status_menu(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowP
 					crate::i18n::tr("Delete one of your status updates for everyone"),
 				);
 		}
+	} else if row.poster_jid.ends_with("@newsletter") {
+		// A channel's status takes no replies, reactions or muting, as in WA Web.
+		builder = builder.append_item(
+			VIEW,
+			crate::i18n::tr("&View status"),
+			crate::i18n::tr("View the channel's status updates"),
+		);
 	} else {
 		let mute = if row.muted {
 			crate::i18n::tr_fmt("Un&mute {}'s status updates", &[&row.poster_name])
@@ -206,6 +224,9 @@ fn on_menu_item(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, id: i32,
 		}
 		POST_MEDIA => {
 			crate::ui::dialogs::status_composer::show_media_status_composer(&parts.frame, state, parts);
+		}
+		POST_VOICE => {
+			crate::ui::dialogs::voice_status_composer::show_voice_status_composer(&parts.frame, state, parts);
 		}
 		REPLY => {
 			if let Some(item) = row.items.last() {
@@ -495,10 +516,16 @@ fn choose_privacy(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, data: 
 		})
 		.unwrap_or_default();
 	let labels: Vec<&str> = MODES.iter().map(|(_, label)| crate::i18n::tr(label)).collect();
-	let settings_shown = parts.settings_dialog.dialog.is_shown();
-	let dialog = if settings_shown {
+	// Over whichever window asked: Settings, or an open status composer (a
+	// dialog owned by the main window would open behind that modal one).
+	let owner = if parts.settings_dialog.dialog.is_shown() {
+		Some(parts.settings_dialog.dialog)
+	} else {
+		crate::ui::dialogs::status_composer::open_composer()
+	};
+	let dialog = if let Some(owner) = &owner {
 		SingleChoiceDialog::builder(
-			&parts.settings_dialog.dialog,
+			owner,
 			crate::i18n::tr("Who can see your status updates:"),
 			crate::i18n::tr("Status Privacy"),
 			&labels,
@@ -548,25 +575,17 @@ fn choose_privacy(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, data: 
 				crate::i18n::tr("Only checked contacts will see your status updates"),
 			)
 		};
-		let picked = match (mode, parts.settings_dialog.dialog.is_shown()) {
-			("except", true) => crate::ui::dialogs::privacy_list_picker::pick_contacts(
-				&parts.settings_dialog.dialog,
-				title,
-				hint,
-				&contacts,
-				preset,
-			),
-			("except", false) => {
+		let picked = match (mode, &owner) {
+			("except", Some(owner)) => {
+				crate::ui::dialogs::privacy_list_picker::pick_contacts(owner, title, hint, &contacts, preset)
+			}
+			("except", None) => {
 				crate::ui::dialogs::privacy_list_picker::pick_contacts(&parts.frame, title, hint, &contacts, preset)
 			}
-			(_, true) => crate::ui::dialogs::privacy_list_picker::pick_share_contacts(
-				&parts.settings_dialog.dialog,
-				title,
-				hint,
-				&contacts,
-				preset,
-			),
-			(_, false) => crate::ui::dialogs::privacy_list_picker::pick_share_contacts(
+			(_, Some(owner)) => {
+				crate::ui::dialogs::privacy_list_picker::pick_share_contacts(owner, title, hint, &contacts, preset)
+			}
+			(_, None) => crate::ui::dialogs::privacy_list_picker::pick_share_contacts(
 				&parts.frame,
 				title,
 				hint,

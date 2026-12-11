@@ -123,6 +123,16 @@ func (acc *Account) migrateDB() error {
 	if _, err := acc.db.Exec(`CREATE TABLE IF NOT EXISTS status_mutes (jid TEXT PRIMARY KEY)`); err != nil {
 		return err
 	}
+	if _, err := acc.db.Exec(`CREATE TABLE IF NOT EXISTS status_mentions (
+		status_id TEXT NOT NULL,
+		chat_jid TEXT NOT NULL,
+		message_id TEXT NOT NULL,
+		is_group INTEGER NOT NULL DEFAULT 0,
+		timestamp INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (status_id, chat_jid, message_id)
+	)`); err != nil {
+		return err
+	}
 
 	if _, err := acc.db.Exec(`CREATE TABLE IF NOT EXISTS sticker_favorites (
 		hash TEXT PRIMARY KEY,
@@ -402,11 +412,20 @@ func statusRank(status string) int {
 	}
 }
 
+// statusRankSQL is statusRank as an SQL expression over col, so an upsert
+// (history sync re-sending an older copy of a message) never moves a tick back.
+// Unsent states rank below sent: history knowing a message went out wins.
+func statusRankSQL(col string) string {
+	return "(CASE " + col + " WHEN 'played' THEN 4 WHEN 'read' THEN 3 WHEN 'delivered' THEN 2 " +
+		"WHEN 'pending' THEN 0 WHEN 'uploading' THEN 0 WHEN 'failed' THEN 0 ELSE 1 END)"
+}
+
 // saveMessage is the single write path for inserting/updating a message row,
 // used by history sync, live incoming messages, and everything we send
 // ourselves. Using ON CONFLICT throughout means re-delivery / re-sync never
 // creates duplicate rows.
 func (acc *Account) saveMessage(sm StoredMessage) error {
+	sm.Text = ownStatusMentionText(sm.Text, sm.FromMe)
 	if sm.Status == "" {
 		sm.Status = "sent"
 	}

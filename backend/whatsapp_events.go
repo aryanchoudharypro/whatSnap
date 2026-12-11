@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"log"
 	"os"
 	"path/filepath"
@@ -531,8 +532,10 @@ func describeOtherMessage(msg *waE2E.Message) string {
 		msg.GetPaymentInviteMessage() != nil, msg.GetDeclinePaymentRequestMessage() != nil,
 		msg.GetCancelPaymentRequestMessage() != nil:
 		return "[Payment] Open WhatsApp on your phone to see this payment."
-	case msg.GetStatusMentionMessage() != nil, msg.GetGroupStatusMentionMessage() != nil:
+	case msg.GetStatusMentionMessage() != nil:
 		return "[Mentioned you in a status update]"
+	case msg.GetGroupStatusMentionMessage() != nil:
+		return "[Mentioned this group in a status update]"
 	case msg.GetNewsletterFollowerInviteMessageV2() != nil:
 		invite := msg.GetNewsletterFollowerInviteMessageV2()
 		detail := invite.GetNewsletterName()
@@ -1302,12 +1305,16 @@ func (acc *Account) eventHandler(evt interface{}) {
 					if webMsg.GetMessageStubType() != 0 && webMsg.GetMessage() == nil {
 						if text := acc.historyStubText(webMsg); text != "" {
 							stubTS := int64(webMsg.GetMessageTimestamp())
-							stubID := fmt.Sprintf("system_%s_%d_0", chatJID.User, time.Unix(stubTS, 0).UnixNano())
+							// Several events can share a second, so the stub's own key
+							// keeps each one; the same notice already stored (live, or
+							// by an earlier sync) is skipped by its time and text.
+							stubID := fmt.Sprintf("system_%s_%d_%s", chatJID.User, time.Unix(stubTS, 0).UnixNano(), webMsg.GetKey().GetID())
 							writes = append(writes, func(tx sqlExecer) {
 								if _, err := tx.Exec(`INSERT INTO messages (id, jid, from_me, text, timestamp, status, media_type)
-										VALUES (?, ?, 0, ?, ?, 'sent', 'system')
+										SELECT ?, ?, 0, ?, ?, 'sent', 'system'
+										WHERE NOT EXISTS (SELECT 1 FROM messages WHERE jid = ? AND timestamp = ? AND media_type = 'system' AND text = ?)
 										ON CONFLICT(id) DO NOTHING`,
-									stubID, jid, text, stubTS); err != nil {
+									stubID, jid, text, stubTS, jid, stubTS, text); err != nil {
 									log.Println("Error storing group event from HistorySync:", err)
 								}
 							})
@@ -1494,14 +1501,14 @@ func (acc *Account) eventHandler(evt interface{}) {
 							ON CONFLICT(id) DO UPDATE SET text=excluded.text, timestamp=excluded.timestamp, sender_jid=excluded.sender_jid, raw=excluded.raw,
 								wire_sender=COALESCE(NULLIF(excluded.wire_sender, ''), messages.wire_sender),
 								album_id=CASE WHEN excluded.album_id != '' THEN excluded.album_id ELSE messages.album_id END,
-								status=CASE WHEN excluded.status != '' THEN excluded.status ELSE messages.status END,
+								status=CASE WHEN excluded.status != '' AND `+statusRankSQL("excluded.status")+` >= `+statusRankSQL("messages.status")+` THEN excluded.status ELSE messages.status END,
 								media_type=excluded.media_type, media_mimetype=excluded.media_mimetype, media_filename=excluded.media_filename, media_size=excluded.media_size,
 								quoted_id=excluded.quoted_id, quoted_text=excluded.quoted_text, quoted_sender=excluded.quoted_sender,
 								sent_at=CASE WHEN excluded.sent_at != 0 THEN excluded.sent_at ELSE messages.sent_at END,
 								delivered_at=CASE WHEN messages.delivered_at != 0 THEN messages.delivered_at ELSE excluded.delivered_at END,
 								read_at=CASE WHEN messages.read_at != 0 THEN messages.read_at ELSE excluded.read_at END,
 								played_at=CASE WHEN messages.played_at != 0 THEN messages.played_at ELSE excluded.played_at END`,
-								msgID, msgJID, msgFromMe, msgText, msgTS, senderJID.String(), rawBytes, status,
+								msgID, msgJID, msgFromMe, ownStatusMentionText(msgText, msgFromMe), msgTS, senderJID.String(), rawBytes, status,
 								mediaType, mimetype, filename, mediaSize, quotedID, quotedText, quotedSender, sentAt, deliveredAt, readAt, playedAt, msgWireSender, historyAlbumID)
 							if err != nil {
 								log.Println("Error inserting message from HistorySync:", err)
@@ -2603,8 +2610,16 @@ func (acc *Account) eventHandler(evt interface{}) {
 				acc.db.Exec(`UPDATE chats SET participant_count = MAX(0, participant_count + ?) WHERE jid = ? AND participant_count > 0`, delta, v.JID.String())
 			}
 
+			// Notifications in the same second must not share an id (the later
+			// one would overwrite the earlier), and a replayed one must not
+			// be stored twice: the text goes into the id, and a notice with the
+			// same time and text is skipped.
 			for i, line := range acc.groupChangeMessages(v) {
-				acc.insertGroupSystemMessage(v.JID.String(), fmt.Sprintf("system_%s_%d_%d", v.JID.User, v.Timestamp.UnixNano(), i), line.Text, v.Timestamp, line.MovesChat)
+				if acc.systemNoticeExists(v.JID.String(), v.Timestamp.Unix(), line.Text) {
+					continue
+				}
+				id := fmt.Sprintf("system_%s_%d_%d_%08x", v.JID.User, v.Timestamp.UnixNano(), i, textHash(line.Text))
+				acc.insertGroupSystemMessage(v.JID.String(), id, line.Text, v.Timestamp, line.MovesChat)
 			}
 
 			if isAdminChanged || sendRightsChanged {
@@ -3114,6 +3129,20 @@ func (acc *Account) messageHistoryNoticeText(notice *waE2E.MessageHistoryNotice,
 // joining, leaving or being removed, admin changes, description, icon,
 // settings, disappearing messages, chat privacy) gets EventType.IGNORE: the
 // chat keeps its place, though the line still becomes its preview.
+// systemNoticeExists reports whether jid already shows this system notice at
+// this second.
+func (acc *Account) systemNoticeExists(jid string, ts int64, text string) bool {
+	var n int
+	err := acc.db.QueryRow(`SELECT COUNT(*) FROM messages WHERE jid = ? AND timestamp = ? AND media_type = 'system' AND text = ?`, jid, ts, text).Scan(&n)
+	return err == nil && n > 0
+}
+
+func textHash(text string) uint32 {
+	h := fnv.New32a()
+	h.Write([]byte(text))
+	return h.Sum32()
+}
+
 func (acc *Account) insertGroupSystemMessage(jid, id, text string, ts time.Time, movesChat bool) {
 	if text == "" {
 		return
@@ -3453,6 +3482,7 @@ func (acc *Account) handleIncomingStatus(v *events.Message) {
 		log.Println("Error saving status update:", err)
 		return
 	}
+	acc.noteStatusMentioned(v)
 	go acc.purgeExpiredStatuses()
 	if mediaType == "voice" {
 		logVoiceStatusShape(v.Info.ID, cleanMsg)
@@ -3466,6 +3496,7 @@ func (acc *Account) handleIncomingStatus(v *events.Message) {
 		"id": v.Info.ID, "posterJid": posterJID.String(), "posterName": posterName, "fromMe": v.Info.IsFromMe,
 		"text": text, "mediaType": mediaType, "timestamp": ts,
 		"background": background, "textColor": textColor, "font": font,
+		"mentionKind": acc.statusMentionKind(v.Info.ID),
 	})
 }
 

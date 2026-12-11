@@ -362,6 +362,8 @@ pub enum UiCommand {
 	SystemAudioFailed(String),
 	/// The call's microphone went silent (true) or picks up sound again.
 	MicHealth(bool),
+	/// An update exists while the app sits in the tray; the String is its version.
+	UpdateAvailableInTray(String),
 	SetCallInputDevice(Option<String>),
 	SetCallOutputDevice(Option<String>),
 	SetCallCameraDevice(Option<String>),
@@ -764,6 +766,7 @@ pub(crate) struct StatusItem {
 	pub(crate) background: u32,
 	pub(crate) text_color: u32,
 	pub(crate) font: i32,
+	pub(crate) mention_kind: String,
 }
 
 #[derive(Clone)]
