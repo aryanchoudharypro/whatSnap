@@ -10097,53 +10097,98 @@ msgid "{} couldn't be downloaded."
 msgstr "Fichiers non téléchargés : {}."
 
 msgid "&Mention ({})..."
-msgstr ""
+msgstr "&Mentionner ({})..."
 
 msgid "&Mention..."
-msgstr ""
+msgstr "&Mentionner..."
 
 msgid "Add v&oice status update..."
-msgstr ""
+msgstr "Ajouter un statut &vocal..."
 
 msgid "Mention contacts or groups (up to {})"
-msgstr ""
+msgstr "Mentionner des contacts ou des groupes ({} au maximum)"
 
 msgid "Mention in Status Update"
-msgstr ""
+msgstr "Mentionner dans un statut"
 
 msgid "Mentioned in a group"
-msgstr ""
+msgstr "Mentionné dans un groupe"
 
 msgid "Mentioned privately"
-msgstr ""
+msgstr "Mentionné en privé"
 
 msgid "Mentioning privately: {}"
-msgstr ""
+msgstr "Mention privée : {}"
 
 msgid "No contacts or groups available to mention."
-msgstr ""
+msgstr "Aucun contact ni groupe à mentionner."
 
 msgid "No contacts or groups mentioned."
-msgstr ""
+msgstr "Aucun contact ni groupe mentionné."
 
 msgid "Post &voice status update..."
-msgstr ""
+msgstr "Publier un statut &vocal..."
 
 msgid "Record a voice note to post as status"
-msgstr ""
+msgstr "Enregistrer une note vocale à publier en statut"
 
 msgid "You can only mention {} contacts or groups at once. {} not selected."
-msgstr ""
+msgstr "Vous ne pouvez mentionner que {} contacts ou groupes à la fois. {} non sélectionné."
 
 msgid "[Mentioned this group in a status update]"
-msgstr ""
+msgstr "[A mentionné ce groupe dans un statut]"
 
 msgid "Mentioned you"
-msgstr ""
+msgstr "Vous a mentionné"
 
 msgid "[You mentioned them in a status update]"
-msgstr ""
+msgstr "[Vous l'avez mentionné dans un statut]"
 
 msgid "[You mentioned this group in a status update]"
-msgstr ""
+msgstr "[Vous avez mentionné ce groupe dans un statut]"
+
+msgid "Couldn't connect. Please try again later."
+msgstr "Connexion impossible. Réessayez plus tard."
+
+msgid "Couldn't join this call."
+msgstr "Impossible de rejoindre cet appel."
+
+msgid "Each group can only have one ongoing call at a time."
+msgstr "Un groupe ne peut avoir qu'un seul appel en cours à la fois."
+
+msgid "Empty"
+msgstr "Vide"
+
+msgid "Invalid call link"
+msgstr "Lien d'appel non valide"
+
+msgid "Move &up"
+msgstr "&Monter"
+
+msgid "Move do&wn"
+msgstr "&Descendre"
+
+msgid "Open whatSnap to install it."
+msgstr "Ouvrez whatSnap pour l'installer."
+
+msgid "Please update WhatsApp to join this call."
+msgstr "Mettez à jour WhatsApp pour rejoindre cet appel."
+
+msgid "This call is full."
+msgstr "Cet appel est complet."
+
+msgid "This person's version of WhatsApp doesn't support group calls. Ask them to update WhatsApp and try again."
+msgstr "La version de WhatsApp de cette personne ne prend pas en charge les appels de groupe. Demandez-lui de mettre à jour WhatsApp, puis réessayez."
+
+msgid "View the channel's status updates"
+msgstr "Voir les statuts de la chaîne"
+
+msgid "whatSnap update available"
+msgstr "Mise à jour de whatSnap disponible"
+
+msgid "{} can't join WhatsApp group calls right now."
+msgstr "{} ne peut pas rejoindre les appels de groupe WhatsApp pour le moment."
+
+msgid "{} moved to Ctrl+{}."
+msgstr "{} déplacé sur Ctrl+{}."
 
