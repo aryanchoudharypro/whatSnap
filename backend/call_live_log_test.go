@@ -33,3 +33,27 @@ func TestLiveCallText(t *testing.T) {
 		}
 	}
 }
+
+func TestAnsweredElsewhereText(t *testing.T) {
+	cases := []struct {
+		name                                string
+		fromMe, video, group, authoritative bool
+		result                              string
+		duration                            int64
+		want                                string
+		ok                                  bool
+	}{
+		{"missed voice call", false, false, false, false, "missed", 0, "Voice call, answered on another device", true},
+		{"missed group video call", false, true, true, false, "missed", 0, "Group video call, answered on another device", true},
+		{"outgoing call", true, false, false, false, "missed", 0, "", false},
+		{"phone's own record", false, false, false, true, "missed", 0, "", false},
+		{"already declined", false, false, false, false, "rejected", 0, "", false},
+		{"connected here", false, false, false, false, "connected", 30, "", false},
+	}
+	for _, tc := range cases {
+		got, ok := answeredElsewhereText(tc.fromMe, tc.video, tc.group, tc.authoritative, tc.result, tc.duration)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("%s: got %q %v, want %q %v", tc.name, got, ok, tc.want, tc.ok)
+		}
+	}
+}

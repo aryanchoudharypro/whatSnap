@@ -476,6 +476,7 @@ func (acc *Account) initCallClient() {
 	acc.wa().AddEventHandler(acc.recordIncomingGroupCallJID)
 	acc.wa().AddEventHandler(acc.noteOwnDeviceReject)
 	acc.wa().AddEventHandler(acc.noteOfflineMissedCall)
+	acc.wa().AddEventHandler(acc.noteAcceptedElsewhereTerminate)
 	acc.wa().AddEventHandler(acc.noteOutgoingCallProgress)
 	acc.callClient = meowcaller.NewClient(acc.wa(), newCallDiagnosticsOptions()...)
 	acc.callClient.SetDualStreamScreenShare(dualStreamScreenShare.Load())

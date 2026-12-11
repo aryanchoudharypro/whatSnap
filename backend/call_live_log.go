@@ -284,3 +284,47 @@ func (acc *Account) storeLiveCallRow(callID string, c *liveCall, text, result st
 		"is_video":  c.video,
 	})
 }
+
+// noteAcceptedElsewhereTerminate rewrites a call this device logged as missed
+// (an offer replayed while offline or held past its expiry) once a terminate
+// says another of our devices answered it, as WA's engine updates the call log
+// from an accepted_elsewhere terminate that follows the offer.
+func (acc *Account) noteAcceptedElsewhereTerminate(evt interface{}) {
+	// Source of truth: WA Web VoIP wasm rEjXwUYzMaj message_buffer.cc (func 13712): "updating call log from accepted_elsewhere terminate after offer" and "Found expired offer from a call accepted elsewhere".
+	term, ok := evt.(*events.CallTerminate)
+	if !ok || term.CallID == "" || term.Reason != "accepted_elsewhere" || acc.db == nil {
+		return
+	}
+	var jid string
+	var fromMe, video, group, authoritative int
+	var result string
+	var duration int64
+	err := acc.db.QueryRow(`SELECT jid, from_me, is_video, is_group, COALESCE(result, ''), COALESCE(duration, 0), authoritative
+		FROM call_records WHERE call_id = ?`, term.CallID).Scan(&jid, &fromMe, &video, &group, &result, &duration, &authoritative)
+	if err != nil {
+		return
+	}
+	text, ok := answeredElsewhereText(fromMe == 1, video == 1, group == 1, authoritative == 1, result, duration)
+	if !ok {
+		return
+	}
+	acc.db.Exec(`UPDATE call_records SET result = 'accepted_elsewhere', text = ? WHERE call_id = ?`, text, term.CallID)
+	id := "call:" + term.CallID
+	acc.db.Exec(`UPDATE messages SET text = ? WHERE id = ?`, text, id)
+	log.Printf("Call %s was answered on another device; updating its missed call entry", term.CallID)
+	acc.broadcastEvent("message_updated", map[string]interface{}{"jid": jid, "message_id": id, "text": text})
+	acc.broadcastEvent("call_logs_changed", map[string]interface{}{})
+}
+
+// answeredElsewhereText is the call log text for a call this device logged as
+// missed and then learned another of our devices answered. ok is false for any
+// entry that isn't one of our own missed incoming entries: an outgoing call, a
+// connected one, or one the phone's own call history already replaced.
+func answeredElsewhereText(fromMe, video, group, authoritative bool, result string, duration int64) (string, bool) {
+	// Source of truth: WA Web VoIP wasm rEjXwUYzMaj message_buffer.cc (func 13712) "updating call log from accepted_elsewhere terminate after offer"; WAWebVoipActionWebHandleIncomingSignalingMessage maps accepted_elsewhere to AcceptedElsewhere.
+	if fromMe || authoritative || result != "missed" || duration != 0 {
+		return "", false
+	}
+	c := &liveCall{incoming: true, video: video, group: group}
+	return liveCallText(c, "accepted_elsewhere", time.Time{}), true
+}
