@@ -1,6 +1,8 @@
 ; Inno Setup script for whatSnap: a template that build.rs fills in as
 ; target\release\whatSnap.iss, beside the files it installs. `cargo release`
 ; compiles it; the @NAME@ values come from shipfitter's configure_file.
+; build.rs adds a UTF-8 byte order mark to the generated script, so Inno
+; Setup reads the accented letters of the French messages correctly.
 
 #define AppName "whatSnap"
 #define AppExe "whatSnap.exe"
@@ -49,15 +51,27 @@ UninstallDisplayIcon={app}\{#AppExe}
 CloseApplications=force
 RestartApplications=yes
 
+; Use the Windows display language when the installer has it, without asking.
+ShowLanguageDialog=auto
+
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+
+[CustomMessages]
+english.ShareMenuTask=Show whatSnap in the Windows Share menu (an administrator has to approve this once)
+french.ShareMenuTask=Afficher whatSnap dans le menu Partager de Windows (un administrateur doit l'approuver une fois)
+english.ShareMenuFailed=whatSnap couldn't be added to the Share menu. You can try again from whatSnap's Settings.
+french.ShareMenuFailed=whatSnap n'a pas pu être ajouté au menu Partager. Vous pouvez réessayer depuis les paramètres de whatSnap.
+english.DeleteDataQuestion=Also delete your whatSnap data?%n%nThis removes the WhatsApp session, local message history and media cached by the app in:%n%1%n%nFiles you saved elsewhere with Save as are not touched. You would need to link your phone again. Choose No to keep it.
+french.DeleteDataQuestion=Supprimer aussi vos données whatSnap ?%n%nCela supprime la session WhatsApp, l'historique local des messages et les médias mis en cache par l'application dans :%n%1%n%nLes fichiers que vous avez enregistrés ailleurs avec Enregistrer sous ne sont pas touchés. Vous devrez associer à nouveau votre téléphone. Choisissez Non pour les conserver.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 ; Windows only lists signed packaged apps in its Share menu. Turning this on
 ; signs whatSnap's small share package with a certificate made on this PC and
 ; trusts it, which needs an administrator's OK once (see share-target/).
-Name: "sharemenu"; Description: "Show whatSnap in the Windows Share menu (an administrator has to approve this once)"; Flags: unchecked
+Name: "sharemenu"; Description: "{cm:ShareMenuTask}"; Flags: unchecked
 
 [Files]
 Source: "{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -133,7 +147,7 @@ begin
   if not ExecAsOriginalUser(Helper, '--enable --quiet', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     ResultCode := -1;
   if not LoadStringFromFile(ResultFile, Text) then
-    Text := 'whatSnap couldn''t be added to the Share menu. You can try again from whatSnap''s Settings.';
+    Text := CustomMessage('ShareMenuFailed');
   if ResultCode = 0 then
     MsgBox(String(Text), mbInformation, MB_OK)
   else
@@ -228,11 +242,7 @@ begin
     if DirExists(DataDir) and not IsLinkOrMissing(DataDir) then
     begin
       if SuppressibleMsgBox(
-           'Also delete your whatSnap data?' #13#10 #13#10
-           + 'This removes the WhatsApp session, local message history and '
-           + 'media cached by the app in:' #13#10 + DataDir + #13#10 #13#10
-           + 'Files you saved elsewhere with Save as are not touched. '
-           + 'You would need to link your phone again. Choose No to keep it.',
+           FmtMessage(CustomMessage('DeleteDataQuestion'), [DataDir]),
            mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
       begin
         DeleteOwnFile(DataDir + '\session.db');
