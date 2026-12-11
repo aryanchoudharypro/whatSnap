@@ -653,6 +653,10 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 							if was_connected {
 								if reason == "connection_lost" {
 									crate::i18n::tr("Call ended. Connection lost.")
+								} else if reason == "user_removed" {
+									// WA Web's showUserRemovedDialog (WAWebVoipNackHandlers), for a
+									// <terminate reason="user_removed"> (wasm handle_terminate).
+									crate::i18n::tr("You have been removed from the call.")
 								} else {
 									crate::i18n::tr("Call ended.")
 								}

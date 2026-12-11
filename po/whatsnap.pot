@@ -8225,6 +8225,9 @@ msgstr ""
 msgid "You got it right: the answer is "
 msgstr ""
 
+msgid "You have been removed from the call."
+msgstr ""
+
 msgid "You have no locked chats"
 msgstr ""
 
