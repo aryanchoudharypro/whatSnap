@@ -150,10 +150,25 @@ pub struct Settings {
 	pub reaction_tab_order: bool,
 	/// Announce incoming reactions in the currently open chat.
 	pub announce_open_chat_reactions: bool,
+	/// Voice messages can be turned into text by an OpenAI-compatible
+	/// speech-to-text service (Settings > Chats). Off by default: it sends the
+	/// audio to that service. The API key isn't kept here but in Windows
+	/// Credential Manager (see platform::credentials), so a settings backup
+	/// never holds it.
+	pub transcription_enabled: bool,
+	/// The service's API base address, such as https://api.openai.com/v1.
+	pub transcription_endpoint: String,
+	pub transcription_model: String,
+	/// The language spoken, as an ISO 639-1 code ("en", "de"); empty lets
+	/// the service detect it.
+	pub transcription_language: String,
 }
 
 pub const DEFAULT_REACTION_PRESETS: [&str; 10] = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "🎉", "💯", "😎"];
 pub const MAX_RECENT_REACTIONS: usize = 24;
+
+pub const DEFAULT_TRANSCRIPTION_ENDPOINT: &str = "https://api.openai.com/v1";
+pub const DEFAULT_TRANSCRIPTION_MODEL: &str = "whisper-1";
 
 pub const TAB_NAMES: [&str; 7] =
 	["Chats", "Status", "Starred Messages", "Archived Chats", "Communities", "Channels", "Calls"];
@@ -260,6 +275,10 @@ impl Default for Settings {
 			reaction_speech_style: whatsnap::ReactionSpeechStyle::Auto,
 			reaction_tab_order: true,
 			announce_open_chat_reactions: true,
+			transcription_enabled: false,
+			transcription_endpoint: DEFAULT_TRANSCRIPTION_ENDPOINT.to_string(),
+			transcription_model: DEFAULT_TRANSCRIPTION_MODEL.to_string(),
+			transcription_language: String::new(),
 		}
 	}
 }

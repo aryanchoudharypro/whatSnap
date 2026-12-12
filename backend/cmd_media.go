@@ -2020,7 +2020,9 @@ func (acc *Account) handleMediaRetryEvent(evt *events.MediaRetry) {
 			})
 			if c, ok := acc.pendingAutoOpens.Load(string(evt.MessageID)); ok {
 				if data, ok := c.(map[string]interface{}); ok {
-					if conn, ok := data["conn"].(net.Conn); ok {
+					if data["action"] == "transcribe" {
+						acc.transcribeAfterRetry(data, "", err)
+					} else if conn, ok := data["conn"].(net.Conn); ok {
 						if data["action"] == "prepare_media" {
 							acc.sendEvent(conn, "media_failed", map[string]string{"message_id": string(evt.MessageID), "message": friendlyMediaError(err)})
 						} else {
@@ -2044,6 +2046,8 @@ func (acc *Account) handleMediaRetryEvent(evt *events.MediaRetry) {
 					acc.sendMediaReady(conn, string(evt.MessageID), path, mediaType, mimetype, filename)
 				} else if action == "play_audio" && connOk {
 					acc.sendEvent(conn, "play_audio", map[string]interface{}{"path": path, "message_id": string(evt.MessageID)})
+				} else if action == "transcribe" {
+					acc.transcribeAfterRetry(data, path, nil)
 				}
 			}
 			acc.pendingAutoOpens.Delete(string(evt.MessageID))
