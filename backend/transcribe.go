@@ -118,9 +118,17 @@ func (acc *Account) handleTranscribeVoice(conn net.Conn, raw json.RawMessage) {
 				// The phone is asked to upload it again; transcribeAfterRetry
 				// carries on once it has.
 				acc.storePendingAutoOpen(data.ID, conn, "transcribe")
+				// The media retry handler reads this map from another
+				// goroutine, so store a filled-in copy rather than writing
+				// into the one it may already hold.
 				if c, ok := acc.pendingAutoOpens.Load(data.ID); ok {
 					if pending, ok := c.(map[string]interface{}); ok {
-						pending["transcribe"] = data
+						filled := make(map[string]interface{}, len(pending)+1)
+						for k, v := range pending {
+							filled[k] = v
+						}
+						filled["transcribe"] = data
+						acc.pendingAutoOpens.Store(data.ID, filled)
 					}
 				}
 				return

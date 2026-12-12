@@ -521,6 +521,9 @@ msgstr ""
 msgid "&Test Speaker"
 msgstr ""
 
+msgid "&Transcribe"
+msgstr ""
+
 msgid "&Type a status update:"
 msgstr ""
 
@@ -887,6 +890,9 @@ msgstr ""
 msgid "AM"
 msgstr ""
 
+msgid "API key (leave empty if your server needs none)"
+msgstr ""
+
 msgid "About"
 msgstr ""
 
@@ -1248,6 +1254,9 @@ msgid "As set in Settings"
 msgstr ""
 
 msgid "Ascension Island"
+msgstr ""
+
+msgid "Ask the transcription service for this voice message's text again"
 msgstr ""
 
 msgid "Ask your phone to send this message again"
@@ -2591,6 +2600,9 @@ msgstr ""
 msgid "Couldn't start the camera: {}"
 msgstr ""
 
+msgid "Couldn't transcribe the voice message: {}"
+msgstr ""
+
 msgid "Couldn't turn the camera on for this call."
 msgstr ""
 
@@ -3162,6 +3174,9 @@ msgid "Enter is send: the Enter key sends your message"
 msgstr ""
 
 msgid "Enter phone number:"
+msgstr ""
+
+msgid "Enter the language as a two-letter code, like en or de, or leave it empty."
 msgstr ""
 
 msgid "Enter this pairing code in WhatsApp on your phone:"
@@ -3941,6 +3956,9 @@ msgstr ""
 msgid "Kyrgyzstan"
 msgstr ""
 
+msgid "Language spoken, as a two-letter code like en or de (leave empty to detect it)"
+msgstr ""
+
 msgid "Laos"
 msgstr ""
 
@@ -4511,6 +4529,9 @@ msgstr ""
 msgid "Mobile"
 msgstr ""
 
+msgid "Model"
+msgstr ""
+
 msgid "Moldova"
 msgstr ""
 
@@ -4935,6 +4956,9 @@ msgid "Norway"
 msgstr ""
 
 msgid "Not a poll or event."
+msgstr ""
+
+msgid "Not a voice message."
 msgstr ""
 
 msgid "Not available"
@@ -6638,6 +6662,9 @@ msgstr ""
 msgid "Serbia"
 msgstr ""
 
+msgid "Server address (for example https://api.openai.com/v1)"
+msgstr ""
+
 msgid "Server flags exported to {}. {} flags, {} differ from WA Web's defaults, {} unknown to WA Web."
 msgstr ""
 
@@ -7022,6 +7049,9 @@ msgstr ""
 msgid "Still loading who's excluded from {}. Try again in a moment."
 msgstr ""
 
+msgid "Still transcribing this voice message."
+msgstr ""
+
 msgid "Stop marking this word until whatSnap restarts"
 msgstr ""
 
@@ -7184,6 +7214,9 @@ msgstr ""
 msgid "That status update isn't here any more."
 msgstr ""
 
+msgid "The API key is kept in Windows Credential Manager, not in whatSnap's settings file or a settings backup."
+msgstr ""
+
 msgid "The answer is "
 msgstr ""
 
@@ -7236,6 +7269,9 @@ msgid "The selected file could not be restored:\n{}"
 msgstr ""
 
 msgid "The time has to be at least {} minutes from now and no more than {} days ahead."
+msgstr ""
+
+msgid "The transcription server address must start with https:// or http://."
 msgstr ""
 
 msgid "The video couldn't be decoded. The file may be damaged."
@@ -7460,6 +7496,24 @@ msgstr ""
 msgid "Too many attempts. Try again later."
 msgstr ""
 
+msgid "Transcribe Voice Message"
+msgstr ""
+
+msgid "Transcribe a&gain"
+msgstr ""
+
+msgid "Transcribe voice messages with an online speech-to-text service"
+msgstr ""
+
+msgid "Transcribing voice message..."
+msgstr ""
+
+msgid "Transcribing voice messages isn't set up yet. It sends the voice messages you transcribe to an online speech-to-text service of your choice. Set it up in Settings now?"
+msgstr ""
+
+msgid "Transcript: {}"
+msgstr ""
+
 msgid "Trinidad & Tobago"
 msgstr ""
 
@@ -7500,6 +7554,9 @@ msgid "Turn off link previews: links you send go without a preview, on all your 
 msgstr ""
 
 msgid "Turn on"
+msgstr ""
+
+msgid "Turn this voice message into text"
 msgstr ""
 
 msgid "Tuvalu"
@@ -7901,6 +7958,9 @@ msgstr ""
 msgid "Voice Call"
 msgstr ""
 
+msgid "Voice Message Transcription"
+msgstr ""
+
 msgid "Voice Messages"
 msgstr ""
 
@@ -7935,6 +7995,9 @@ msgid "Voice message: slower"
 msgstr ""
 
 msgid "Voice message: stop"
+msgstr ""
+
+msgid "Voice message: transcribe"
 msgstr ""
 
 msgid "Voice messages are always downloaded automatically. Other media downloads by itself only from contacts and chats you've written in."
@@ -8150,6 +8213,9 @@ msgstr ""
 msgid "Window title template error: {}"
 msgstr ""
 
+msgid "Windows couldn't keep the transcription API key in Credential Manager."
+msgstr ""
+
 msgid "Windows default"
 msgstr ""
 
@@ -8157,6 +8223,9 @@ msgid "Work"
 msgstr ""
 
 msgid "Work fax"
+msgstr ""
+
+msgid "Works with any OpenAI-compatible transcription service: OpenAI, Groq, or a speech-to-text server of your own. The voice messages you transcribe are sent to that service, nothing else. Transcribe a voice message from its context menu."
 msgstr ""
 
 msgid "Wrong key entered. Try again."
@@ -9507,6 +9576,9 @@ msgid "{}, {}, on WhatsApp"
 msgstr ""
 
 msgid "{}, {}, {}, on WhatsApp"
+msgstr ""
+
+msgid "{}. Transcript: {}"
 msgstr ""
 
 msgid "{}. Type your reply and press Enter."

@@ -2391,7 +2391,6 @@ thread_local! {
 	static SHOWN_ACCOUNTS: RefCell<(Vec<String>, String)> = const { RefCell::new((Vec::new(), String::new())) };
 }
 
-/// The account on row `row` of the Account page's list.
 fn saved_transcription_key() -> String {
 	crate::platform::credentials::read_secret(crate::platform::credentials::TRANSCRIPTION_API_KEY).unwrap_or_default()
 }
@@ -2403,6 +2402,7 @@ fn valid_language_code(code: &str) -> bool {
 	code.is_empty() || ((2..=3).contains(&code.len()) && code.chars().all(|c| c.is_ascii_alphabetic()))
 }
 
+/// The account on row `row` of the Account page's list.
 pub fn shown_account_at(row: usize) -> Option<String> {
 	SHOWN_ACCOUNTS.with(|shown| shown.borrow().0.get(row).cloned())
 }

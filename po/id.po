@@ -10236,3 +10236,75 @@ msgstr ""
 msgid "You have been removed from the call by"
 msgstr ""
 
+msgid "&Transcribe"
+msgstr ""
+
+msgid "API key (leave empty if your server needs none)"
+msgstr ""
+
+msgid "Ask the transcription service for this voice message's text again"
+msgstr ""
+
+msgid "Couldn't transcribe the voice message: {}"
+msgstr ""
+
+msgid "Enter the language as a two-letter code, like en or de, or leave it empty."
+msgstr ""
+
+msgid "Language spoken, as a two-letter code like en or de (leave empty to detect it)"
+msgstr ""
+
+msgid "Model"
+msgstr ""
+
+msgid "Not a voice message."
+msgstr ""
+
+msgid "Server address (for example https://api.openai.com/v1)"
+msgstr ""
+
+msgid "Still transcribing this voice message."
+msgstr ""
+
+msgid "The API key is kept in Windows Credential Manager, not in whatSnap's settings file or a settings backup."
+msgstr ""
+
+msgid "The transcription server address must start with https:// or http://."
+msgstr ""
+
+msgid "Transcribe Voice Message"
+msgstr ""
+
+msgid "Transcribe a&gain"
+msgstr ""
+
+msgid "Transcribe voice messages with an online speech-to-text service"
+msgstr ""
+
+msgid "Transcribing voice message..."
+msgstr ""
+
+msgid "Transcribing voice messages isn't set up yet. It sends the voice messages you transcribe to an online speech-to-text service of your choice. Set it up in Settings now?"
+msgstr ""
+
+msgid "Transcript: {}"
+msgstr ""
+
+msgid "Turn this voice message into text"
+msgstr ""
+
+msgid "Voice Message Transcription"
+msgstr ""
+
+msgid "Voice message: transcribe"
+msgstr ""
+
+msgid "Windows couldn't keep the transcription API key in Credential Manager."
+msgstr ""
+
+msgid "Works with any OpenAI-compatible transcription service: OpenAI, Groq, or a speech-to-text server of your own. The voice messages you transcribe are sent to that service, nothing else. Transcribe a voice message from its context menu."
+msgstr ""
+
+msgid "{}. Transcript: {}"
+msgstr ""
+

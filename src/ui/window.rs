@@ -6145,8 +6145,8 @@ pub fn bind_input_handlers(
 			let save_media_id = 3020;
 			let copy_link_id = 3021;
 			let open_maps_id = 3023;
-			let transcribe_id = 3024;
-			let transcribe_again_id = 3025;
+			let transcribe_id = 3026;
+			let transcribe_again_id = 3027;
 
 			let s = state_ctx.borrow();
 			let chat_jid = s.selected_chat.clone().unwrap_or_default();
