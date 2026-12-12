@@ -1379,6 +1379,9 @@ func (acc *Account) eventHandler(evt interface{}) {
 						writes = append(writes, func(tx sqlExecer) { acc.historyEventResponses(tx, chatJID, eventMsg) })
 					}
 
+					if isAVIFCopy(evtMsg.Message) {
+						continue
+					}
 					if parentID := hdParentID(evtMsg.Message); parentID != "" {
 						hdMsg := evtMsg.Message
 						writes = append(writes, func(tx sqlExecer) { storeHDMedia(tx, parentID, hdMsg) })
@@ -1795,6 +1798,10 @@ func (acc *Account) eventHandler(evt interface{}) {
 		}
 		if v.Info.Chat.User == "status" && v.Info.Chat.Server == types.BroadcastServer {
 			acc.handleIncomingStatus(v)
+			return
+		}
+		if isAVIFCopy(v.Message) {
+			log.Printf("Dropped AVIF copy %s", v.Info.ID)
 			return
 		}
 		if parentID := hdParentID(v.Message); parentID != "" {

@@ -40,6 +40,19 @@ func hdParentID(msg *waE2E.Message) string {
 	return ""
 }
 
+// isAVIFCopy reports an AVIF_IMAGE_DUAL_UPLOAD child: the same photo sent
+// again as AVIF next to its JPEG parent. WA Web folds it into the parent like
+// the HD copies, but it is not a better copy and Windows can only decode AVIF
+// with an optional codec, so whatSnap drops it and keeps the parent.
+func isAVIFCopy(msg *waE2E.Message) bool {
+	for m := msg; m != nil; m = m.GetAssociatedChildMessage().GetMessage() {
+		if m.GetMessageContextInfo().GetMessageAssociation().GetAssociationType() == waE2E.MessageAssociation_AVIF_IMAGE_DUAL_UPLOAD {
+			return true
+		}
+	}
+	return false
+}
+
 func storeHDMedia(tx sqlExecer, parentID string, msg *waE2E.Message) {
 	raw, err := proto.Marshal(msg)
 	if err != nil {
