@@ -149,6 +149,8 @@ pub(crate) fn start_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 		let ui_tx = s.ui_tx.clone();
 		let wav_path_for_thread = wav_path_str.clone();
 
+		// Read before disabling the button: that takes the focus away from it.
+		s.voice_recording_refocus = composer_has_focus(&parts.conversations_parts);
 		parts.conversations_parts.record_voice_btn.enable(false);
 
 		voice_recorder::RecordingSession::start_async(
@@ -190,6 +192,8 @@ pub(crate) fn toggle_pause_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<W
 			let ui_tx = s.ui_tx.clone();
 			let wav_path_for_thread = wav_path_str.clone();
 
+			// Read before disabling the button: that takes the focus away from it.
+			s.voice_recording_refocus = parts.conversations_parts.pause_resume_btn.has_focus();
 			parts.conversations_parts.pause_resume_btn.enable(false);
 
 			voice_recorder::RecordingSession::start_async(
@@ -254,9 +258,13 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 		return;
 	}
 	s.voice_recording_opening = false;
+	let refocus = std::mem::take(&mut s.voice_recording_refocus);
 
 	if pending.is_resume {
 		parts.conversations_parts.pause_resume_btn.enable(true);
+		if refocus {
+			parts.conversations_parts.pause_resume_btn.set_focus();
+		}
 		match pending.result {
 			Ok(session) => {
 				s.voice_recording_path = Some(pending.wav_path);
@@ -303,12 +311,7 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 					crate::ui_commands::messaging::mark_composing(&mut s, &jid, "audio");
 				}
 
-				let cp = &parts.conversations_parts;
-				let refocus = cp.message_field.has_focus()
-					|| cp.add_attachment_btn.has_focus()
-					|| cp.emoji_btn.has_focus()
-					|| cp.send_message_btn.has_focus()
-					|| cp.record_voice_btn.has_focus();
+				let refocus = refocus || composer_has_focus(&parts.conversations_parts);
 				parts.conversations_parts.message_field.show(false);
 				parts.conversations_parts.add_attachment_btn.show(false);
 				parts.conversations_parts.emoji_btn.show(false);
@@ -333,6 +336,9 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 			}
 			Err(e) => {
 				eprintln!("[LOG UI] Failed to start voice recording: {:?}", e);
+				if refocus {
+					parts.conversations_parts.record_voice_btn.set_focus();
+				}
 				crate::platform::announce::announce(
 					parts.conversations_parts.messages_announcer,
 					crate::i18n::tr("Failed to start microphone recording."),
@@ -482,6 +488,16 @@ pub(crate) fn send_voice_message(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 		parts.conversations_parts.message_field.set_focus();
 	}
 	parts.conversations_parts.conversation_panel.layout();
+}
+
+/// Whether the focus is in the message composer (the message box or one of
+/// its buttons), which recording replaces with the recorder's buttons.
+fn composer_has_focus(cp: &crate::ui::conversations::ConversationsPanelParts) -> bool {
+	cp.message_field.has_focus()
+		|| cp.add_attachment_btn.has_focus()
+		|| cp.emoji_btn.has_focus()
+		|| cp.send_message_btn.has_focus()
+		|| cp.record_voice_btn.has_focus()
 }
 
 /// True when the keyboard is on one of the recording controls, which hide once

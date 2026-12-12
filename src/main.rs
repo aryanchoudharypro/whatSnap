@@ -176,6 +176,11 @@ struct AppState {
 	/// disabled for this, but that's belt-and-suspenders against e.g. a
 	/// screen reader's synthesized click bypassing the disabled state).
 	voice_recording_opening: bool,
+	/// Whether the button that started the pending record/resume had the
+	/// keyboard focus. Disabling it while the device opens moves the focus
+	/// away (to the chat list), so `has_focus()` can't tell any more once the
+	/// recording is ready; this keeps the answer from before.
+	voice_recording_refocus: bool,
 	voice_recording_pending: Arc<Mutex<Option<PendingVoiceRecording>>>,
 	is_pairing_active: bool,
 	chats: Vec<String>,
@@ -1274,6 +1279,7 @@ pub(crate) fn new_app_state(
 		is_voice_preview_playing: false,
 		voice_recording_generation: 0,
 		voice_recording_opening: false,
+		voice_recording_refocus: false,
 		voice_recording_pending: Arc::new(Mutex::new(None)),
 		is_pairing_active: false,
 		display_items: Vec::new(),
