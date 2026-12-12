@@ -80,6 +80,43 @@ fn deletable_ids(s: &crate::AppState, row: u32) -> Vec<String> {
 		.unwrap_or_default()
 }
 
+fn forwardable_ids(s: &crate::AppState, row: u32) -> Vec<String> {
+	let Some(chat) = s.selected_chat.as_deref() else { return Vec::new() };
+	let Some(item) = s.display_items.get(row as usize) else { return Vec::new() };
+	let msgs = item.messages();
+	if msgs.is_empty() || !msgs.iter().all(|m| crate::ui_commands::selection::can_forward(chat, m)) {
+		return Vec::new();
+	}
+	msgs.iter().map(|m| m.id.clone()).collect()
+}
+
+fn prompt_forward_item(
+	parent: &impl WxWidget,
+	state: &Rc<std::cell::RefCell<crate::AppState>>,
+	row: u32,
+	tx: &UiCommandSender,
+) {
+	let (ids, targets) = {
+		let s = state.borrow();
+		let ids = forwardable_ids(&s, row);
+		if ids.is_empty() {
+			return;
+		}
+		(ids, crate::ui_commands::links::send_targets(&s))
+	};
+	if targets.is_empty() {
+		return;
+	}
+	let title =
+		if ids.len() == 1 { crate::i18n::tr("Forward message to") } else { crate::i18n::tr("Forward messages to") };
+	let Some(to_jids) = crate::ui::dialogs::send_to::show_forward_dialog(parent, title, targets) else {
+		return;
+	};
+	if !to_jids.is_empty() {
+		let _ = tx.send(UiCommand::ForwardMessages { message_ids: ids, to_jids });
+	}
+}
+
 fn set_dialog_owner(dialog: &impl WxWidget, owner: &impl WxWidget) {
 	let dialog_handle = dialog.get_handle();
 	let owner_handle = owner.get_handle();
@@ -6277,7 +6314,14 @@ pub fn bind_input_handlers(
 				};
 				menu_builder = menu_builder.append_item(react_dialog_id, label, help);
 			}
-			if !is_deleted {
+			let can_forward_msg = match display_item {
+				Some(ref item) => {
+					let msgs = item.messages();
+					!msgs.is_empty() && msgs.iter().all(|m| crate::ui_commands::selection::can_forward(&chat_jid, m))
+				}
+				None => false,
+			};
+			if can_forward_msg {
 				menu_builder = menu_builder.append_item(
 					forward_id,
 					crate::i18n::tr("&Forward..."),
@@ -6561,125 +6605,7 @@ pub fn bind_input_handlers(
 						msg_input_field_clone.set_focus();
 					}
 				} else if id == forward_id {
-					let s = state_clone.borrow();
-					let msg_opt = s.display_items.get(idx as usize).and_then(|item| match item {
-						whatsnap::DisplayItem::Single(m) => Some(m.clone()),
-						whatsnap::DisplayItem::Album { messages, .. } => messages.first().cloned(),
-					});
-					if let Some(msg) = msg_opt
-						&& !msg.is_date_divider
-						&& !msg.is_deleted
-					{
-						let (jids, labels): (Vec<_>, Vec<_>) = crate::ui_commands::links::send_targets(&s)
-							.into_iter()
-							.map(|target| (target.jid, target.label))
-							.unzip();
-						drop(s);
-
-						if !jids.is_empty() {
-							let dlg = Dialog::builder(&parent_frame_clone, crate::i18n::tr("Forward Message"))
-								.with_size(400, 450)
-								.with_style(DialogStyle::DefaultDialogStyle | DialogStyle::ResizeBorder)
-								.build();
-							let dlg_panel = Panel::builder(&dlg).build();
-							let dlg_sizer = BoxSizer::builder(Orientation::Vertical).build();
-
-							let search_label = StaticText::builder(&dlg_panel)
-								.with_label(crate::i18n::tr("Search contacts or chats:"))
-								.build();
-							dlg_sizer.add(&search_label, 0, SizerFlag::Left | SizerFlag::Top | SizerFlag::Right, 8);
-
-							let search_ctrl = TextCtrl::builder(&dlg_panel).build();
-							dlg_sizer.add(&search_ctrl, 0, SizerFlag::Expand | SizerFlag::All, 8);
-
-							let contacts_listbox = ListBox::builder(&dlg_panel).with_choices(labels.clone()).build();
-							dlg_sizer.add(
-								&contacts_listbox,
-								1,
-								SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right,
-								8,
-							);
-
-							let btn_panel = Panel::builder(&dlg_panel).build();
-							let btn_sizer = BoxSizer::builder(Orientation::Horizontal).build();
-							let ok_btn = Button::builder(&btn_panel)
-								.with_id(wxdragon::id::ID_OK)
-								.with_label(crate::i18n::tr("Forward"))
-								.build();
-							let cancel_btn = Button::builder(&btn_panel)
-								.with_id(wxdragon::id::ID_CANCEL)
-								.with_label(crate::i18n::tr("Cancel"))
-								.build();
-							btn_sizer.add(&ok_btn, 0, SizerFlag::Right, 5);
-							btn_sizer.add(&cancel_btn, 0, SizerFlag::empty(), 0);
-							btn_panel.set_sizer(btn_sizer, true);
-
-							dlg_sizer.add(&btn_panel, 0, SizerFlag::AlignRight | SizerFlag::All, 8);
-							dlg_panel.set_sizer(dlg_sizer, true);
-
-							let dlg_esc_search = dlg;
-							search_ctrl.on_key_down(keys::escape_cancels(dlg_esc_search));
-
-							let dlg_esc_list = dlg;
-							contacts_listbox.on_key_down(keys::escape_cancels(dlg_esc_list));
-
-							let current_labels = std::rc::Rc::new(std::cell::RefCell::new(labels.clone()));
-							let current_jids = std::rc::Rc::new(std::cell::RefCell::new(jids.clone()));
-
-							let all_labels = labels;
-							let all_jids = jids;
-							let current_labels_search = current_labels.clone();
-							let current_jids_search = current_jids.clone();
-							let listbox_search = contacts_listbox;
-
-							search_ctrl.on_text_changed(move |_| {
-								let q = search_ctrl.get_value().to_lowercase().trim().to_string();
-								let mut fl = Vec::new();
-								let mut fj = Vec::new();
-								for (lbl, jid) in all_labels.iter().zip(all_jids.iter()) {
-									if q.is_empty() || lbl.to_lowercase().contains(&q) {
-										fl.push(lbl.clone());
-										fj.push(jid.clone());
-									}
-								}
-								listbox_search.clear();
-								for l in &fl {
-									listbox_search.append(l);
-								}
-								*current_labels_search.borrow_mut() = fl;
-								*current_jids_search.borrow_mut() = fj;
-							});
-
-							let dlg_cancel = dlg;
-							cancel_btn.on_click(move |_| {
-								dlg_cancel.end_modal(0);
-							});
-
-							let dlg_ok = dlg;
-							let tx_fwd = tx_play_media_clone.clone();
-							let msg_id = msg.id.clone();
-							let current_jids_ok = current_jids;
-							ok_btn.on_click(move |_| {
-								if let Some(sel_idx) = contacts_listbox.get_selection() {
-									let cj = current_jids_ok.borrow();
-									if (sel_idx as usize) < cj.len() {
-										let target_jid = cj[sel_idx as usize].clone();
-										dlg_ok.end_modal(wxdragon::id::ID_OK);
-										let _ = tx_fwd.send(UiCommand::ForwardMessage {
-											message_id: msg_id.clone(),
-											to_jids: vec![target_jid],
-										});
-									}
-								}
-							});
-
-							search_ctrl.set_focus();
-							dlg.show_modal();
-							// The base Dialog has no Drop, so a dialog built per use must be
-							// destroyed or it (and every closure bound to it) lives on hidden.
-							dlg.destroy();
-						}
-					}
+					prompt_forward_item(&parent_frame_clone, &state_clone, idx, &tx_play_media_clone);
 				} else if id == edit_id {
 					let s = state_clone.borrow();
 					let msg_opt = s.display_items.get(idx as usize).and_then(|item| match item {
@@ -7430,124 +7356,7 @@ pub fn bind_input_handlers(
 				event.skip(false);
 			} else if pressed(message_list::FORWARD) {
 				if let Some(idx) = msgs_list_play.get_selection() {
-					let s = state_play.borrow();
-					let msg_opt = s.display_items.get(idx as usize).and_then(|item| match item {
-						whatsnap::DisplayItem::Single(m) => Some(m.clone()),
-						whatsnap::DisplayItem::Album { messages, .. } => messages.first().cloned(),
-					});
-					if let Some(msg) = msg_opt
-						&& !msg.is_date_divider
-					{
-						let (jids, labels): (Vec<_>, Vec<_>) = crate::ui_commands::links::send_targets(&s)
-							.into_iter()
-							.map(|target| (target.jid, target.label))
-							.unzip();
-						drop(s);
-
-						if !jids.is_empty() {
-							let dlg = Dialog::builder(&parent_frame, crate::i18n::tr("Forward Message"))
-								.with_size(400, 450)
-								.with_style(DialogStyle::DefaultDialogStyle | DialogStyle::ResizeBorder)
-								.build();
-							let dlg_panel = Panel::builder(&dlg).build();
-							let dlg_sizer = BoxSizer::builder(Orientation::Vertical).build();
-
-							let search_label = StaticText::builder(&dlg_panel)
-								.with_label(crate::i18n::tr("Search contacts or chats:"))
-								.build();
-							dlg_sizer.add(&search_label, 0, SizerFlag::Left | SizerFlag::Top | SizerFlag::Right, 8);
-
-							let search_ctrl = TextCtrl::builder(&dlg_panel).build();
-							dlg_sizer.add(&search_ctrl, 0, SizerFlag::Expand | SizerFlag::All, 8);
-
-							let contacts_listbox = ListBox::builder(&dlg_panel).with_choices(labels.clone()).build();
-							dlg_sizer.add(
-								&contacts_listbox,
-								1,
-								SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right,
-								8,
-							);
-
-							let btn_panel = Panel::builder(&dlg_panel).build();
-							let btn_sizer = BoxSizer::builder(Orientation::Horizontal).build();
-							let ok_btn = Button::builder(&btn_panel)
-								.with_id(wxdragon::id::ID_OK)
-								.with_label(crate::i18n::tr("Forward"))
-								.build();
-							let cancel_btn = Button::builder(&btn_panel)
-								.with_id(wxdragon::id::ID_CANCEL)
-								.with_label(crate::i18n::tr("Cancel"))
-								.build();
-							btn_sizer.add(&ok_btn, 0, SizerFlag::Right, 5);
-							btn_sizer.add(&cancel_btn, 0, SizerFlag::empty(), 0);
-							btn_panel.set_sizer(btn_sizer, true);
-
-							dlg_sizer.add(&btn_panel, 0, SizerFlag::AlignRight | SizerFlag::All, 8);
-							dlg_panel.set_sizer(dlg_sizer, true);
-
-							let dlg_esc_search = dlg;
-							search_ctrl.on_key_down(keys::escape_cancels(dlg_esc_search));
-
-							let dlg_esc_list = dlg;
-							contacts_listbox.on_key_down(keys::escape_cancels(dlg_esc_list));
-
-							let current_labels = std::rc::Rc::new(std::cell::RefCell::new(labels.clone()));
-							let current_jids = std::rc::Rc::new(std::cell::RefCell::new(jids.clone()));
-
-							let all_labels = labels;
-							let all_jids = jids;
-							let current_labels_search = current_labels.clone();
-							let current_jids_search = current_jids.clone();
-							let listbox_search = contacts_listbox;
-
-							search_ctrl.on_text_changed(move |_| {
-								let q = search_ctrl.get_value().to_lowercase().trim().to_string();
-								let mut fl = Vec::new();
-								let mut fj = Vec::new();
-								for (lbl, jid) in all_labels.iter().zip(all_jids.iter()) {
-									if q.is_empty() || lbl.to_lowercase().contains(&q) {
-										fl.push(lbl.clone());
-										fj.push(jid.clone());
-									}
-								}
-								listbox_search.clear();
-								for l in &fl {
-									listbox_search.append(l);
-								}
-								*current_labels_search.borrow_mut() = fl;
-								*current_jids_search.borrow_mut() = fj;
-							});
-
-							let dlg_cancel = dlg;
-							cancel_btn.on_click(move |_| {
-								dlg_cancel.end_modal(0);
-							});
-
-							let dlg_ok = dlg;
-							let tx_fwd = tx_close_list.clone();
-							let msg_id = msg.id.clone();
-							let current_jids_ok = current_jids;
-							ok_btn.on_click(move |_| {
-								if let Some(sel_idx) = contacts_listbox.get_selection() {
-									let cj = current_jids_ok.borrow();
-									if (sel_idx as usize) < cj.len() {
-										let target_jid = cj[sel_idx as usize].clone();
-										dlg_ok.end_modal(wxdragon::id::ID_OK);
-										let _ = tx_fwd.send(UiCommand::ForwardMessage {
-											message_id: msg_id.clone(),
-											to_jids: vec![target_jid],
-										});
-									}
-								}
-							});
-
-							search_ctrl.set_focus();
-							dlg.show_modal();
-							// The base Dialog has no Drop, so a dialog built per use must be
-							// destroyed or it (and every closure bound to it) lives on hidden.
-							dlg.destroy();
-						}
-					}
+					prompt_forward_item(&parent_frame, &state_play, idx, &tx_close_list);
 				}
 				event.skip(false);
 			} else if pressed(message_list::DELETE) {

@@ -118,7 +118,7 @@ fn can_keep(s: &AppState, chat: &str, m: &whatsnap::ChatMessage) -> bool {
 }
 
 /// `canForwardMsg`.
-fn can_forward(chat: &str, m: &whatsnap::ChatMessage) -> bool {
+pub(crate) fn can_forward(chat: &str, m: &whatsnap::ChatMessage) -> bool {
 	!chat.ends_with("@broadcast")
 		&& is_user_message(m)
 		&& !m.is_deleted
