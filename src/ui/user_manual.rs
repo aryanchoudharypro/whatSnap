@@ -6,6 +6,8 @@ const MANUAL: &str = include_str!("../../doc/readme.md");
 const FILE_NAME: &str = "whatSnap User Manual.md";
 const MANUAL_FR: &str = include_str!("../../doc/readme.fr.md");
 const FILE_NAME_FR: &str = "Manuel d'utilisation de whatSnap.md";
+const MANUAL_ID: &str = include_str!("../../doc/readme.id.md");
+const FILE_NAME_ID: &str = "Panduan Pengguna whatSnap.md";
 const MANUAL_IT: &str = include_str!("../../doc/readme.it.md");
 const FILE_NAME_IT: &str = "Manuale utente di whatSnap.md";
 
@@ -13,6 +15,7 @@ const FILE_NAME_IT: &str = "Manuale utente di whatSnap.md";
 fn manual_for(language: &str) -> (&'static str, &'static str) {
 	match language {
 		"fr" => (MANUAL_FR, FILE_NAME_FR),
+		"id" => (MANUAL_ID, FILE_NAME_ID),
 		"it" => (MANUAL_IT, FILE_NAME_IT),
 		_ => (MANUAL, FILE_NAME),
 	}
@@ -60,6 +63,16 @@ mod tests {
 		assert_eq!(path.file_name().unwrap(), FILE_NAME_FR);
 		assert_eq!(std::fs::read_to_string(&path).unwrap(), MANUAL_FR);
 		assert!(MANUAL_FR.starts_with("# Manuel d'utilisation de whatSnap"));
+		let _ = std::fs::remove_dir_all(dir);
+	}
+
+	#[test]
+	fn indonesian_gets_the_indonesian_manual() {
+		let dir = std::env::temp_dir().join(format!("whatsnap-manual-id-test-{}", std::process::id()));
+		let path = write_manual(&dir, "id").unwrap();
+		assert_eq!(path.file_name().unwrap(), FILE_NAME_ID);
+		assert_eq!(std::fs::read_to_string(&path).unwrap(), MANUAL_ID);
+		assert!(MANUAL_ID.starts_with("# Panduan Pengguna whatSnap"));
 		let _ = std::fs::remove_dir_all(dir);
 	}
 
