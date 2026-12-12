@@ -88,9 +88,6 @@ fn main() {
 	}
 }
 
-/// The profile directory (target/release) found by walking up from OUT_DIR to the folder named
-/// after the profile. shipfitter counts a fixed number of levels, which lands in target/release/build
-/// with cargo's newer build/<package>/<hash>/out layout, so the Go backend ended up in the wrong place.
 /// Inno Setup only reads a script as UTF-8 when it starts with a byte order
 /// mark. The template can't keep one (the repository's hooks strip it), so it
 /// is added to the generated script, for the accented French messages.
@@ -102,6 +99,9 @@ fn add_utf8_bom(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
 	Ok(())
 }
 
+/// The profile directory (target/release) found by walking up from OUT_DIR to the folder named
+/// after the profile. shipfitter counts a fixed number of levels, which lands in target/release/build
+/// with cargo's newer build/<package>/<hash>/out layout, so the Go backend ended up in the wrong place.
 fn profile_dir() -> Option<PathBuf> {
 	let profile = env::var("PROFILE").ok()?;
 	let out_dir = PathBuf::from(env::var("OUT_DIR").ok()?);
