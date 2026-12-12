@@ -50,6 +50,14 @@ pub(crate) struct PeerDecoder {
 	out: VecDeque<f32>,
 }
 
+impl Drop for PeerDecoder {
+	fn drop(&mut self) {
+		if self.jitter.is_some() {
+			crate::calls::opus_jitter::clear_audio_clock();
+		}
+	}
+}
+
 impl PeerDecoder {
 	pub(crate) fn new(rate: u32) -> Self {
 		Self { rate, jitter: None, out: VecDeque::new() }
@@ -63,7 +71,8 @@ impl PeerDecoder {
 			Incoming::Opus { sequence, timestamp, packet } => {
 				if self.jitter.is_none() {
 					match OpusJitter::new(self.rate) {
-						Ok(jitter) => {
+						Ok(mut jitter) => {
+							jitter.publish_clock();
 							crate::calls::audio::log_line(
 								"playout: the peer sends standard Opus; decoding it at 48 kHz (Deep PLC, NoLACE, bandwidth extension) on the decode thread",
 							);
@@ -92,7 +101,9 @@ impl PeerDecoder {
 			Incoming::Pcm(frame) => {
 				// Decoded audio again (MLow, or a group's mix): the Opus
 				// stream, if there was one, is over.
-				self.jitter = None;
+				if self.jitter.take().is_some() {
+					crate::calls::opus_jitter::clear_audio_clock();
+				}
 				send(Incoming::Pcm(frame));
 			}
 			other => send(other),

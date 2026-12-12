@@ -26,7 +26,10 @@
 //! are decoded a second time by a plain stereo decoder for their side
 //! ((left - right) / 2); the mid stays the enhanced mono decoder's.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::{
+	collections::{BTreeMap, BTreeSet, VecDeque},
+	sync::atomic::{AtomicU64, Ordering},
+};
 
 use crate::audio::libopus::{Channels, Decoder};
 
@@ -50,7 +53,35 @@ const RECENT_SEQUENCES: usize = 64;
 /// The stereo decoder is let go after this many mono packets in a row (30 s).
 const STEREO_IDLE_PACKETS: u32 = 500;
 
+/// The peer's audio clock, for lining their video up with it the way WA's
+/// engine does (video_receive.rs): the RTP timestamp being played now, plus
+/// one; 0 while no Opus stream is playing.
+static AUDIO_CLOCK: AtomicU64 = AtomicU64::new(0);
+/// Which stream AUDIO_CLOCK belongs to; a new one restarts the line-up.
+static AUDIO_STREAM: AtomicU64 = AtomicU64::new(0);
+/// The rate AUDIO_CLOCK counts at.
+pub(crate) const AUDIO_CLOCK_RATE: u32 = RTP_RATE;
+
+/// The playing stream and where it is, if the peer's Opus is playing.
+pub(crate) fn audio_clock() -> Option<(u64, u64)> {
+	let stream = AUDIO_STREAM.load(Ordering::SeqCst);
+	match AUDIO_CLOCK.load(Ordering::SeqCst) {
+		0 => None,
+		at => Some((stream, at - 1)),
+	}
+}
+
+/// The peer's Opus stream is over (decoded audio took over, or the call
+/// ended): video is shown as it comes again.
+pub(crate) fn clear_audio_clock() {
+	AUDIO_STREAM.fetch_add(1, Ordering::SeqCst);
+	AUDIO_CLOCK.store(0, Ordering::SeqCst);
+}
+
 pub(crate) struct OpusJitter {
+	/// The AUDIO_STREAM this jitter buffer keeps AUDIO_CLOCK for, once it is
+	/// the peer's (not a test's or a preview's).
+	clock_stream: Option<u64>,
 	decoder: Decoder,
 	/// Deep PLC, NoLACE and the bandwidth extension are on.
 	enhanced: bool,
@@ -101,6 +132,22 @@ impl OpusJitter {
 		}
 	}
 
+	/// Makes this the stream AUDIO_CLOCK follows.
+	pub(crate) fn publish_clock(&mut self) {
+		clear_audio_clock();
+		self.clock_stream = Some(AUDIO_STREAM.load(Ordering::SeqCst));
+		self.update_clock();
+	}
+
+	/// Where playing has got to: the next sample to decode, plus whatever
+	/// was made up while waiting for it.
+	fn update_clock(&self) {
+		let (Some(stream), Some(next)) = (self.clock_stream, self.next) else { return };
+		if AUDIO_STREAM.load(Ordering::SeqCst) == stream {
+			AUDIO_CLOCK.store(next + self.covered as u64 + 1, Ordering::SeqCst);
+		}
+	}
+
 	/// `rate`: what to decode to, 16000 or 48000 (48 kHz adds the bandwidth
 	/// extension).
 	pub(crate) fn new(rate: u32) -> crate::error::Result<Self> {
@@ -112,6 +159,7 @@ impl OpusJitter {
 		}
 		let scale = (rate / RTP_RATE).max(1) as usize;
 		Ok(Self {
+			clock_stream: None,
 			enhanced: true,
 			decoder,
 			scale,
@@ -197,6 +245,11 @@ impl OpusJitter {
 
 	/// Decodes every packet that is next in line into `out`.
 	pub(crate) fn drain_ready(&mut self, out: &mut VecDeque<f32>) {
+		self.decode_in_line(out);
+		self.update_clock();
+	}
+
+	fn decode_in_line(&mut self, out: &mut VecDeque<f32>) {
 		loop {
 			self.drop_overlapped();
 			let next = match self.next {
@@ -301,6 +354,11 @@ impl OpusJitter {
 	/// The playout has nothing to play: fill in now. Adds at least one
 	/// sample to `out` once started.
 	pub(crate) fn produce(&mut self, out: &mut VecDeque<f32>) {
+		self.fill_in(out);
+		self.update_clock();
+	}
+
+	fn fill_in(&mut self, out: &mut VecDeque<f32>) {
 		self.drop_overlapped();
 		let Some(next) = self.next else { return };
 		match self.packets.keys().next().copied() {

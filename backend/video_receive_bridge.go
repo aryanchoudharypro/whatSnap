@@ -16,9 +16,10 @@ import (
 // whole H.264 access units, this writes them to the app's one loopback TCP
 // connection as
 //
-//	[u32 payload_len][u32 ssrc][u8 orientation][u8 flags][u16 0][payload]
+//	[u32 payload_len][u32 ssrc][u8 orientation][u8 flags][u16 0][u32 rtp_ts][payload]
 //
-// (big endian; flags bit 0 = a screen share). The app shows one picture, so
+// (big endian; flags bit 0 = a screen share; rtp_ts is the frame's 90 kHz
+// RTP timestamp, which the app lines up with the audio like WA Web does). The app shows one picture, so
 // only one stream goes through: on a group call the stream showing stays until
 // it has been quiet for streamQuietAfter, and a screen share is shown over a
 // camera. A decoder can't start mid-stream or survive a missing frame, so
@@ -43,6 +44,7 @@ type receivedVideoFrame struct {
 	ssrc        uint32
 	orientation int
 	screen      bool
+	timestamp   uint32
 	accessUnit  []byte
 }
 
@@ -101,7 +103,7 @@ func (vb *VideoReceiveBridge) Offer(frame meowcaller.ParticipantVideoFrame) {
 	}
 	// Queued under the lock so Close can't close the channel in between.
 	select {
-	case vb.frames <- receivedVideoFrame{frame.SSRC, frame.Orientation, frame.ScreenShare, frame.AccessUnit}:
+	case vb.frames <- receivedVideoFrame{frame.SSRC, frame.Orientation, frame.ScreenShare, frame.RTPTimestamp, frame.AccessUnit}:
 		vb.mu.Unlock()
 	default:
 		// The app is behind; the frames after this one can't decode without
@@ -183,7 +185,7 @@ func (vb *VideoReceiveBridge) readRequests(conn net.Conn) {
 }
 
 func (vb *VideoReceiveBridge) writeFrames() {
-	header := make([]byte, 12)
+	header := make([]byte, 16)
 	for frame := range vb.frames {
 		vb.mu.Lock()
 		conn := vb.conn
@@ -199,6 +201,7 @@ func (vb *VideoReceiveBridge) writeFrames() {
 		if frame.screen {
 			header[9] = 1
 		}
+		binary.BigEndian.PutUint32(header[12:16], frame.timestamp)
 		_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
 		_, err := conn.Write(header)
 		if err == nil {

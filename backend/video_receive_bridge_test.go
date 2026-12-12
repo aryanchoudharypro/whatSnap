@@ -37,7 +37,7 @@ func (k *keyframeAsks) count() int {
 func readReceivedFrame(t *testing.T, conn net.Conn) (ssrc uint32, orientation, flags byte, payload []byte) {
 	t.Helper()
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	header := make([]byte, 12)
+	header := make([]byte, 16)
 	if _, err := io.ReadFull(conn, header); err != nil {
 		t.Fatalf("reading a frame header: %v", err)
 	}

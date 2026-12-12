@@ -3,8 +3,12 @@
 //! H.264 decoder (Media Foundation's CLSID_MSH264DecoderMFT) into pictures the
 //! call window shows. Only the newest picture is kept: one the window hasn't
 //! drawn yet is replaced, never queued, so the video never falls behind.
+//!
+//! Camera video that runs ahead of the peer's audio is held back until the
+//! audio catches up, as WA's engine does (AvSync): see `AvSync`.
 
 use std::{
+	collections::VecDeque,
 	io::{Read, Write},
 	net::{Shutdown, TcpStream},
 	sync::{
@@ -37,6 +41,130 @@ const MAX_SHOWN_HEIGHT: u32 = 960;
 const STOPPED_AFTER: Duration = Duration::from_secs(3);
 /// What the backend reads as "my decoder failed, start from a keyframe".
 const KEYFRAME_REQUEST: u8 = b'K';
+/// How long a read waits while frames are held for the audio, so they come
+/// out on time.
+const HELD_POLL: Duration = Duration::from_millis(10);
+const IDLE_POLL: Duration = Duration::from_millis(500);
+
+/// WA's AV sync for the peer's video (VoIP wasm AvSync, the video render
+/// side): the RTP clock of video and audio are lined up at the first frame,
+/// then a frame more than 40 ms ahead of the audio waits for it (at most 30
+/// frames), and the line-up starts over when the two drift more than 600 ms
+/// apart (at most every 2 s) or 10 frames in a row come over 120 ms late.
+/// Without the peer's Opus playing (MLow, group mixes) or for a screen share,
+/// frames are shown as they come.
+const SYNC_QUEUE: usize = 30;
+const HOLD_AHEAD_MS: f64 = 40.0;
+const LATE_BEHIND_MS: f64 = -120.0;
+const RECALIBRATE_MS: f64 = 600.0;
+const RECALIBRATE_EVERY: Duration = Duration::from_secs(2);
+const LATE_RUN: u32 = 10;
+const VIDEO_CLOCK_RATE: f64 = 90_000.0;
+
+/// One access unit from the bridge.
+struct Unit {
+	ssrc: u32,
+	timestamp: u32,
+	orientation: u8,
+	screen: bool,
+	data: Vec<u8>,
+}
+
+/// Where the video and audio clocks were lined up.
+struct SyncBase {
+	stream: u64,
+	ssrc: u32,
+	video: u32,
+	audio: u64,
+}
+
+#[derive(Default)]
+struct AvSync {
+	base: Option<SyncBase>,
+	held: VecDeque<Unit>,
+	late_run: u32,
+	recalibrated: Option<Instant>,
+}
+
+impl AvSync {
+	/// A unit from the bridge; whatever may be shown now goes to `ready`, in
+	/// order. `clock`: the peer's audio stream and where it is playing.
+	fn offer(&mut self, unit: Unit, clock: Option<(u64, u64)>, now: Instant, ready: &mut Vec<Unit>) {
+		let Some((stream, audio)) = clock.filter(|_| !unit.screen) else {
+			self.base = None;
+			ready.extend(self.held.drain(..));
+			ready.push(unit);
+			return;
+		};
+		let lined_up = self.base.as_ref().is_some_and(|b| b.stream == stream && b.ssrc == unit.ssrc);
+		if !lined_up {
+			ready.extend(self.held.drain(..));
+			self.base = Some(SyncBase { stream, ssrc: unit.ssrc, video: unit.timestamp, audio });
+			self.recalibrated = Some(now);
+			self.late_run = 0;
+		}
+		if self.held.len() == SYNC_QUEUE
+			&& let Some(oldest) = self.held.pop_front()
+		{
+			ready.push(oldest);
+		}
+		self.held.push_back(unit);
+		self.release(clock, now, ready);
+	}
+
+	/// Lets out the held frames the audio has caught up with.
+	fn release(&mut self, clock: Option<(u64, u64)>, now: Instant, ready: &mut Vec<Unit>) {
+		let Some((stream, audio)) = clock else {
+			self.base = None;
+			ready.extend(self.held.drain(..));
+			return;
+		};
+		if self.base.as_ref().is_none_or(|b| b.stream != stream) {
+			self.base = None;
+			ready.extend(self.held.drain(..));
+			return;
+		}
+		while let Some(front) = self.held.front() {
+			let delta = self.delta_ms(front, audio);
+			let may_recalibrate = self.recalibrated.is_none_or(|at| now.duration_since(at) >= RECALIBRATE_EVERY);
+			if delta.abs() > RECALIBRATE_MS && may_recalibrate {
+				self.recalibrate(front.timestamp, audio, now);
+			} else if delta > HOLD_AHEAD_MS {
+				break;
+			} else if delta < LATE_BEHIND_MS {
+				self.late_run += 1;
+				if self.late_run >= LATE_RUN {
+					self.recalibrate(front.timestamp, audio, now);
+				}
+			} else {
+				self.late_run = 0;
+			}
+			ready.extend(self.held.pop_front());
+		}
+	}
+
+	/// How far the frame is ahead of the audio playing now, in ms.
+	fn delta_ms(&self, unit: &Unit, audio: u64) -> f64 {
+		let Some(base) = &self.base else { return 0.0 };
+		let video = unit.timestamp.wrapping_sub(base.video) as i32 as f64 / VIDEO_CLOCK_RATE;
+		let audio = audio as i64 - base.audio as i64;
+		let audio = audio as f64 / crate::calls::opus_jitter::AUDIO_CLOCK_RATE as f64;
+		(video - audio) * 1000.0
+	}
+
+	fn recalibrate(&mut self, video: u32, audio: u64, now: Instant) {
+		if let Some(base) = self.base.as_mut() {
+			base.video = video;
+			base.audio = audio;
+		}
+		self.recalibrated = Some(now);
+		self.late_run = 0;
+	}
+
+	fn holding(&self) -> bool {
+		!self.held.is_empty()
+	}
+}
 
 /// One decoded picture, upright, as RGBA.
 pub(crate) struct PeerPicture {
@@ -119,9 +247,7 @@ fn run(
 	}
 	foundation::ensure_started();
 	let mut decoder = None;
-	let mut showing = false;
-	let mut last_picture = Instant::now();
-	let mut frames = 0u64;
+	let mut shown = Shown { showing: false, last_picture: Instant::now(), frames: 0 };
 
 	'connect: while !stop.load(Ordering::SeqCst) {
 		let mut tcp = match TcpStream::connect(("127.0.0.1", port)) {
@@ -133,7 +259,9 @@ fn run(
 			}
 		};
 		let _ = tcp.set_nodelay(true);
-		let _ = tcp.set_read_timeout(Some(Duration::from_millis(500)));
+		let mut read_timeout = IDLE_POLL;
+		let _ = tcp.set_read_timeout(Some(read_timeout));
+		let mut sync = AvSync::default();
 		match tcp.try_clone() {
 			Ok(clone) => *tcp_slot.lock().unwrap() = Some(clone),
 			Err(_) => break,
@@ -146,14 +274,28 @@ fn run(
 			if stop.load(Ordering::SeqCst) {
 				break 'connect;
 			}
-			if showing && last_picture.elapsed() > STOPPED_AFTER {
-				showing = false;
+			if shown.showing && shown.last_picture.elapsed() > STOPPED_AFTER {
+				shown.showing = false;
 				let _ = ui_tx.send(crate::UiCommand::PeerVideo(PeerVideoEvent::Stopped));
 			}
-			let mut header = [0u8; 12];
+			let mut ready = Vec::new();
+			let poll = if sync.holding() { HELD_POLL } else { IDLE_POLL };
+			if poll != read_timeout {
+				read_timeout = poll;
+				let _ = tcp.set_read_timeout(Some(poll));
+			}
+			let mut header = [0u8; 16];
 			match read_full(&mut tcp, &mut header, &stop) {
 				Ok(true) => {}
-				Ok(false) => continue,
+				Ok(false) => {
+					sync.release(crate::calls::opus_jitter::audio_clock(), Instant::now(), &mut ready);
+					for unit in ready {
+						if !show_unit(unit, session, &mut decoder, &mut shown, &mut tcp, &ui_tx) {
+							break 'connect;
+						}
+					}
+					continue;
+				}
 				Err(e) => {
 					if !stop.load(Ordering::SeqCst) {
 						log_line(&format!("Video receive connection lost: {e}"));
@@ -165,6 +307,8 @@ fn run(
 			let len = u32::from_be_bytes(header[0..4].try_into().unwrap()) as usize;
 			let orientation = header[8] & 3;
 			let screen = header[9] & 1 != 0;
+			let ssrc = u32::from_be_bytes(header[4..8].try_into().unwrap());
+			let timestamp = u32::from_be_bytes(header[12..16].try_into().unwrap());
 			if len > 8 << 20 {
 				log_line(&format!("Video frame of {len} bytes is too big, reconnecting"));
 				continue 'connect;
@@ -175,38 +319,11 @@ fn run(
 				continue 'connect;
 			}
 
-			if decoder.is_none() {
-				match Decoder::new() {
-					Ok(d) => decoder = Some(d),
-					Err(e) => {
-						log_line(&format!("Couldn't create the H.264 decoder: {e}"));
-						break 'connect;
-					}
-				}
-			}
-			let d = decoder.as_mut().unwrap();
-			match d.decode(&unit) {
-				Ok(Some(picture)) => {
-					frames += 1;
-					if frames == 1 {
-						log_line(&format!(
-							"First peer video picture: {}x{} (screen: {screen})",
-							picture.width, picture.height
-						));
-					}
-					let shown = to_rgba(&picture, orientation);
-					*LATEST.lock().unwrap() = Some((session, shown));
-					last_picture = Instant::now();
-					showing = true;
-					if !PICTURE_POSTED.swap(true, Ordering::SeqCst) {
-						let _ = ui_tx.send(crate::UiCommand::PeerVideo(PeerVideoEvent::Picture));
-					}
-				}
-				Ok(None) => {}
-				Err(e) => {
-					log_line(&format!("Decoding a {len}-byte frame failed ({e}); asking for a keyframe"));
-					d.flush();
-					let _ = tcp.write_all(&[KEYFRAME_REQUEST]);
+			let unit = Unit { ssrc, timestamp, orientation, screen, data: unit };
+			sync.offer(unit, crate::calls::opus_jitter::audio_clock(), Instant::now(), &mut ready);
+			for unit in ready {
+				if !show_unit(unit, session, &mut decoder, &mut shown, &mut tcp, &ui_tx) {
+					break 'connect;
 				}
 			}
 		}
@@ -214,6 +331,59 @@ fn run(
 	*tcp_slot.lock().unwrap() = None;
 	drop(decoder);
 	unsafe { CoUninitialize() };
+}
+
+/// What has been shown of the peer's video.
+struct Shown {
+	showing: bool,
+	last_picture: Instant,
+	frames: u64,
+}
+
+/// Decodes a unit and hands its picture to the window. False: no decoder.
+fn show_unit(
+	unit: Unit,
+	session: u64,
+	decoder: &mut Option<Decoder>,
+	shown: &mut Shown,
+	tcp: &mut TcpStream,
+	ui_tx: &UiCommandSender,
+) -> bool {
+	if decoder.is_none() {
+		match Decoder::new() {
+			Ok(d) => *decoder = Some(d),
+			Err(e) => {
+				log_line(&format!("Couldn't create the H.264 decoder: {e}"));
+				return false;
+			}
+		}
+	}
+	let Some(d) = decoder.as_mut() else { return false };
+	match d.decode(&unit.data) {
+		Ok(Some(picture)) => {
+			shown.frames += 1;
+			if shown.frames == 1 {
+				log_line(&format!(
+					"First peer video picture: {}x{} (screen: {})",
+					picture.width, picture.height, unit.screen
+				));
+			}
+			let rgba = to_rgba(&picture, unit.orientation);
+			*LATEST.lock().unwrap() = Some((session, rgba));
+			shown.last_picture = Instant::now();
+			shown.showing = true;
+			if !PICTURE_POSTED.swap(true, Ordering::SeqCst) {
+				let _ = ui_tx.send(crate::UiCommand::PeerVideo(PeerVideoEvent::Picture));
+			}
+		}
+		Ok(None) => {}
+		Err(e) => {
+			log_line(&format!("Decoding a {}-byte frame failed ({e}); asking for a keyframe", unit.data.len()));
+			d.flush();
+			let _ = tcp.write_all(&[KEYFRAME_REQUEST]);
+		}
+	}
+	true
 }
 
 /// Fills `buf`, or returns Ok(false) when nothing at all arrived before the
@@ -508,6 +678,82 @@ mod tests {
 			}
 		}
 		Nv12Picture { width, height, stride, plane_rows: height as usize, left: 0, top: 0, data }
+	}
+
+	fn unit(ssrc: u32, timestamp: u32) -> Unit {
+		Unit { ssrc, timestamp, orientation: 0, screen: false, data: Vec::new() }
+	}
+
+	fn times(ready: &[Unit]) -> Vec<u32> {
+		ready.iter().map(|u| u.timestamp).collect()
+	}
+
+	#[test]
+	fn video_ahead_of_the_audio_waits_for_it() {
+		let mut sync = AvSync::default();
+		let now = Instant::now();
+		let mut ready = Vec::new();
+		// Lined up on the first frame.
+		sync.offer(unit(1, 0), Some((1, 1000)), now, &mut ready);
+		assert_eq!(times(&ready), [0]);
+		ready.clear();
+		// 100 ms of video, but only 20 ms of audio played: held.
+		sync.offer(unit(1, 9000), Some((1, 1000 + 320)), now, &mut ready);
+		assert!(ready.is_empty() && sync.holding());
+		// The audio catches up to within 40 ms: let out.
+		sync.release(Some((1, 1000 + 1000)), now, &mut ready);
+		assert_eq!(times(&ready), [9000]);
+		assert!(!sync.holding());
+	}
+
+	#[test]
+	fn without_opus_audio_or_for_a_screen_share_frames_go_straight_through() {
+		let mut sync = AvSync::default();
+		let now = Instant::now();
+		let mut ready = Vec::new();
+		sync.offer(unit(1, 0), Some((1, 0)), now, &mut ready);
+		sync.offer(unit(1, 9000), Some((1, 0)), now, &mut ready);
+		assert_eq!(times(&ready), [0]);
+		// The Opus stream ends: the held frame goes, and new ones aren't held.
+		sync.release(None, now, &mut ready);
+		sync.offer(unit(1, 90000), None, now, &mut ready);
+		assert_eq!(times(&ready), [0, 9000, 90000]);
+		let mut screen = unit(2, 180000);
+		screen.screen = true;
+		sync.offer(screen, Some((1, 0)), now, &mut ready);
+		assert_eq!(ready.len(), 4);
+	}
+
+	#[test]
+	fn a_big_drift_lines_the_clocks_up_again() {
+		let mut sync = AvSync::default();
+		let now = Instant::now();
+		let mut ready = Vec::new();
+		sync.offer(unit(1, 0), Some((1, 0)), now, &mut ready);
+		// A second on, video jumped 3 s ahead (the peer's camera restarted).
+		let later = now + Duration::from_secs(3);
+		sync.offer(unit(1, 270000 + 90000), Some((1, 16000)), later, &mut ready);
+		assert_eq!(times(&ready), [0, 360000]);
+		// The next frame lines up with the new base.
+		sync.offer(unit(1, 360000 + 3000), Some((1, 16000 + 533)), later, &mut ready);
+		assert_eq!(ready.len(), 3);
+	}
+
+	#[test]
+	fn a_new_stream_lines_up_again_and_bounds_the_queue() {
+		let mut sync = AvSync::default();
+		let now = Instant::now();
+		let mut ready = Vec::new();
+		sync.offer(unit(1, 0), Some((1, 0)), now, &mut ready);
+		for n in 1..=(SYNC_QUEUE as u32 + 5) {
+			sync.offer(unit(1, n * 3000), Some((1, 0)), now, &mut ready);
+		}
+		assert_eq!(sync.held.len(), SYNC_QUEUE);
+		assert_eq!(ready.len(), 6);
+		// Another camera: what was held goes out and the new one shows now.
+		sync.offer(unit(2, 5), Some((1, 0)), now, &mut ready);
+		assert!(!sync.holding());
+		assert_eq!(ready.last().map(|u| u.ssrc), Some(2));
 	}
 
 	#[test]
