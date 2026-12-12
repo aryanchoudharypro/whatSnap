@@ -2092,6 +2092,9 @@ func (acc *Account) eventHandler(evt interface{}) {
 	case *events.OfflineSyncCompleted:
 		log.Printf("OfflineSyncCompleted event received. Count: %d", v.Count)
 		acc.handleOfflineSyncProgress(v)
+		if client := acc.callClient; client != nil {
+			go client.CheckOngoingCalls(acc.ctx)
+		}
 		go func() {
 			acc.UpdateAllChatSnippets()
 			acc.populateChatsFromStore()

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"time"
 
 	"github.com/purpshell/meowcaller"
 	"go.mau.fi/whatsmeow/types"
@@ -38,6 +39,31 @@ func (acc *Account) watchJoinableCalls(client *meowcaller.Client) {
 		acc.joinableCallsMu.Unlock()
 		acc.broadcastEvent("call_joinable", map[string]interface{}{"calls": calls})
 	})
+}
+
+// ongoingCallRecheckInterval is WA Web's periodic recheck of the group
+// calls it still lists as joinable (a lobby query per call), so ones that
+// ended while we missed the terminate leave the list.
+const ongoingCallRecheckInterval = 5 * time.Minute
+
+func (acc *Account) recheckOngoingCalls() {
+	client := acc.callClient
+	ctx := acc.ctx
+	go func() {
+		t := time.NewTicker(ongoingCallRecheckInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if acc.callClient != client {
+					return
+				}
+				client.CheckOngoingCalls(ctx)
+			}
+		}
+	}()
 }
 
 func (acc *Account) handleGetJoinableCalls() {

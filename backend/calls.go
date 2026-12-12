@@ -74,7 +74,7 @@ func newCallDiagnosticsOptions() []meowcaller.Option {
 
 func (acc *Account) recordIncomingGroupCallJID(evt interface{}) {
 	offer, ok := evt.(*events.CallOffer)
-	if !ok || offer.Data == nil || offer.Offline {
+	if !ok || offer.Data == nil || offer.Offline || offer.Ended {
 		return
 	}
 	if name, _ := offer.Data.Attrs["username"].(string); name != "" && offer.From.Server == types.HiddenUserServer && acc.usernameDisplayEnabled() {
@@ -257,11 +257,15 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 		delete(outgoingCallProgress, call.ID())
 		outgoingCallProgressMutex.Unlock()
 		summary := acc.finishLiveCall(call.ID(), reason)
-		acc.broadcastEvent("call_ended", map[string]string{
+		endedEvent := map[string]string{
 			"call_id": call.ID(),
 			"reason":  reason,
 			"summary": summary,
-		})
+		}
+		if by := call.RemovedBy(); !by.IsEmpty() {
+			endedEvent["removed_by"] = acc.callPersonName(by, types.EmptyJID)
+		}
+		acc.broadcastEvent("call_ended", endedEvent)
 		acc.activeCallsMutex.Lock()
 		delete(acc.activeCalls, call.ID())
 		acc.activeCallsMutex.Unlock()
@@ -484,6 +488,7 @@ func (acc *Account) initCallClient() {
 	acc.callClient.SetCallerIsContact(acc.isSavedContact)
 	acc.watchJoinableCalls(acc.callClient)
 	acc.watchWaves(acc.callClient)
+	acc.recheckOngoingCalls()
 	acc.watchCallReminders(acc.callClient)
 
 	acc.callClient.OnIncomingCall(func(call *meowcaller.Call) {

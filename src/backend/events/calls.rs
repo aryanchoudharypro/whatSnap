@@ -649,6 +649,10 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					}
 					let summary = data.get("summary").and_then(|s| s.as_str()).unwrap_or("");
 					let had_caller = s.incoming_call_caller.take().is_some();
+					let removed_text = match data.get("removed_by").and_then(|n| n.as_str()).filter(|n| !n.is_empty()) {
+						Some(name) => format!("{} {name}.", crate::i18n::tr("You have been removed from the call by")),
+						None => crate::i18n::tr("You have been removed from the call.").to_string(),
+					};
 					if !had_caller {
 						announce_call(
 							parts,
@@ -658,7 +662,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 								} else if reason == "user_removed" {
 									// WA Web's showUserRemovedDialog (WAWebVoipNackHandlers), for a
 									// <terminate reason="user_removed"> (wasm handle_terminate).
-									crate::i18n::tr("You have been removed from the call.")
+									removed_text.as_str()
 								} else {
 									crate::i18n::tr("Call ended.")
 								}

@@ -96,7 +96,9 @@ func (acc *Account) noteOfflineMissedCall(evt interface{}) {
 	silent := isSilentLightweightOffer(offer)
 	// An offer held past WA's expiry is not rung either; it is a missed call.
 	expired := offer.OfferExpired(offer.Group != nil)
-	if !offer.Offline && !silent && !expired {
+	// A group call that ended before we saw its offer (WA's terminate_hint)
+	// never rings either; WA Web logs it as missed.
+	if !offer.Offline && !silent && !expired && !offer.Ended {
 		return
 	}
 	reason := offerSilenceReason(offer)

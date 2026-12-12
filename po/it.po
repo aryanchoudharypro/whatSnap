@@ -10234,3 +10234,6 @@ msgstr ""
 msgid "Waved to the group."
 msgstr ""
 
+msgid "You have been removed from the call by"
+msgstr ""
+

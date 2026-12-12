@@ -10495,3 +10495,6 @@ msgstr ""
 msgid "{} wants you to join the call"
 msgstr ""
 
+msgid "You have been removed from the call by"
+msgstr ""
+

@@ -8285,6 +8285,9 @@ msgstr ""
 msgid "You got it right: the answer is "
 msgstr ""
 
+msgid "You have been removed from the call by"
+msgstr ""
+
 msgid "You have been removed from the call."
 msgstr ""
 
