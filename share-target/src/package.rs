@@ -28,7 +28,7 @@ unsafe extern "system" {
 	fn GetUserDefaultUILanguage() -> u16;
 }
 
-fn settings_language_override() -> Option<bool> {
+fn settings_language_override() -> Option<UiLanguage> {
 	let base = std::env::var_os("LOCALAPPDATA")
 		.map(PathBuf::from)
 		.or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Local")))?;
@@ -46,10 +46,13 @@ fn settings_language_override() -> Option<bool> {
 		let Some(after_colon) = rest.strip_prefix(':') else { continue };
 		let val = after_colon.trim_start();
 		if val.starts_with("\"id\"") {
-			return Some(true);
+			return Some(UiLanguage::Indonesian);
+		}
+		if val.starts_with("\"fr\"") {
+			return Some(UiLanguage::French);
 		}
 		if val.starts_with("\"en\"") {
-			return Some(false);
+			return Some(UiLanguage::English);
 		}
 		if val.starts_with("\"system\"") {
 			return None;
@@ -58,15 +61,36 @@ fn settings_language_override() -> Option<bool> {
 	None
 }
 
-pub(crate) fn is_indonesian() -> bool {
-	static IS_ID: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-	*IS_ID.get_or_init(|| {
+/// The language this helper's own messages use: whatSnap's language setting,
+/// or else Windows' display language.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UiLanguage {
+	English,
+	Indonesian,
+	French,
+}
+
+fn ui_language() -> UiLanguage {
+	static LANGUAGE: std::sync::OnceLock<UiLanguage> = std::sync::OnceLock::new();
+	*LANGUAGE.get_or_init(|| {
 		if let Some(choice) = settings_language_override() {
 			return choice;
 		}
 		let lang_id = unsafe { GetUserDefaultUILanguage() };
-		(lang_id & 0x03ff) == 0x21
+		match lang_id & 0x03ff {
+			0x21 => UiLanguage::Indonesian,
+			0x0c => UiLanguage::French,
+			_ => UiLanguage::English,
+		}
 	})
+}
+
+pub(crate) fn is_indonesian() -> bool {
+	ui_language() == UiLanguage::Indonesian
+}
+
+pub(crate) fn is_french() -> bool {
+	ui_language() == UiLanguage::French
 }
 
 pub fn app_dir() -> PathBuf {
@@ -135,8 +159,13 @@ enum SignFailure {
 fn run_sign_as_admin() -> Result<(), SignFailure> {
 	let _ = std::fs::remove_file(sign_error_file());
 	let Ok(exe) = std::env::current_exe() else {
-		let msg =
-			if is_indonesian() { "tidak dapat menemukan whatSnapShare.exe" } else { "can't find whatSnapShare.exe" };
+		let msg = if is_indonesian() {
+			"tidak dapat menemukan whatSnapShare.exe"
+		} else if is_french() {
+			"impossible de trouver whatSnapShare.exe"
+		} else {
+			"can't find whatSnapShare.exe"
+		};
 		return Err(SignFailure::Failed(msg.into()));
 	};
 	let exe = HSTRING::from(exe.as_os_str());
@@ -158,6 +187,8 @@ fn run_sign_as_admin() -> Result<(), SignFailure> {
 			log("Starting the administrator step gave no process to wait for");
 			let msg = if is_indonesian() {
 				"Windows tidak menjalankan langkah administrator"
+			} else if is_french() {
+				"Windows n'a pas lancé l'étape administrateur"
 			} else {
 				"Windows didn't start the administrator step"
 			};
@@ -175,6 +206,8 @@ fn run_sign_as_admin() -> Result<(), SignFailure> {
 	let reason = std::fs::read_to_string(sign_error_file()).unwrap_or_else(|_| {
 		if is_indonesian() {
 			"penandatanganan sebagai administrator gagal tanpa keterangan"
+		} else if is_french() {
+			"la signature en tant qu'administrateur a échoué sans donner de raison"
 		} else {
 			"signing as administrator failed without saying why"
 		}
@@ -243,6 +276,8 @@ fn try_enable() -> Result<&'static str, String> {
 	if !unsigned_package().is_file() {
 		let msg = if is_indonesian() {
 			"Salinan whatSnap ini tidak menyertakan paket menu Bagikan. Instal ulang whatSnap lalu coba lagi."
+		} else if is_french() {
+			"Cette copie de whatSnap ne contient pas le paquet du menu Partager. Réinstallez whatSnap et réessayez."
 		} else {
 			"This copy of whatSnap doesn't include the Share menu package. Reinstall whatSnap and try again."
 		};
@@ -254,6 +289,8 @@ fn try_enable() -> Result<&'static str, String> {
 			Err(SignFailure::NotApproved) => {
 				let msg = if is_indonesian() {
 					"whatSnap tidak ditambahkan ke menu Bagikan karena perlu persetujuan administrator satu kali. Anda masih dapat mengirim file lewat Kirim ke di menu Explorer."
+				} else if is_french() {
+					"whatSnap n'a pas été ajouté au menu Partager, car un administrateur doit l'approuver une fois. Vous pouvez toujours envoyer des fichiers avec Envoyer vers dans le menu de l'Explorateur."
 				} else {
 					"whatSnap wasn't added to the Share menu, because that needs an administrator to approve it once. You can still send files with Send to in Explorer's menu."
 				};
@@ -263,6 +300,8 @@ fn try_enable() -> Result<&'static str, String> {
 				log(&format!("Signing failed: {reason}"));
 				let msg = if is_indonesian() {
 					format!("whatSnap tidak dapat ditambahkan ke menu Bagikan.\n\nPenandatanganan gagal: {reason}")
+				} else if is_french() {
+					format!("whatSnap n'a pas pu être ajouté au menu Partager.\n\nÉchec de la signature : {reason}")
 				} else {
 					format!("whatSnap couldn't be added to the Share menu.\n\nSigning failed: {reason}")
 				};
@@ -272,6 +311,8 @@ fn try_enable() -> Result<&'static str, String> {
 	}
 	let ok_msg = if is_indonesian() {
 		"whatSnap kini ada di menu Bagikan Windows."
+	} else if is_french() {
+		"whatSnap est maintenant dans le menu Partager de Windows."
 	} else {
 		"whatSnap is now in the Windows Share menu."
 	};
@@ -279,6 +320,8 @@ fn try_enable() -> Result<&'static str, String> {
 		log(&format!("Registering the package failed: {e}"));
 		if is_indonesian() {
 			format!("whatSnap tidak dapat ditambahkan ke menu Bagikan.\n\n{e}")
+		} else if is_french() {
+			format!("whatSnap n'a pas pu être ajouté au menu Partager.\n\n{e}")
 		} else {
 			format!("whatSnap couldn't be added to the Share menu.\n\n{e}")
 		}

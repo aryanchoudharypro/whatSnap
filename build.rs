@@ -62,8 +62,9 @@ fn main() {
 	build_backend(&target_dir);
 	build_docs(&target_dir);
 	let root = env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".to_string());
-	if let Err(e) =
-		configure_file(Path::new("packaging/whatSnap.iss.in"), &target_dir.join("whatSnap.iss"), &[("ROOT", &root)])
+	let iss = target_dir.join("whatSnap.iss");
+	if let Err(e) = configure_file(Path::new("packaging/whatSnap.iss.in"), &iss, &[("ROOT", &root)])
+		.and_then(|()| add_utf8_bom(&iss))
 	{
 		println!("cargo:warning=Failed to configure the installer script: {e}");
 	}
@@ -90,6 +91,17 @@ fn main() {
 /// The profile directory (target/release) found by walking up from OUT_DIR to the folder named
 /// after the profile. shipfitter counts a fixed number of levels, which lands in target/release/build
 /// with cargo's newer build/<package>/<hash>/out layout, so the Go backend ended up in the wrong place.
+/// Inno Setup only reads a script as UTF-8 when it starts with a byte order
+/// mark. The template can't keep one (the repository's hooks strip it), so it
+/// is added to the generated script, for the accented French messages.
+fn add_utf8_bom(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+	let text = std::fs::read_to_string(path)?;
+	if !text.starts_with('\u{feff}') {
+		std::fs::write(path, format!("\u{feff}{text}"))?;
+	}
+	Ok(())
+}
+
 fn profile_dir() -> Option<PathBuf> {
 	let profile = env::var("PROFILE").ok()?;
 	let out_dir = PathBuf::from(env::var("OUT_DIR").ok()?);
