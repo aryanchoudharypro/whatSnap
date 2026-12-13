@@ -2112,7 +2112,9 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					}
 				}
 				let start_paused = s.is_audio_paused;
-				s.audio_elapsed_secs = 0.0;
+				// Goes on where it was left for another voice message.
+				let resume_at = msg_id.as_ref().and_then(|id| s.voice_positions.remove(id)).unwrap_or(0.0);
+				s.audio_elapsed_secs = resume_at;
 				s.audio_start_instant = None;
 				s.audio_path = Some(path.to_string());
 				if let Some(ref sink) = s.audio_sink {
@@ -2120,7 +2122,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				}
 				s.audio_sink = None;
 
-				let source = crate::audio::file::open(path, std::time::Duration::ZERO);
+				let source = crate::audio::file::open(path, std::time::Duration::from_secs_f32(resume_at));
 				s.audio_total_secs =
 					source.as_ref().and_then(|src| src.total_duration()).map_or(0.0, |d| d.as_secs_f32());
 
@@ -2197,11 +2199,17 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				let total = s.audio_total_secs;
 				let max_sec = (total as i32).max(1);
 				parts.conversations_parts.audio_slider.set_range(0, max_sec);
-				parts.conversations_parts.audio_slider.set_value(0);
+				parts.conversations_parts.audio_slider.set_value((resume_at as i32).min(max_sec));
 				let fmt_dur = |v: f32| {
 					if v > 0.0 { format!("{}:{:02}", v as u32 / 60, v as u32 % 60) } else { "?:??".to_string() }
 				};
-				parts.conversations_parts.audio_progress_label.set_label(&format!("0:00 / {}", fmt_dur(total)));
+				let at = resume_at as u32;
+				parts.conversations_parts.audio_progress_label.set_label(&format!(
+					"{}:{:02} / {}",
+					at / 60,
+					at % 60,
+					fmt_dur(total)
+				));
 				parts.conversations_parts.conversation_panel.layout();
 			}
 		}

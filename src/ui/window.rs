@@ -7210,13 +7210,7 @@ pub fn bind_input_handlers(
 									play_voice_btn_space.set_label(crate::i18n::tr("Play voice message"));
 								}
 							} else {
-								if let Some(ref sink) = s.audio_sink {
-									sink.stop();
-								}
-								s.audio_sink = None;
-								s.audio_elapsed_secs = 0.0;
-								s.audio_start_instant = None;
-								s.is_audio_paused = false;
+								crate::ui_commands::voice::leave_voice_message(&mut s);
 								s.playing_msg_id = Some(msg.id.clone());
 								play_voice_btn_space.set_label(crate::i18n::tr("Loading voice message..."));
 								let _ = tx_play_media.send(UiCommand::PlayVoiceMessage(msg.id.clone()));
@@ -7262,13 +7256,7 @@ pub fn bind_input_handlers(
 								play_voice_btn_space.set_label(crate::i18n::tr("Play voice message"));
 							}
 						} else {
-							if let Some(ref sink) = s.audio_sink {
-								sink.stop();
-							}
-							s.audio_sink = None;
-							s.audio_elapsed_secs = 0.0;
-							s.audio_start_instant = None;
-							s.is_audio_paused = false;
+							crate::ui_commands::voice::leave_voice_message(&mut s);
 							s.playing_msg_id = Some(msg.id.clone());
 							play_voice_btn_space.set_label(crate::i18n::tr("Loading voice message..."));
 							let _ = tx_play_media.send(UiCommand::PlayVoiceMessage(msg.id.clone()));
@@ -7699,13 +7687,7 @@ pub fn bind_input_handlers(
 					}
 				}
 
-				if let Some(ref sink) = s.audio_sink {
-					sink.stop();
-				}
-				s.audio_sink = None;
-				s.audio_elapsed_secs = 0.0;
-				s.audio_start_instant = None;
-				s.is_audio_paused = false;
+				crate::ui_commands::voice::leave_voice_message(&mut s);
 				s.playing_msg_id = Some(msg.id.clone());
 				play_voice_btn_ref.set_label(crate::i18n::tr("Loading voice message..."));
 				let _ = tx_play_btn.send(UiCommand::PlayVoiceMessage(msg.id.clone()));
