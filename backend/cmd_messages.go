@@ -563,6 +563,8 @@ func (acc *Account) sendDesiredPresence(force bool) {
 		acc.desiredPresenceMu.Lock()
 		acc.sentPresence = ""
 		acc.desiredPresenceMu.Unlock()
+	} else if state == types.PresenceAvailable {
+		acc.presenceConfirmed()
 	}
 }
 
@@ -596,6 +598,8 @@ func (acc *Account) ensureAvailableForRead() {
 		acc.desiredPresenceMu.Lock()
 		acc.sentPresence = ""
 		acc.desiredPresenceMu.Unlock()
+	} else {
+		acc.presenceConfirmed()
 	}
 }
 
@@ -632,6 +636,7 @@ func (acc *Account) hasUnacknowledgedMessages(jid string) bool {
 }
 
 func (acc *Account) forgetPresenceSubscriptions() {
+	acc.presenceFollow.setAvailable(false)
 	acc.presenceSubscribed.Clear()
 	acc.stopGroupPresence()
 }
@@ -650,8 +655,9 @@ func (acc *Account) handleSubscribePresence(raw json.RawMessage) {
 		return
 	}
 	jid = jid.ToNonAD()
-	acc.openGroupPresence(jid)
-	acc.subscribeUserPresence(jid)
+	if acc.presenceFollow.open(jid) {
+		acc.followPresence(jid)
+	}
 }
 
 func (acc *Account) subscribeUserPresence(jid types.JID) {

@@ -227,11 +227,8 @@ pub(crate) fn presence_tick(s: &mut AppState) {
 		s.presence.focus_settle_since = None;
 		if s.window_focused {
 			s.presence.available = true;
+			// The backend resubscribes the open chat once "available" is out.
 			s.presence.unavailable_at = None;
-			if let Some(jid) = s.selected_chat.clone() {
-				let payload = serde_json::json!({ "action": "subscribe_presence", "data": { "jid": jid } });
-				let _ = s.ws_tx.send(payload.to_string());
-			}
 		}
 	}
 
