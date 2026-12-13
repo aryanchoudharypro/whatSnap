@@ -15,7 +15,7 @@ import (
 )
 
 // tools/update_wa_versions.py rewrites these two numbers.
-const webClientRevision = 1058771894
+const webClientRevision = 1058857603
 
 const windowsAppBuild = 264604
 
