@@ -579,9 +579,11 @@ fn show_attach_menu(button: Button, tx: &UiCommandSender) {
 /// The buttons that have a shortcut. Like a menu item's accelerator, the
 /// key is the button's keyboard shortcut property, so a screen reader says
 /// it after the role ("Call button Alt+Shift+A") while the name stays the
-/// plain label. The tooltip shows it too, like WA Web's.
+/// plain label. The tooltip shows it too, like WA Web's. A button with no
+/// label here changes its own label (Pause/Resume, the chat's name), so only
+/// its shortcut is set.
 #[derive(Clone, Copy)]
-pub(crate) struct ShortcutButtons([(Button, &'static str, &'static str); 6]);
+pub(crate) struct ShortcutButtons([(Button, Option<&'static str>, &'static str); 15]);
 
 /// Answers only the keyboard shortcut; everything else falls back to the
 /// button's own accessible object.
@@ -599,29 +601,59 @@ impl wxdragon::accessible::AccessibleImpl for ShortcutAccessible {
 }
 
 impl ShortcutButtons {
-	pub(crate) fn new(c: &crate::ui::conversations::ConversationsPanelParts) -> Self {
+	pub(crate) fn new(parts: &WindowParts) -> Self {
+		let c = &parts.conversations_parts;
+		let call = &parts.call_parts;
 		Self([
-			(c.search_in_conv_btn, "Search in conversation", "search_in_chat"),
-			(c.place_call_btn, "Call", "voice_call"),
-			(c.place_video_call_btn, "Video call", "video_call"),
-			(c.emoji_btn, "Emoji and stickers", "emoji_panel"),
-			(c.add_attachment_btn, "Add attachment", crate::keymap::ATTACH),
-			(c.record_voice_btn, "Record voice message", voice::START_RECORDING),
+			(c.search_in_conv_btn, Some("Search in conversation"), "search_in_chat"),
+			(c.place_call_btn, Some("Call"), "voice_call"),
+			(c.place_video_call_btn, Some("Video call"), "video_call"),
+			(c.emoji_btn, Some("Emoji and stickers"), "emoji_panel"),
+			(c.add_attachment_btn, Some("Add attachment"), crate::keymap::ATTACH),
+			(c.record_voice_btn, Some("Record voice message"), voice::START_RECORDING),
+			(c.conv_data_btn, None, "chat_info"),
+			(c.pause_resume_btn, None, voice::PAUSE_RECORDING),
+			(c.preview_voice_btn, None, voice::TOGGLE_PREVIEW),
+			(c.discard_voice_btn, None, voice::DISCARD),
+			(c.send_voice_btn, None, voice::SEND),
+			(call.mute_btn, None, "call_mute"),
+			(call.leave_btn, None, "call_end"),
+			(call.accept_btn, None, crate::keymap::incoming_call::ANSWER),
+			(call.reject_btn, None, crate::keymap::incoming_call::REJECT),
 		])
 	}
 
 	pub(crate) fn apply(&self, keymap: &crate::keymap::Keymap) {
 		for (button, label, id) in self.0 {
-			let label = crate::i18n::tr(label);
 			let key = keymap.shortcut_text(id);
-			button.set_label(label);
-			button.set_tooltip(&match &key {
-				Some(key) => format!("{label} ({key})"),
-				None => label.to_string(),
-			});
-			#[cfg(target_os = "windows")]
-			button.set_accessible(wxdragon::Accessible::new(&button, ShortcutAccessible(key.unwrap_or_default())));
+			if let Some(label) = label {
+				let label = crate::i18n::tr(label);
+				button.set_label(label);
+				button.set_tooltip(&match &key {
+					Some(key) => format!("{label} ({key})"),
+					None => label.to_string(),
+				});
+			}
+			set_shortcut(&button, key.unwrap_or_default());
 		}
+	}
+}
+
+/// Makes a screen reader say `key` after the button's role, as for a menu
+/// item's accelerator. Empty says none.
+pub(crate) fn set_shortcut(button: &Button, key: String) {
+	#[cfg(target_os = "windows")]
+	button.set_accessible(wxdragon::Accessible::new(button, ShortcutAccessible(key)));
+	#[cfg(not(target_os = "windows"))]
+	let _ = (button, key);
+}
+
+/// The call window's own keys, fixed in its key handler rather than the keymap.
+fn set_call_window_shortcuts(c: &crate::ui::call_window::CallWindowParts) {
+	for (button, key) in
+		[(c.camera_btn, "Ctrl+Shift+V"), (c.screen_btn, "Ctrl+Shift+S"), (c.device_settings_btn, "Ctrl+Shift+D")]
+	{
+		set_shortcut(&button, key.to_string());
 	}
 }
 
@@ -2741,7 +2773,8 @@ pub fn bind_input_handlers(
 
 	let keymap = Rc::new(crate::keymap::Keymap::from_saved(&state.borrow().settings.shortcuts));
 	keymap.apply(&parts.frame);
-	ShortcutButtons::new(&parts.conversations_parts).apply(&keymap);
+	ShortcutButtons::new(parts).apply(&keymap);
+	set_call_window_shortcuts(&parts.call_parts);
 	state.borrow_mut().keymap = keymap;
 	let pending_shortcuts: Rc<std::cell::RefCell<Option<crate::keymap::Keymap>>> = Rc::default();
 
@@ -3551,7 +3584,7 @@ pub fn bind_input_handlers(
 	let nav_list_restore = parts.nav_list;
 	let conv_parts_restore = parts.conversations_parts;
 	let apply_tray_restore = apply_tray_setting.clone();
-	let shortcut_buttons_restore = ShortcutButtons::new(&parts.conversations_parts);
+	let shortcut_buttons_restore = ShortcutButtons::new(parts);
 	let tx_settings_restore = ui_tx.clone();
 	parts.settings_dialog.restore_btn.on_click(move |_| {
 		let chooser = FileDialog::builder(&settings_dialog_restore)
@@ -3937,7 +3970,7 @@ pub fn bind_input_handlers(
 		let frame_shortcuts_save = parts.frame;
 		let nav_list_save = parts.nav_list;
 		let conv_parts_save = parts.conversations_parts;
-		let shortcut_buttons_save = ShortcutButtons::new(&parts.conversations_parts);
+		let shortcut_buttons_save = ShortcutButtons::new(parts);
 		let tx_settings_save = ui_tx.clone();
 		let apply_tray_save = apply_tray_setting.clone();
 		Rc::new(move |close_after: bool| {
