@@ -1313,9 +1313,16 @@ fn status_row_label(group: &crate::StatusGroup) -> String {
 		parts.push(time);
 	}
 	if group.from_me {
-		let views: i64 = if count == 1 { newest.viewers } else { 0 };
+		// With several updates, the latest one's views, as WhatsApp's own list shows.
+		let views = newest.viewers;
 		if views > 0 {
-			parts.push(crate::i18n::tr_fmt(if views == 1 { "{} view" } else { "{} views" }, &[&views]));
+			let label = match (count == 1, views == 1) {
+				(true, true) => "{} view",
+				(true, false) => "{} views",
+				(false, true) => "{} view of the latest",
+				(false, false) => "{} views of the latest",
+			};
+			parts.push(crate::i18n::tr_fmt(label, &[&views]));
 		}
 		return crate::i18n::tr_fmt("My status: {}", &[&parts.join(", ")]);
 	}
