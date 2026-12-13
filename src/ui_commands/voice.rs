@@ -615,6 +615,27 @@ pub(crate) fn is_voice_playing(s: &AppState) -> bool {
 	s.playing_msg_id.is_some() && !s.is_audio_paused && s.audio_sink.as_ref().is_some_and(|sink| !sink.empty())
 }
 
+/// Leaves the voice message playing or paused for another one. Where it got
+/// to is kept until whatSnap closes, so going back to it goes on from there;
+/// one played to its end starts over.
+pub(crate) fn leave_voice_message(s: &mut AppState) {
+	if let (Some(id), Some(sink)) = (s.playing_msg_id.take(), s.audio_sink.as_ref()) {
+		let at =
+			s.audio_elapsed_secs + s.audio_start_instant.map_or(0.0, |i| i.elapsed().as_secs_f32() * s.audio_speed);
+		if sink.empty() || at < 1.0 {
+			s.voice_positions.remove(&id);
+		} else {
+			s.voice_positions.insert(id, at);
+		}
+	}
+	if let Some(sink) = s.audio_sink.take() {
+		sink.stop();
+	}
+	s.audio_elapsed_secs = 0.0;
+	s.audio_start_instant = None;
+	s.is_audio_paused = false;
+}
+
 /// Stops the voice message (playing, paused or still loading) and forgets
 /// its position, so nothing can resume it later. Returns whether there was
 /// one to stop.
