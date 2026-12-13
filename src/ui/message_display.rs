@@ -1097,7 +1097,8 @@ fn update_voice_controls(
 		parts.audio_speed_btn.set_label(&format!("{:.1}x", s.audio_speed));
 	}
 
-	let mut need_layout = set_shown(parts, &parts.play_voice_btn, voice_msg.is_some());
+	let mut need_layout =
+		set_shown(parts, &parts.play_voice_btn, voice_msg.is_some() && s.settings.show_voice_play_button);
 	need_layout |= set_shown(parts, &parts.audio_speed_btn, is_playing);
 	need_layout |= set_shown(parts, &parts.audio_progress_label, is_playing);
 	need_layout |= set_shown(parts, &parts.audio_slider, is_playing);
