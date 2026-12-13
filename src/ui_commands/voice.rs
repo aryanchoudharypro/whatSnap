@@ -236,6 +236,11 @@ pub(crate) fn toggle_pause_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<W
 				s.voice_recording_segments.push(path);
 			}
 			s.is_voice_paused = true;
+			play_notification_sound(
+				NotificationSound::VoiceRecordingPaused,
+				s.settings.sounds_enabled && s.settings.outgoing_sounds,
+				s.settings.output_device_name.clone(),
+			);
 			s.voice_pause_instant = Some(std::time::Instant::now());
 			sync_recording_clock(&s);
 			// Unlike Discard/Send, pausing never told the backend the
@@ -549,13 +554,7 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 		}
 		let had_recording = s.is_voice_recording || s.voice_recording_opening;
 		s.is_voice_recording = false;
-		// Dropped first, so its quiet ends before the discard sound.
 		s.voice_computer_sound = None;
-		play_notification_sound(
-			NotificationSound::VoiceRecordingDiscarded,
-			had_recording && s.settings.sounds_enabled && s.settings.outgoing_sounds,
-			s.settings.output_device_name.clone(),
-		);
 		crate::ui::conversations::set_recording_clock(None);
 		s.is_voice_paused = false;
 		s.voice_recording_generation += 1;
@@ -563,6 +562,13 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 		if let Some(session) = s.voice_recording_session.take() {
 			session.finish();
 		}
+		// After the recorder stopped: until then whatSnap's own sounds are
+		// kept quiet for a recording with the computer's sound.
+		play_notification_sound(
+			NotificationSound::VoiceRecordingDiscarded,
+			had_recording && s.settings.sounds_enabled && s.settings.outgoing_sounds,
+			s.settings.output_device_name.clone(),
+		);
 		if let Some(path) = s.voice_recording_path.take() {
 			let _ = std::fs::remove_file(path);
 		}
