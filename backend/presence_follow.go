@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"sync"
 
 	"go.mau.fi/whatsmeow/types"
@@ -36,8 +37,16 @@ func (p *presenceFollow) setAvailable(on bool) types.JID {
 	return p.chat
 }
 
+// isOpen says whether jid is the chat whose presence the UI shows.
+func (p *presenceFollow) isOpen(jid types.JID) bool {
+	p.Lock()
+	defer p.Unlock()
+	return p.chat == jid
+}
+
 // followPresence subscribes the chat's presence, or its group's online count.
 func (acc *Account) followPresence(jid types.JID) {
+	log.Printf("Following the presence of the open chat %s", jid)
 	acc.openGroupPresence(jid)
 	acc.subscribeUserPresence(jid)
 }

@@ -2249,6 +2249,9 @@ func (acc *Account) eventHandler(evt interface{}) {
 			}
 		}
 
+		if acc.presenceFollow.isOpen(targetJID) {
+			log.Printf("Presence of the open chat: available %v, last seen %d", !v.Unavailable, lastSeenUnix)
+		}
 		acc.noteUserPresence(targetJID, !v.Unavailable)
 		acc.broadcastEvent("presence", map[string]interface{}{
 			"jid":         targetJID.String(),

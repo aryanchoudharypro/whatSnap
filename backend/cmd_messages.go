@@ -555,7 +555,9 @@ func (acc *Account) sendDesiredPresence(force bool) {
 	}
 	acc.sentPresence = state
 	acc.desiredPresenceMu.Unlock()
-	if state == types.PresenceUnavailable {
+	// A reconnect (force) drops the server's subscriptions just as going
+	// unavailable does, so the open chat is subscribed again afterwards.
+	if state == types.PresenceUnavailable || force {
 		acc.forgetPresenceSubscriptions()
 	}
 	if err := c.SendPresence(context.Background(), state); err != nil {
