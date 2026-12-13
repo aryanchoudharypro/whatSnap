@@ -10348,3 +10348,9 @@ msgstr ""
 msgid "Used by Share computer sound (Ctrl+Shift+C) and when you share your screen. whatSnap's own sound is never shared, so the others don't hear themselves."
 msgstr ""
 
+msgid "Off, Tab from the messages skips it; Enter on a voice message still plays it. Other buttons, such as Download, stay."
+msgstr ""
+
+msgid "Show the Play voice message button after the messages"
+msgstr ""
+

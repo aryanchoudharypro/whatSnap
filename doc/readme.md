@@ -548,6 +548,7 @@ The choices for the "Who can" settings are Everyone, My Contacts, My Contacts Ex
 - `How reactions are read in chats`: counts in groups with 4 or more reactions (the default), always counts, or always each person.
 - `Customize Quick Reactions (Ctrl+1 to Ctrl+0)...`: choose the emoji for each key.
 - `Play the next voice message automatically`
+- `Show the Play voice message button after the messages`: on by default. Off, `Tab` from the Messages list skips it, and `Enter` on a voice message still plays it. Only this button is hidden; buttons such as `Download` stay.
 - `Default playback speed`
 - `Go back and forward in voice messages by`: from 2 seconds to 1 minute. 5 seconds by default.
 - `Transcribe voice messages with an online speech-to-text service`, with `Server address`, `API key`, `Model` and `Language spoken`. Off by default. See [Transcribing Voice Messages](#transcribing-voice-messages).

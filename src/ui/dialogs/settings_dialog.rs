@@ -132,6 +132,7 @@ pub struct SettingsDialogParts {
 	pub open_in_message_box_check: CheckBox,
 	pub up_arrow_edits_check: CheckBox,
 	pub voice_autoplay_next_check: CheckBox,
+	pub show_voice_play_button_check: CheckBox,
 	pub voice_speed_combo: ComboBox,
 	pub voice_seek_combo: ComboBox,
 	pub page_step_combo: ComboBox,
@@ -888,6 +889,13 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 	section_header(&chats_panel, &chats_sizer, "Voice Messages");
 	let voice_autoplay_next_check =
 		setting_switch(&chats_panel, &chats_sizer, "Play the next voice message automatically");
+	let show_voice_play_button_check =
+		setting_switch(&chats_panel, &chats_sizer, "Show the Play voice message button after the messages");
+	setting_note(
+		&chats_panel,
+		&chats_sizer,
+		"Off, Tab from the messages skips it; Enter on a voice message still plays it. Other buttons, such as Download, stay.",
+	);
 	let voice_speed_combo =
 		visibility_combo(&chats_panel, &chats_sizer, "Default playback speed", &VOICE_SPEED_CHOICES);
 	let voice_seek_combo =
@@ -1332,6 +1340,7 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		open_in_message_box_check,
 		up_arrow_edits_check,
 		voice_autoplay_next_check,
+		show_voice_play_button_check,
 		voice_speed_combo,
 		voice_seek_combo,
 		page_step_combo,
@@ -1912,6 +1921,7 @@ impl SettingsDialogParts {
 		self.open_in_message_box_check.set_value(settings.open_chat_in_message_box);
 		self.up_arrow_edits_check.set_value(settings.up_arrow_edits_last);
 		self.voice_autoplay_next_check.set_value(settings.voice_autoplay_next);
+		self.show_voice_play_button_check.set_value(settings.show_voice_play_button);
 		let speed = format!("{:.1}", settings.audio_speed());
 		set_combo_from_value(&self.voice_speed_combo, &VOICE_SPEED_CHOICES, &speed);
 		let seek = VOICE_SEEK_SECONDS.iter().position(|&s| s == settings.voice_seek_seconds);
@@ -2157,6 +2167,7 @@ impl SettingsDialogParts {
 		settings.open_chat_in_message_box = self.open_in_message_box_check.is_checked();
 		settings.up_arrow_edits_last = self.up_arrow_edits_check.is_checked();
 		settings.voice_autoplay_next = self.voice_autoplay_next_check.is_checked();
+		settings.show_voice_play_button = self.show_voice_play_button_check.is_checked();
 		settings.audio_speed = combo_value(&self.voice_speed_combo, &VOICE_SPEED_CHOICES).parse::<f32>().unwrap_or(1.0);
 		settings.new_chat_hide_saved_numbers = self.new_chat_hide_saved_numbers_check.is_checked();
 		settings.new_chat_show_status = self.new_chat_show_status_check.is_checked();
