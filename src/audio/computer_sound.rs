@@ -102,7 +102,7 @@ fn mix_into(frames: &mut [[f32; 2]], mic: f32, sources: &mut [(&mut SystemMix, f
 }
 
 /// The process id of a running NVDA.
-fn find_nvda() -> Option<u32> {
+pub(crate) fn find_nvda() -> Option<u32> {
 	let mut pids = vec![0u32; 4096];
 	let mut bytes = 0u32;
 	unsafe { EnumProcesses(pids.as_mut_ptr(), (pids.len() * 4) as u32, &mut bytes) }.ok()?;

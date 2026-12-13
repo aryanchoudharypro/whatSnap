@@ -592,7 +592,7 @@ pub(crate) fn local_screen_share_announcement(sharing: bool, window: Option<&str
 /// It says the screen reader is heard too, since whoever shares with one on
 /// would otherwise only find out from the others.
 pub(crate) const SYSTEM_AUDIO_ANNOUNCEMENT: &str =
-	"Your computer's sound is shared too, screen reader speech included. Muting your microphone mutes it as well.";
+	"Your computer's sound is shared too. Muting your microphone mutes it as well.";
 
 pub(crate) fn show_call_device_combos(s: &AppState, parts: &WindowParts) {
 	use crate::ui::dialogs::settings_dialog::set_device_combo;

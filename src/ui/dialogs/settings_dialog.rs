@@ -235,6 +235,7 @@ pub struct SettingsDialogParts {
 	pub call_start_muted_check: CheckBox,
 	pub call_raw_audio_check: CheckBox,
 	pub call_stereo_check: CheckBox,
+	pub call_computer_sound_combo: ComboBox,
 	pub show_frequent_calls_check: CheckBox,
 	pub dual_stream_screen_share_check: CheckBox,
 
@@ -1188,6 +1189,15 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		&audio_sizer,
 		"Sends left and right apart while you share your screen's sound, or with a stereo microphone while all sound processing is off. Only other whatSnap users hear it in stereo; WhatsApp's own apps play it in mono. Uses a little more data.",
 	);
+	let call_sound_labels: Vec<(&'static str, &str)> =
+		crate::ui_commands::calls::CALL_SOUND_CHOICES.iter().map(|(_, label)| (*label, "")).collect();
+	let call_computer_sound_combo =
+		visibility_combo(&audio_panel, &audio_sizer, "Computer sound to share in calls", &call_sound_labels);
+	setting_note(
+		&audio_panel,
+		&audio_sizer,
+		"Used by Share computer sound (Ctrl+Shift+C) and when you share your screen. whatSnap's own sound is never shared, so the others don't hear themselves.",
+	);
 
 	section_divider(&audio_panel, &audio_sizer);
 	section_header(&audio_panel, &audio_sizer, "Screen Sharing");
@@ -1419,6 +1429,7 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		call_start_muted_check,
 		call_raw_audio_check,
 		call_stereo_check,
+		call_computer_sound_combo,
 		show_frequent_calls_check,
 		dual_stream_screen_share_check,
 		chat_lock_hello_check,
@@ -1891,6 +1902,9 @@ impl SettingsDialogParts {
 		self.call_start_muted_check.set_value(settings.call_start_muted);
 		self.call_raw_audio_check.set_value(settings.call_raw_audio);
 		self.call_stereo_check.set_value(settings.call_stereo);
+		let share =
+			crate::ui_commands::calls::CALL_SOUND_CHOICES.iter().position(|(s, _)| *s == settings.call_computer_sound);
+		self.call_computer_sound_combo.set_selection(share.unwrap_or(0) as u32);
 		self.show_frequent_calls_check.set_value(settings.show_frequent_calls);
 		self.enter_is_send_check.set_value(settings.enter_is_send);
 		self.type_to_compose_check.set_value(settings.type_to_compose);
@@ -2129,6 +2143,13 @@ impl SettingsDialogParts {
 		settings.call_start_muted = self.call_start_muted_check.is_checked();
 		settings.call_raw_audio = self.call_raw_audio_check.is_checked();
 		settings.call_stereo = self.call_stereo_check.is_checked();
+		if let Some((share, _)) = self
+			.call_computer_sound_combo
+			.get_selection()
+			.and_then(|i| crate::ui_commands::calls::CALL_SOUND_CHOICES.get(i as usize))
+		{
+			settings.call_computer_sound = *share;
+		}
 		settings.show_frequent_calls = self.show_frequent_calls_check.is_checked();
 		settings.enter_is_send = self.enter_is_send_check.is_checked();
 		settings.type_to_compose = self.type_to_compose_check.is_checked();

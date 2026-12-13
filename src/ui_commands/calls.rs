@@ -5,7 +5,7 @@ use wxdragon::prelude::*;
 
 use crate::{
 	AppState, CallVideo,
-	audio::{play_call_fail_sound, stop_call_ringing_sound},
+	audio::{play_call_fail_sound, stop_call_ringing_sound, system_audio::CallSound},
 	calls::{
 		helpers::{
 			SYSTEM_AUDIO_ANNOUNCEMENT, announce_call, local_camera_announcement, local_screen_share_announcement,
@@ -1120,8 +1120,9 @@ fn ask_share_sound(parts: &WindowParts) -> Option<bool> {
 
 pub(crate) fn set_system_audio(s: &mut AppState, parts: &WindowParts, on: bool) {
 	let ui_tx = s.ui_tx.clone();
+	let share = s.settings.call_computer_sound;
 	if let Some(audio) = s.active_call_audio.as_mut() {
-		audio.share_system_audio(on, &ui_tx);
+		audio.share_system_audio(on, share, &ui_tx);
 	}
 	let sharing = s.active_call_audio.as_ref().is_some_and(|audio| audio.sharing_system_audio());
 	parts.call_parts.sound_btn.set_label(crate::i18n::tr(if sharing {
@@ -1138,13 +1139,16 @@ pub(crate) fn toggle_computer_sound(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 	let mut s = state.borrow_mut();
 	let Some(sharing) = s.active_call_audio.as_ref().map(|audio| audio.sharing_system_audio()) else { return };
 	if !sharing {
+		let current = s.settings.call_computer_sound;
 		drop(s);
-		if !ask_share_computer_sound(parts) {
-			return;
-		}
+		let Some(share) = ask_share_computer_sound(parts, current) else { return };
 		s = state.borrow_mut();
 		if s.active_call_audio.is_none() {
 			return;
+		}
+		if share != current {
+			s.settings.call_computer_sound = share;
+			s.settings.save();
 		}
 	}
 	set_system_audio(&mut s, parts, !sharing);
@@ -1154,18 +1158,29 @@ pub(crate) fn toggle_computer_sound(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 	announce_call(parts, msg, Priority::High);
 }
 
-fn ask_share_computer_sound(parts: &WindowParts) -> bool {
-	let dialog = MessageDialog::builder(
+/// The shares to choose from, in the order the dialog and Settings list them.
+pub(crate) const CALL_SOUND_CHOICES: [(CallSound, &str); 3] = [
+	(CallSound::WithoutNvda, "Computer sound without NVDA"),
+	(CallSound::WithNvda, "Computer sound with NVDA"),
+	(CallSound::NvdaOnly, "NVDA only"),
+];
+
+/// Asks what to share, starting on the last choice; None when cancelled.
+fn ask_share_computer_sound(parts: &WindowParts, current: CallSound) -> Option<CallSound> {
+	let choices: Vec<&str> = CALL_SOUND_CHOICES.iter().map(|(_, label)| crate::i18n::tr(label)).collect();
+	let dialog = SingleChoiceDialog::builder(
 		&parts.call_parts.frame,
-		crate::i18n::tr(
-			"Share your computer's sound in this call? The others will hear everything it plays, your screen \
-			 reader included, while your microphone is on.",
-		),
+		crate::i18n::tr("The others hear what you share while your microphone is on. Share:"),
 		crate::i18n::tr("Share computer sound"),
+		&choices,
 	)
-	.with_style(MessageDialogStyle::YesNo | MessageDialogStyle::NoDefault | MessageDialogStyle::IconQuestion)
 	.build();
-	dialog.show_modal() == wxdragon::id::ID_YES
+	let at = CALL_SOUND_CHOICES.iter().position(|(share, _)| *share == current).unwrap_or(0);
+	dialog.set_selection(at as i32);
+	if dialog.show_modal() != wxdragon::id::ID_OK {
+		return None;
+	}
+	CALL_SOUND_CHOICES.get(usize::try_from(dialog.get_selection()).ok()?).map(|(share, _)| *share)
 }
 
 pub(crate) fn show_screen_share_controls(s: &AppState, parts: &WindowParts) {

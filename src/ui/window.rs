@@ -651,9 +651,12 @@ pub(crate) fn set_shortcut(button: &Button, key: String) {
 
 /// The call window's own keys, fixed in its key handler rather than the keymap.
 fn set_call_window_shortcuts(c: &crate::ui::call_window::CallWindowParts) {
-	for (button, key) in
-		[(c.camera_btn, "Ctrl+Shift+V"), (c.screen_btn, "Ctrl+Shift+S"), (c.device_settings_btn, "Ctrl+Shift+D")]
-	{
+	for (button, key) in [
+		(c.camera_btn, "Ctrl+Shift+V"),
+		(c.screen_btn, "Ctrl+Shift+S"),
+		(c.device_settings_btn, "Ctrl+Shift+D"),
+		(c.sound_btn, "Ctrl+Shift+C"),
+	] {
 		set_shortcut(&button, key.to_string());
 	}
 }

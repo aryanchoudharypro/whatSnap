@@ -10597,3 +10597,15 @@ msgstr ""
 msgid "Stopped sharing your computer's sound."
 msgstr ""
 
+msgid "Computer sound to share in calls"
+msgstr ""
+
+msgid "NVDA isn't running."
+msgstr ""
+
+msgid "The others hear what you share while your microphone is on. Share:"
+msgstr ""
+
+msgid "Used by Share computer sound (Ctrl+Shift+C) and when you share your screen. whatSnap's own sound is never shared, so the others don't hear themselves."
+msgstr ""
+
