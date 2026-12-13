@@ -2350,6 +2350,10 @@ pub fn bind_input_handlers(
 	parts.call_parts.screen_btn.on_click(move |_| {
 		let _ = tx_screen.send(UiCommand::ToggleScreenShare);
 	});
+	let tx_computer_sound = ui_tx.clone();
+	parts.call_parts.sound_btn.on_click(move |_| {
+		let _ = tx_computer_sound.send(UiCommand::ToggleComputerSound);
+	});
 	let tx_device_settings = ui_tx.clone();
 	parts.call_parts.device_settings_btn.on_click(move |_| {
 		let _ = tx_device_settings.send(UiCommand::ToggleCallDeviceSettings);
@@ -2564,6 +2568,8 @@ pub fn bind_input_handlers(
 					Some(UiCommand::MuteCall)
 				} else if keys::is_letter(key_code, 'D') {
 					Some(UiCommand::ToggleCallDeviceSettings)
+				} else if keys::is_letter(key_code, 'C') {
+					Some(UiCommand::ToggleComputerSound)
 				} else {
 					None
 				};

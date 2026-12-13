@@ -368,6 +368,7 @@ pub enum UiCommand {
 	ToggleCamera,
 	ToggleScreenShare,
 	ToggleCallDeviceSettings,
+	ToggleComputerSound,
 	SystemAudioFailed(String),
 	/// The call's microphone went silent (true) or picks up sound again.
 	MicHealth(bool),
