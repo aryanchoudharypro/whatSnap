@@ -19,7 +19,7 @@ use windows::Win32::{
 
 use crate::{
 	audio::{
-		computer_sound::ComputerSound,
+		computer_sound::{ComputerSound, RECORDING_COMPUTER_SOUND},
 		voice_dsp::VoiceCleanup,
 		wav::{WavSpec, WavWriter},
 	},
@@ -130,7 +130,15 @@ fn run_recording_session(
 	computer_sound: Option<&ComputerSound>,
 	ready_tx: mpsc::Sender<crate::error::Result<()>>,
 ) {
-	if let Err(e) = run_recording_session_inner(stop, path, preferred_device_name, clean_up, computer_sound, ready_tx) {
+	let quiet = computer_sound.is_some();
+	if quiet {
+		RECORDING_COMPUTER_SOUND.store(true, Ordering::Relaxed);
+	}
+	let result = run_recording_session_inner(stop, path, preferred_device_name, clean_up, computer_sound, ready_tx);
+	if quiet {
+		RECORDING_COMPUTER_SOUND.store(false, Ordering::Relaxed);
+	}
+	if let Err(e) = result {
 		log_line(&format!("voice recording session ended with error: {:?}", e));
 	}
 }

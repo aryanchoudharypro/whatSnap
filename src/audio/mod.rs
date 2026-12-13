@@ -883,6 +883,7 @@ mod sound_tests {
 			NotificationSound::VoiceMessageSent,
 			NotificationSound::VoiceRecordingStarted,
 			NotificationSound::VoiceRecordingDiscarded,
+			NotificationSound::VoiceRecordingPaused,
 			NotificationSound::VoiceSequenceNext,
 			NotificationSound::VoiceSequenceEnd,
 		] {

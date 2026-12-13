@@ -34,7 +34,8 @@ pub enum Gain {
 }
 
 /// While true, whatSnap plays none of its own sounds: the computer loopback
-/// would record them into the message.
+/// would record them into the message. Set only while the recorder writes, so
+/// the pause and discard sounds still play.
 pub(crate) static RECORDING_COMPUTER_SOUND: AtomicBool = AtomicBool::new(false);
 
 pub(crate) struct ComputerSound {
@@ -56,7 +57,6 @@ impl ComputerSound {
 			captures.push(start_raw(Loopback::Only(pid), Arc::clone(&nvda), on_fail));
 			nvda
 		});
-		RECORDING_COMPUTER_SOUND.store(true, Ordering::Relaxed);
 		Self { gains: gains.map(|g| AtomicU32::new(g.into())), computer, nvda, _captures: captures }
 	}
 
@@ -86,12 +86,6 @@ impl ComputerSound {
 			sources.push((nvda, gain(Gain::Nvda)));
 		}
 		mix_into(frames, gain(Gain::Mic), &mut sources);
-	}
-}
-
-impl Drop for ComputerSound {
-	fn drop(&mut self) {
-		RECORDING_COMPUTER_SOUND.store(false, Ordering::Relaxed);
 	}
 }
 

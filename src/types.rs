@@ -563,6 +563,7 @@ pub(crate) enum NotificationSound {
 	VoiceMessageSent,
 	VoiceRecordingStarted,
 	VoiceRecordingDiscarded,
+	VoiceRecordingPaused,
 	VoiceSequenceNext,
 	VoiceSequenceEnd,
 }
@@ -576,6 +577,7 @@ impl NotificationSound {
 			Self::VoiceMessageSent => include_bytes!("../sounds/voicemsg_send.ogg"),
 			Self::VoiceRecordingStarted => include_bytes!("../sounds/voicemsg_startrecording.ogg"),
 			Self::VoiceRecordingDiscarded => include_bytes!("../sounds/voicemsg_discard.ogg"),
+			Self::VoiceRecordingPaused => include_bytes!("../sounds/voicemsg_pauserecording.ogg"),
 			Self::VoiceSequenceNext => include_bytes!("../sounds/voice_seq_next.ogg"),
 			Self::VoiceSequenceEnd => include_bytes!("../sounds/voice_seq_end.ogg"),
 		}
