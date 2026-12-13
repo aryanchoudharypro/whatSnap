@@ -670,6 +670,17 @@ func (acc *Account) subscribeUserPresence(jid types.JID) {
 	if own := acc.wa().Store.ID; own != nil && jid.User == own.User || jid.User == acc.wa().Store.GetLID().User {
 		return
 	}
+	acc.subscribePresenceOf(jid)
+	// Like WA Web and WinZapp, the LID too: for a contact on LIDs the server
+	// sends presence only to a subscription by LID.
+	if jid.Server == types.DefaultUserServer {
+		if lid, err := acc.wa().Store.LIDs.GetLIDForPN(context.Background(), jid); err == nil && !lid.IsEmpty() {
+			acc.subscribePresenceOf(lid.ToNonAD())
+		}
+	}
+}
+
+func (acc *Account) subscribePresenceOf(jid types.JID) {
 	if _, already := acc.presenceSubscribed.LoadOrStore(jid, struct{}{}); already {
 		return
 	}
@@ -678,7 +689,7 @@ func (acc *Account) subscribeUserPresence(jid types.JID) {
 		acc.presenceSubscribed.Delete(jid)
 		log.Printf("Error subscribing to presence: %v", err)
 	} else {
-		debugf("Subscribed to presence for %s", jid.String())
+		log.Printf("Subscribed to presence (%s)", jid.Server)
 	}
 }
 
