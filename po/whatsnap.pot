@@ -9503,9 +9503,6 @@ msgstr ""
 msgid "{} videos"
 msgstr ""
 
-msgid "{} view"
-msgstr ""
-
 msgid "{} views"
 msgstr ""
 
