@@ -2132,6 +2132,9 @@ msgstr ""
 msgid "Computer not connected"
 msgstr ""
 
+msgid "Computer sound to share in calls"
+msgstr ""
+
 msgid "Computer sound volume"
 msgstr ""
 
@@ -4650,6 +4653,9 @@ msgid "Myanmar (Burma)"
 msgstr ""
 
 msgid "N&otifications..."
+msgstr ""
+
+msgid "NVDA isn't running."
 msgstr ""
 
 msgid "NVDA volume"
@@ -7280,6 +7286,9 @@ msgstr ""
 msgid "The other person"
 msgstr ""
 
+msgid "The others hear what you share while your microphone is on. Share:"
+msgstr ""
+
 msgid "The pairing code expired. Ask for a new one to try again."
 msgstr ""
 
@@ -7800,6 +7809,9 @@ msgid "Use between {} characters for your username."
 msgstr ""
 
 msgid "Use this spelling"
+msgstr ""
+
+msgid "Used by Share computer sound (Ctrl+Shift+C) and when you share your screen. whatSnap's own sound is never shared, so the others don't hear themselves."
 msgstr ""
 
 msgid "Used for notification sounds, message tones and voice message playback."

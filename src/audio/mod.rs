@@ -12,6 +12,7 @@ pub mod limiter;
 pub mod ogg;
 pub mod opus_file;
 pub mod ringback;
+pub mod shared_apps;
 pub mod sound_file;
 pub mod system_audio;
 pub mod voice_dsp;

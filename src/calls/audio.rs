@@ -34,7 +34,7 @@ use crate::{
 	audio::{
 		call_voice::{AGC_TARGET_DBFS, CallVoice, EchoReference, GATE_DEPTH_DB, VoiceAgc},
 		limiter::Limiter,
-		system_audio::{SystemAudioCapture, SystemMix},
+		system_audio::{CallSound, SystemAudioCapture, SystemMix},
 	},
 	platform::paths,
 	ui::wake::UiCommandSender,
@@ -141,12 +141,13 @@ impl CallAudioState {
 		self.force_reopen_echo.store(true, Ordering::Relaxed);
 	}
 
-	pub fn share_system_audio(&mut self, on: bool, ui_tx: &UiCommandSender) {
+	pub fn share_system_audio(&mut self, on: bool, share: CallSound, ui_tx: &UiCommandSender) {
 		if on == self.system_audio.is_some() {
 			return;
 		}
 		if on {
-			self.system_audio = Some(crate::audio::system_audio::start(Arc::clone(&self.system_mix), ui_tx.clone()));
+			self.system_audio =
+				Some(crate::audio::system_audio::start(share, Arc::clone(&self.system_mix), ui_tx.clone()));
 		} else {
 			self.system_audio = None;
 			self.system_mix.lock().unwrap().clear();

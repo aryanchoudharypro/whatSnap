@@ -32,6 +32,8 @@ pub struct Settings {
 	/// A recording with the computer's sound: the microphone's, the
 	/// computer's and NVDA's volume, in percent.
 	pub recording_volumes: [u8; 3],
+	/// What "Share computer sound" in a call shares.
+	pub call_computer_sound: crate::audio::system_audio::CallSound,
 	pub archived_alert_levels: std::collections::HashMap<String, whatsnap::ArchivedAlert>,
 	pub verbose_backend_logging: bool,
 	pub start_maximized: bool,
@@ -216,6 +218,7 @@ impl Default for Settings {
 			voice_message_noise_suppression: false,
 			voice_message_stereo: false,
 			recording_volumes: [100; 3],
+			call_computer_sound: Default::default(),
 			archived_alert_levels: std::collections::HashMap::new(),
 			verbose_backend_logging: false,
 			start_maximized: false,
