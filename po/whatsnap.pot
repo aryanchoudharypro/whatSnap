@@ -5819,6 +5819,9 @@ msgstr ""
 msgid "Record voice message"
 msgstr ""
 
+msgid "Record with computer sound"
+msgstr ""
+
 msgid "Recorded {}."
 msgstr ""
 

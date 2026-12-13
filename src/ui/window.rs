@@ -581,7 +581,7 @@ fn show_attach_menu(button: Button, tx: &UiCommandSender) {
 /// it after the role ("Call button Alt+Shift+A") while the name stays the
 /// plain label. The tooltip shows it too, like WA Web's.
 #[derive(Clone, Copy)]
-pub(crate) struct ShortcutButtons([(Button, &'static str, &'static str); 6]);
+pub(crate) struct ShortcutButtons([(Button, &'static str, &'static str); 7]);
 
 /// Answers only the keyboard shortcut; everything else falls back to the
 /// button's own accessible object.
@@ -607,6 +607,7 @@ impl ShortcutButtons {
 			(c.emoji_btn, "Emoji and stickers", "emoji_panel"),
 			(c.add_attachment_btn, "Add attachment", crate::keymap::ATTACH),
 			(c.record_voice_btn, "Record voice message", voice::START_RECORDING),
+			(c.record_with_sound_btn, "Record with computer sound", voice::START_RECORDING_WITH_COMPUTER_SOUND),
 		])
 	}
 
@@ -7923,6 +7924,10 @@ pub fn bind_input_handlers(
 	let tx_record = ui_tx.clone();
 	parts.conversations_parts.record_voice_btn.on_click(move |_| {
 		let _ = tx_record.send(UiCommand::StartRecording);
+	});
+	let tx_record = ui_tx.clone();
+	parts.conversations_parts.record_with_sound_btn.on_click(move |_| {
+		let _ = tx_record.send(UiCommand::StartRecordingWithComputerSound);
 	});
 
 	use crate::audio::computer_sound::Gain;
