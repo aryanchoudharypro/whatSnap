@@ -10588,3 +10588,12 @@ msgstr ""
 msgid "Record with computer sound"
 msgstr ""
 
+msgid "Share computer sound"
+msgstr ""
+
+msgid "Stop sharing computer sound"
+msgstr ""
+
+msgid "Stopped sharing your computer's sound."
+msgstr ""
+

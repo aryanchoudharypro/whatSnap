@@ -6716,6 +6716,9 @@ msgstr ""
 msgid "Share"
 msgstr ""
 
+msgid "Share computer sound"
+msgstr ""
+
 msgid "Share recent messages with people added"
 msgstr ""
 
@@ -7076,6 +7079,9 @@ msgstr ""
 msgid "Stop ringing {}"
 msgstr ""
 
+msgid "Stop sharing computer sound"
+msgstr ""
+
 msgid "Stop sharing screen"
 msgstr ""
 
@@ -7086,6 +7092,9 @@ msgid "Stopped"
 msgstr ""
 
 msgid "Stopped ringing {}."
+msgstr ""
+
+msgid "Stopped sharing your computer's sound."
 msgstr ""
 
 msgid "Stopped sharing your screen."
