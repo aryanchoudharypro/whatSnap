@@ -10585,3 +10585,6 @@ msgstr ""
 msgid "Record Microphone and Computer Sound"
 msgstr ""
 
+msgid "Record with computer sound"
+msgstr ""
+

@@ -881,6 +881,8 @@ mod sound_tests {
 			NotificationSound::MessageBackground,
 			NotificationSound::MessageSent,
 			NotificationSound::VoiceMessageSent,
+			NotificationSound::VoiceRecordingStarted,
+			NotificationSound::VoiceRecordingDiscarded,
 			NotificationSound::VoiceSequenceNext,
 			NotificationSound::VoiceSequenceEnd,
 		] {

@@ -583,7 +583,7 @@ fn show_attach_menu(button: Button, tx: &UiCommandSender) {
 /// label here changes its own label (Pause/Resume, the chat's name), so only
 /// its shortcut is set.
 #[derive(Clone, Copy)]
-pub(crate) struct ShortcutButtons([(Button, Option<&'static str>, &'static str); 15]);
+pub(crate) struct ShortcutButtons([(Button, Option<&'static str>, &'static str); 16]);
 
 /// Answers only the keyboard shortcut; everything else falls back to the
 /// button's own accessible object.
@@ -611,6 +611,7 @@ impl ShortcutButtons {
 			(c.emoji_btn, Some("Emoji and stickers"), "emoji_panel"),
 			(c.add_attachment_btn, Some("Add attachment"), crate::keymap::ATTACH),
 			(c.record_voice_btn, Some("Record voice message"), voice::START_RECORDING),
+			(c.record_with_sound_btn, Some("Record with computer sound"), voice::START_RECORDING_WITH_COMPUTER_SOUND),
 			(c.conv_data_btn, None, "chat_info"),
 			(c.pause_resume_btn, None, voice::PAUSE_RECORDING),
 			(c.preview_voice_btn, None, voice::TOGGLE_PREVIEW),
@@ -7956,6 +7957,10 @@ pub fn bind_input_handlers(
 	let tx_record = ui_tx.clone();
 	parts.conversations_parts.record_voice_btn.on_click(move |_| {
 		let _ = tx_record.send(UiCommand::StartRecording);
+	});
+	let tx_record = ui_tx.clone();
+	parts.conversations_parts.record_with_sound_btn.on_click(move |_| {
+		let _ = tx_record.send(UiCommand::StartRecordingWithComputerSound);
 	});
 
 	use crate::audio::computer_sound::Gain;

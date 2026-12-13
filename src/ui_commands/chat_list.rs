@@ -491,7 +491,7 @@ pub(crate) fn set_selection_mode(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 		cp.add_attachment_btn.show(false);
 		cp.emoji_btn.show(false);
 		cp.send_message_btn.show(false);
-		cp.record_voice_btn.show(false);
+		cp.show_record_buttons(false);
 		crate::ui_commands::selection::update_bar(&s, cp);
 		drop(s);
 		cp.messages_select_list.set_focus();
@@ -1221,7 +1221,7 @@ pub(crate) fn release_conversation_buffers(s: &mut AppState, parts: &Rc<WindowPa
 		parts.conversations_parts.preview_voice_btn.show(false);
 		parts.conversations_parts.view_once_voice_check.show(false);
 		parts.conversations_parts.send_voice_btn.show(false);
-		parts.conversations_parts.record_voice_btn.enable(true);
+		parts.conversations_parts.enable_record_buttons(true);
 		parts.conversations_parts.pause_resume_btn.enable(true);
 	}
 	s.messages = Vec::new();

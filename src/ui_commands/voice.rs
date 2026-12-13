@@ -167,7 +167,7 @@ pub(crate) fn start_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 
 		// Read before disabling the button: that takes the focus away from it.
 		s.voice_recording_refocus = composer_has_focus(&parts.conversations_parts);
-		parts.conversations_parts.record_voice_btn.enable(false);
+		parts.conversations_parts.enable_record_buttons(false);
 
 		voice_recorder::RecordingSession::start_async(
 			&wav_path_str,
@@ -312,7 +312,7 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 			}
 		}
 	} else {
-		parts.conversations_parts.record_voice_btn.enable(true);
+		parts.conversations_parts.enable_record_buttons(true);
 		match pending.result {
 			Ok(session) => {
 				s.is_voice_recording = true;
@@ -334,7 +334,7 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 				parts.conversations_parts.add_attachment_btn.show(false);
 				parts.conversations_parts.emoji_btn.show(false);
 				parts.conversations_parts.send_message_btn.show(false);
-				parts.conversations_parts.record_voice_btn.show(false);
+				parts.conversations_parts.show_record_buttons(false);
 				parts.conversations_parts.discard_voice_btn.show(true);
 				parts.conversations_parts.pause_resume_btn.show(true);
 				parts.conversations_parts.preview_voice_btn.show(false);
@@ -503,7 +503,7 @@ pub(crate) fn send_voice_message(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 	parts.conversations_parts.view_once_voice_check.show(false);
 	parts.conversations_parts.send_voice_btn.show(false);
 	parts.conversations_parts.computer_sound_panel.show(false);
-	parts.conversations_parts.record_voice_btn.enable(true);
+	parts.conversations_parts.enable_record_buttons(true);
 	parts.conversations_parts.pause_resume_btn.enable(true);
 	crate::ui::chat_ui::update_composer_buttons(&state.borrow(), &parts.conversations_parts);
 	if refocus {
@@ -520,6 +520,7 @@ fn composer_has_focus(cp: &crate::ui::conversations::ConversationsPanelParts) ->
 		|| cp.emoji_btn.has_focus()
 		|| cp.send_message_btn.has_focus()
 		|| cp.record_voice_btn.has_focus()
+		|| cp.record_with_sound_btn.has_focus()
 }
 
 /// True when the keyboard is on one of the recording controls, which hide once
@@ -533,6 +534,7 @@ fn recorder_has_focus(cp: &crate::ui::conversations::ConversationsPanelParts) ->
 		|| cp.preview_voice_btn.has_focus()
 		|| cp.view_once_voice_check.has_focus()
 		|| cp.record_voice_btn.has_focus()
+		|| cp.record_with_sound_btn.has_focus()
 }
 
 pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
@@ -545,8 +547,15 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 		if let Some(merged) = s.voice_preview_merged_path.take() {
 			let _ = std::fs::remove_file(merged);
 		}
+		let had_recording = s.is_voice_recording || s.voice_recording_opening;
 		s.is_voice_recording = false;
+		// Dropped first, so its quiet ends before the discard sound.
 		s.voice_computer_sound = None;
+		play_notification_sound(
+			NotificationSound::VoiceRecordingDiscarded,
+			had_recording && s.settings.sounds_enabled && s.settings.outgoing_sounds,
+			s.settings.output_device_name.clone(),
+		);
 		crate::ui::conversations::set_recording_clock(None);
 		s.is_voice_paused = false;
 		s.voice_recording_generation += 1;
@@ -572,7 +581,7 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 	parts.conversations_parts.view_once_voice_check.show(false);
 	parts.conversations_parts.send_voice_btn.show(false);
 	parts.conversations_parts.computer_sound_panel.show(false);
-	parts.conversations_parts.record_voice_btn.enable(true);
+	parts.conversations_parts.enable_record_buttons(true);
 	parts.conversations_parts.pause_resume_btn.enable(true);
 	crate::ui::chat_ui::update_composer_buttons(&state.borrow(), &parts.conversations_parts);
 	if refocus {
