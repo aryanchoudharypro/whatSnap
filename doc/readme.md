@@ -349,12 +349,15 @@ You can also drag files from File Explorer onto the open chat, or paste them wit
 | Key | Action |
 |---|---|
 | `Ctrl+Shift+R` | Start recording. |
+| `Ctrl+Shift+H` | Start recording your microphone and your computer's sound together. |
 | `Alt+P` | Pause or continue the recording. |
 | `Alt+Shift+P` | While the recording is paused, play or pause what you have recorded so far. |
 | `Alt+D` or `Escape` | Discard the recording. |
 | `Ctrl+Enter` | Send the voice message. |
 
 You can also use the `Record voice message`, `Pause recording`, `Play preview`, `Send voice message`, and `Discard voice message` buttons. If you open another chat while you record, the recording is discarded. Select `View once` before you send, to send it as a view once voice message.
+
+A tone plays when a recording starts. `Ctrl+Shift+H` records whatever your computer plays into the same voice message as your microphone. While it records, three sliders follow the `Send voice message` button: `Microphone volume`, `Computer sound volume` (everything except NVDA), and `NVDA volume`, which is greyed out when NVDA isn't running. `Up Arrow` and `Page Up` make a sound louder, `Down Arrow` and `Page Down` quieter; the change applies to what is recorded from then on, and whatSnap keeps the volumes for your next recording. whatSnap plays none of its own sounds during such a recording, so they don't end up in it. This needs Windows 10 version 2004 or later.
 
 ### Other Chat Actions
 The Conversation menu has more actions for the open chat. It shows only the ones that fit that chat. When the chat list has the focus, the shortcuts for `Mute Chat`, `Archive Chat`, `Pin Chat`, `Lock Chat` and `Mark as Unread` work on the chat you are on in the list, like in WhatsApp Web:

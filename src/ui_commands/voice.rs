@@ -1,12 +1,14 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use wxdragon::prelude::*;
 
 use crate::{
 	AppState, NotificationSound, PendingVoiceRecording, UiCommand,
 	audio::{
-		compute_voice_waveform, concat_wav_segments, convert_wav_to_opus_ogg, do_seek, ensure_audio_stream,
-		play_notification_sound, voice_recorder,
+		compute_voice_waveform,
+		computer_sound::{ComputerSound, Gain},
+		concat_wav_segments, convert_wav_to_opus_ogg, do_seek, ensure_audio_stream, play_notification_sound,
+		voice_recorder,
 	},
 	ui::window::WindowParts,
 };
@@ -131,12 +133,26 @@ pub(crate) fn toggle_voice_preview(state: &Rc<RefCell<AppState>>, parts: &Rc<Win
 	}
 }
 
-pub(crate) fn start_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+/// Starts a voice message; `with_computer_sound` records the computer's sound
+/// into it too, with its volumes on sliders after Send.
+pub(crate) fn start_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, with_computer_sound: bool) {
 	if crate::ui_commands::blocking::stop_if_cant_send(state, parts) {
 		return;
 	}
 	let mut s = state.borrow_mut();
 	if s.selected_chat.is_some() && !s.is_voice_recording && !s.voice_recording_opening {
+		// Before the computer's sound starts: from then on whatSnap is quiet.
+		play_notification_sound(
+			NotificationSound::VoiceRecordingStarted,
+			s.settings.sounds_enabled && s.settings.outgoing_sounds,
+			s.settings.output_device_name.clone(),
+		);
+		s.voice_computer_sound = with_computer_sound.then(|| {
+			let ui_tx = s.ui_tx.clone();
+			Arc::new(ComputerSound::start(s.settings.recording_volumes, move |reason| {
+				let _ = ui_tx.send(UiCommand::ComputerSoundFailed(reason));
+			}))
+		});
 		let temp_dir = std::env::temp_dir();
 		let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
 		let wav_path = temp_dir.join(format!("voice_rec_{}_0.wav", ts));
@@ -157,6 +173,7 @@ pub(crate) fn start_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 			&wav_path_str,
 			s.settings.input_device_name.clone(),
 			s.settings.voice_message_noise_suppression,
+			s.voice_computer_sound.clone(),
 			move |result| {
 				*pending.lock().unwrap() =
 					Some(PendingVoiceRecording { generation, wav_path: wav_path_for_thread, is_resume: false, result });
@@ -200,6 +217,7 @@ pub(crate) fn toggle_pause_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<W
 				&wav_path_str,
 				s.settings.input_device_name.clone(),
 				s.settings.voice_message_noise_suppression,
+				s.voice_computer_sound.clone(),
 				move |result| {
 					*pending.lock().unwrap() = Some(PendingVoiceRecording {
 						generation,
@@ -324,6 +342,7 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 				parts.conversations_parts.view_once_voice_check.set_value(false);
 				parts.conversations_parts.view_once_voice_check.show(!in_channel);
 				parts.conversations_parts.send_voice_btn.show(true);
+				show_computer_sound_volumes(&s, parts);
 				parts.conversations_parts.pause_resume_btn.set_label(crate::i18n::tr("Pause recording"));
 				parts.conversations_parts.conversation_panel.layout();
 				if refocus {
@@ -335,6 +354,7 @@ pub(crate) fn voice_recording_ready(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 				);
 			}
 			Err(e) => {
+				s.voice_computer_sound = None;
 				eprintln!("[LOG UI] Failed to start voice recording: {:?}", e);
 				if refocus {
 					parts.conversations_parts.record_voice_btn.set_focus();
@@ -371,6 +391,7 @@ pub(crate) fn send_voice_message(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 			let _ = std::fs::remove_file(merged);
 		}
 		s.is_voice_recording = false;
+		s.voice_computer_sound = None;
 		crate::ui::conversations::set_recording_clock(None);
 		s.voice_recording_generation += 1;
 		s.voice_recording_opening = false;
@@ -481,6 +502,7 @@ pub(crate) fn send_voice_message(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 	parts.conversations_parts.preview_voice_btn.show(false);
 	parts.conversations_parts.view_once_voice_check.show(false);
 	parts.conversations_parts.send_voice_btn.show(false);
+	parts.conversations_parts.computer_sound_panel.show(false);
 	parts.conversations_parts.record_voice_btn.enable(true);
 	parts.conversations_parts.pause_resume_btn.enable(true);
 	crate::ui::chat_ui::update_composer_buttons(&state.borrow(), &parts.conversations_parts);
@@ -524,6 +546,7 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 			let _ = std::fs::remove_file(merged);
 		}
 		s.is_voice_recording = false;
+		s.voice_computer_sound = None;
 		crate::ui::conversations::set_recording_clock(None);
 		s.is_voice_paused = false;
 		s.voice_recording_generation += 1;
@@ -548,6 +571,7 @@ pub(crate) fn discard_recording(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 	parts.conversations_parts.preview_voice_btn.show(false);
 	parts.conversations_parts.view_once_voice_check.show(false);
 	parts.conversations_parts.send_voice_btn.show(false);
+	parts.conversations_parts.computer_sound_panel.show(false);
 	parts.conversations_parts.record_voice_btn.enable(true);
 	parts.conversations_parts.pause_resume_btn.enable(true);
 	crate::ui::chat_ui::update_composer_buttons(&state.borrow(), &parts.conversations_parts);
@@ -837,4 +861,44 @@ fn offer_transcription_setup(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPar
 			crate::ui::window::MENU_ID_SETTINGS,
 		);
 	}
+}
+
+/// Shows the three volumes while the recording takes the computer's sound;
+/// NVDA's is greyed out when NVDA isn't running.
+fn show_computer_sound_volumes(s: &AppState, parts: &WindowParts) {
+	let cp = &parts.conversations_parts;
+	let Some(computer_sound) = s.voice_computer_sound.as_ref() else {
+		cp.computer_sound_panel.show(false);
+		return;
+	};
+	let [mic, computer, nvda] = s.settings.recording_volumes;
+	cp.mic_volume_slider.set_value(mic.into());
+	cp.computer_volume_slider.set_value(computer.into());
+	cp.nvda_volume_slider.set_value(nvda.into());
+	cp.nvda_volume_slider.enable(computer_sound.has_nvda());
+	cp.computer_sound_panel.show(true);
+}
+
+/// A recording volume slider moved: applied to what's recorded from now on,
+/// and kept for the next recording.
+pub(crate) fn set_recording_volume(state: &Rc<RefCell<AppState>>, which: Gain, percent: u8) {
+	let mut s = state.borrow_mut();
+	let percent = percent.min(100);
+	s.settings.recording_volumes[which as usize] = percent;
+	if let Some(computer_sound) = s.voice_computer_sound.as_ref() {
+		computer_sound.set_gain(which, percent);
+	}
+	s.settings.save();
+}
+
+/// The computer's sound couldn't be opened: the microphone keeps recording.
+pub(crate) fn computer_sound_failed(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, reason: String) {
+	if state.borrow().voice_computer_sound.is_none() {
+		return;
+	}
+	let reason = crate::i18n::translate_backend_message(&reason);
+	crate::platform::announce::announce(
+		parts.conversations_parts.messages_announcer,
+		&crate::i18n::tr_fmt("Couldn't record your computer's sound: {}", &[&reason]),
+	);
 }

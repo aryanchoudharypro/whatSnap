@@ -19,6 +19,7 @@ use windows::Win32::{
 
 use crate::{
 	audio::{
+		computer_sound::ComputerSound,
 		voice_dsp::VoiceCleanup,
 		wav::{WavSpec, WavWriter},
 	},
@@ -33,14 +34,27 @@ pub struct RecordingSession {
 }
 
 impl RecordingSession {
-	pub fn start(path: &str, preferred_device_name: Option<String>, clean_up: bool) -> crate::error::Result<Self> {
+	/// With `computer_sound`, the computer's sound is mixed in as it's recorded.
+	pub fn start(
+		path: &str,
+		preferred_device_name: Option<String>,
+		clean_up: bool,
+		computer_sound: Option<Arc<ComputerSound>>,
+	) -> crate::error::Result<Self> {
 		let stop = Arc::new(AtomicBool::new(false));
 		let stop_thread = Arc::clone(&stop);
 		let path = path.to_string();
 		let (ready_tx, ready_rx) = mpsc::channel::<crate::error::Result<()>>();
 
 		let thread = crate::util::spawn_named("voice recorder", move || {
-			run_recording_session(&stop_thread, &path, preferred_device_name.as_deref(), clean_up, ready_tx);
+			run_recording_session(
+				&stop_thread,
+				&path,
+				preferred_device_name.as_deref(),
+				clean_up,
+				computer_sound.as_deref(),
+				ready_tx,
+			);
 		});
 
 		match ready_rx.recv_timeout(Duration::from_secs(3)) {
@@ -67,11 +81,12 @@ impl RecordingSession {
 		path: &str,
 		preferred_device_name: Option<String>,
 		clean_up: bool,
+		computer_sound: Option<Arc<ComputerSound>>,
 		on_ready: impl FnOnce(crate::error::Result<Self>) + Send + 'static,
 	) {
 		let path = path.to_string();
 		crate::util::spawn_named("voice recorder stop", move || {
-			let result = Self::start(&path, preferred_device_name, clean_up);
+			let result = Self::start(&path, preferred_device_name, clean_up, computer_sound);
 			on_ready(result);
 		});
 	}
@@ -112,9 +127,10 @@ fn run_recording_session(
 	path: &str,
 	preferred_device_name: Option<&str>,
 	clean_up: bool,
+	computer_sound: Option<&ComputerSound>,
 	ready_tx: mpsc::Sender<crate::error::Result<()>>,
 ) {
-	if let Err(e) = run_recording_session_inner(stop, path, preferred_device_name, clean_up, ready_tx) {
+	if let Err(e) = run_recording_session_inner(stop, path, preferred_device_name, clean_up, computer_sound, ready_tx) {
 		log_line(&format!("voice recording session ended with error: {:?}", e));
 	}
 }
@@ -124,6 +140,7 @@ fn run_recording_session_inner(
 	path: &str,
 	preferred_device_name: Option<&str>,
 	clean_up: bool,
+	computer_sound: Option<&ComputerSound>,
 	ready_tx: mpsc::Sender<crate::error::Result<()>>,
 ) -> crate::error::Result<()> {
 	unsafe {
@@ -160,6 +177,9 @@ fn run_recording_session_inner(
 			}
 		};
 
+		if let Some(computer_sound) = computer_sound {
+			computer_sound.clear();
+		}
 		wasapi.client.Start()?;
 		let _ = ready_tx.send(Ok(()));
 		log_line("voice recording stream started");
@@ -194,12 +214,15 @@ fn run_recording_session_inner(
 
 				capture_client.ReleaseBuffer(num_frames)?;
 
-				let frames = resampler.process(&scratch);
-				note_level(&frames);
-				match cleanup.as_mut() {
-					Some(c) => write(&mut writer, &c.process(&frames)),
-					None => write(&mut writer, &frames),
+				let mut frames = resampler.process(&scratch);
+				if let Some(c) = cleanup.as_mut() {
+					frames = c.process(&frames);
 				}
+				if let Some(computer_sound) = computer_sound {
+					computer_sound.mix(&mut frames);
+				}
+				note_level(&frames);
+				write(&mut writer, &frames);
 			}
 		}
 
