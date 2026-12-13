@@ -239,7 +239,7 @@ pub fn show_voice_status_composer(parent: &impl WxWidget, state: &Rc<RefCell<App
 				(s.settings.input_device_name.clone(), s.settings.voice_message_noise_suppression)
 			};
 			let pending = pending.clone();
-			RecordingSession::start_async(&path, device, clean_up, move |result| {
+			RecordingSession::start_async(&path, device, clean_up, None, move |result| {
 				*pending.lock().unwrap() = Some((generation, result));
 			});
 		});

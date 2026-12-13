@@ -10308,3 +10308,18 @@ msgstr ""
 msgid "{}. Transcript: {}"
 msgstr ""
 
+msgid "Computer sound volume"
+msgstr ""
+
+msgid "Couldn't record your computer's sound: {}"
+msgstr ""
+
+msgid "Microphone volume"
+msgstr ""
+
+msgid "NVDA volume"
+msgstr ""
+
+msgid "Record Microphone and Computer Sound"
+msgstr ""
+

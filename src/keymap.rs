@@ -27,6 +27,7 @@ pub mod message_list {
 
 pub mod voice {
 	pub const START_RECORDING: &str = "start_recording";
+	pub const START_RECORDING_WITH_COMPUTER_SOUND: &str = "start_recording_with_computer_sound";
 	pub const PAUSE_RECORDING: &str = "pause_recording";
 	pub const TOGGLE_PREVIEW: &str = "toggle_voice_preview";
 	pub const DISCARD: &str = "discard_voice_recording";
@@ -208,6 +209,13 @@ pub const ACTIONS: &[ActionDef] = &[
 	},
 	ActionDef { id: ATTACH, menu_id: None, tab: 3, label: "Add Attachment", default: "Alt+A" },
 	ActionDef { id: voice::START_RECORDING, menu_id: None, tab: 4, label: "Start Recording", default: "Ctrl+Shift+R" },
+	ActionDef {
+		id: voice::START_RECORDING_WITH_COMPUTER_SOUND,
+		menu_id: None,
+		tab: 4,
+		label: "Record Microphone and Computer Sound",
+		default: "Ctrl+Shift+H",
+	},
 	ActionDef { id: voice::PAUSE_RECORDING, menu_id: None, tab: 4, label: "Pause Recording", default: "Alt+P" },
 	ActionDef {
 		id: voice::TOGGLE_PREVIEW,
