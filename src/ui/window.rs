@@ -6147,6 +6147,7 @@ pub fn bind_input_handlers(
 			let open_maps_id = 3023;
 			let transcribe_id = 3026;
 			let transcribe_again_id = 3027;
+			let read_photo_text_id = 3028;
 
 			let s = state_ctx.borrow();
 			let chat_jid = s.selected_chat.clone().unwrap_or_default();
@@ -6435,6 +6436,14 @@ pub fn bind_input_handlers(
 						crate::i18n::tr("Turn this voice message into text"),
 					)
 				};
+			}
+			if matches!(display_item.as_ref(), Some(whatsnap::DisplayItem::Single(m)) if m.is_photo() && !m.is_deleted)
+			{
+				menu_builder = menu_builder.append_item(
+					read_photo_text_id,
+					crate::i18n::tr("Read te&xt in photo"),
+					crate::i18n::tr("Read the text in this photo with Windows' own text recognition"),
+				);
 			}
 			if !is_deleted && can_edit {
 				menu_builder =
@@ -6811,6 +6820,14 @@ pub fn bind_input_handlers(
 					}
 				} else if id == save_voice_id {
 					let _ = tx_play_media_clone.send(UiCommand::SaveMediaAs);
+				} else if id == read_photo_text_id {
+					let msg_id = match state_clone.borrow().display_items.get(idx as usize) {
+						Some(whatsnap::DisplayItem::Single(m)) => Some(m.id.clone()),
+						_ => None,
+					};
+					if let Some(message_id) = msg_id {
+						let _ = tx_play_media_clone.send(UiCommand::ReadPhotoText(message_id));
+					}
 				} else if id == transcribe_id || id == transcribe_again_id {
 					let s = state_clone.borrow();
 					let msg_id = match s.display_items.get(idx as usize) {
@@ -7064,6 +7081,18 @@ pub fn bind_input_handlers(
 				} else {
 					event.skip(true);
 				}
+			} else if pressed(message_list::READ_PHOTO_TEXT) {
+				let photo_id = msgs_list_play.get_selection().and_then(|idx| {
+					let s = state_play.borrow();
+					match s.display_items.get(idx as usize)? {
+						whatsnap::DisplayItem::Single(m) => Some(m.id.clone()),
+						whatsnap::DisplayItem::Album { messages, .. } => messages.first().map(|m| m.id.clone()),
+					}
+				});
+				if let Some(message_id) = photo_id {
+					let _ = tx_close_list.send(UiCommand::ReadPhotoText(message_id));
+				}
+				event.skip(false);
 			} else if pressed(message_list::TRANSCRIBE) {
 				let voice_id = msgs_list_play.get_selection().and_then(|idx| {
 					let s = state_play.borrow();

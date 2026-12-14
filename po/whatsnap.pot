@@ -2543,6 +2543,9 @@ msgstr ""
 msgid "Couldn't read the group's settings: {}"
 msgstr ""
 
+msgid "Couldn't read the text in this photo."
+msgstr ""
+
 msgid "Couldn't receive video from"
 msgstr ""
 
@@ -4916,6 +4919,9 @@ msgstr ""
 msgid "No starred messages"
 msgstr ""
 
+msgid "No text found in this photo."
+msgstr ""
+
 msgid "No text to copy."
 msgstr ""
 
@@ -4953,6 +4959,9 @@ msgid "Northern Mariana Islands"
 msgstr ""
 
 msgid "Norway"
+msgstr ""
+
+msgid "Not a photo."
 msgstr ""
 
 msgid "Not a poll or event."
@@ -5331,6 +5340,9 @@ msgid "Photo"
 msgstr ""
 
 msgid "Photo or video status update..."
+msgstr ""
+
+msgid "Photo: read the text in it"
 msgstr ""
 
 msgid "Photos"
@@ -5759,7 +5771,16 @@ msgstr ""
 msgid "Read receipts: if turned off, you won't send or receive read receipts. They're always sent in groups."
 msgstr ""
 
+msgid "Read te&xt in photo"
+msgstr ""
+
+msgid "Read the text in this photo with Windows' own text recognition"
+msgstr ""
+
 msgid "Read the whatSnap user manual"
+msgstr ""
+
+msgid "Reading the text in the photo..."
 msgstr ""
 
 msgid "Received"
@@ -7049,6 +7070,9 @@ msgstr ""
 msgid "Still loading who's excluded from {}. Try again in a moment."
 msgstr ""
 
+msgid "Still reading the text in this photo."
+msgstr ""
+
 msgid "Still transcribing this voice message."
 msgstr ""
 
@@ -7176,6 +7200,9 @@ msgid "Text"
 msgstr ""
 
 msgid "Text file (*.txt)|*.txt"
+msgstr ""
+
+msgid "Text in the photo"
 msgstr ""
 
 msgid "Text status update..."
@@ -8211,6 +8238,9 @@ msgid "Window title template"
 msgstr ""
 
 msgid "Window title template error: {}"
+msgstr ""
+
+msgid "Windows can't read text in any of your languages. Add a language with its optical character recognition in Windows Settings, Time & language."
 msgstr ""
 
 msgid "Windows couldn't keep the transcription API key in Credential Manager."

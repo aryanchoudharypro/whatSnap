@@ -537,6 +537,12 @@ impl ChatMessage {
 		self.media_type == "call"
 	}
 
+	/// A photo, not a video, sticker or voice message.
+	pub fn is_photo(&self) -> bool {
+		!self.is_voice()
+			&& (self.media_type == "image" || self.text.starts_with("[Photo]") || self.text.starts_with("[Image]"))
+	}
+
 	pub fn is_photo_or_video(&self) -> bool {
 		!self.is_voice()
 			&& (self.media_type == "image"

@@ -1451,7 +1451,9 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 			}
 		}
 		"media_ready" | "media_failed" | "media_pending" => {
-			if let Some(data) = val.get("data") {
+			if let Some(data) = val.get("data")
+				&& !crate::ui_commands::attachments::photo_for_text(state, parts, t, data)
+			{
 				crate::ui::status_viewer::on_event(t, data);
 			}
 		}

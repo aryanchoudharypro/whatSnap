@@ -237,6 +237,7 @@ The newest message is at the bottom. When you go up, whatSnap loads older messag
 | `F` | Forward. |
 | `V` | Vote in a poll, or answer an event. |
 | `X` | Transcribe a voice message. |
+| `O` | Read the text in a photo. See [Reading the Text in Photos](#reading-the-text-in-photos). |
 | `Delete` | Delete. |
 | `Alt+Shift+R` | React, or see who reacted. |
 | `Ctrl+1` to `Ctrl+0` | React with one of your 10 quick reactions. Press it again to take the reaction back. |
@@ -247,11 +248,17 @@ The newest message is at the bottom. When you go up, whatSnap loads older messag
 
 Anywhere in an open chat, `Alt+Shift+1` reads the newest message, `Alt+Shift+2` the one before it, and so on up to `Alt+Shift+0` for the 10th newest, without moving the cursor in the message list. Press the same key twice quickly to open that message in the `View Message Text` dialog. If the newest messages aren't loaded because you jumped back in the chat, press `End` in the message list first.
 
-If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, `Alt+X` transcribes, and `Alt+J` goes back. `Alt+E`, `Alt+L` and `Alt+T` stay `Jump to Message Field` and `Read New Messages Aloud`, so to edit, go forward or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
+If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, `Alt+X` transcribes, `Alt+O` reads the text in a photo, and `Alt+J` goes back. `Alt+E`, `Alt+L` and `Alt+T` stay `Jump to Message Field` and `Read New Messages Aloud`, so to edit, go forward or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
 
 While a voice message plays, `Left Arrow` and `J` go back 5 seconds, and `Right Arrow` and `L` go forward 5 seconds. To go back and forward by another amount, from 2 seconds to 1 minute, use `Go back and forward in voice messages by` on the Chats tab of the settings. When it is paused, these keys do nothing to it, so it stays paused. To change the speed, press `[` for slower or `]` for faster, or use the speed button. Its name is the current speed, for example `1.0x`. Like WA Web, the speed you pick is kept for every voice message.
 
 To stop a voice message, press `Shift+Space`. The next time you play it, it starts from the beginning. When you close the chat or open another chat, the voice message stops too.
+
+### Reading the Text in Photos
+
+whatSnap can read out the text in a photo, such as a screenshot, a notice, a bill or a page of a book. Select the photo and press `O`, or choose `Read text in photo` in its actions menu. whatSnap gets the photo if it isn't downloaded yet, says "Reading the text in the photo...", and shows the text in a window where you can read it line by line and copy it. When the photo has no text, whatSnap says so.
+
+The text is read on your computer, by the text recognition built into Windows. Nothing is sent anywhere, and nothing needs to be set up or installed. Windows reads the languages that you have added in Windows Settings, Time & language, that include optical character recognition. These include English, most European languages, Arabic, Chinese, Japanese and Korean, but not Urdu or Hindi.
 
 ### Transcribing Voice Messages
 
@@ -737,6 +744,7 @@ You can't change these keys:
 | Voice message: slower | Messages | `[` |
 | Voice message: faster | Messages | `]` |
 | Voice message: transcribe | Messages | `X` |
+| Photo: read the text in it | Messages | `O` |
 | Selection mode on or off | Messages | `Ctrl+Space` |
 | View Message Text | Messages | `Shift+Enter` |
 | Read newest message to Read 10th newest message | Conversation | `Alt+Shift+1` to `Alt+Shift+9`, and `Alt+Shift+0` for the 10th |

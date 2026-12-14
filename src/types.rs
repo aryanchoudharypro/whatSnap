@@ -506,6 +506,13 @@ pub enum UiCommand {
 		message_id: String,
 		again: bool,
 	},
+	/// Read the text in a photo with the OCR built into Windows.
+	ReadPhotoText(String),
+	/// A photo's text, read off the UI thread.
+	PhotoTextRead {
+		message_id: String,
+		result: Result<String, crate::media::ocr::OcrError>,
+	},
 	OpenMediaMessage(String),
 	SaveMediaMessageAs(String),
 	OpenChatByPhone(String),

@@ -381,6 +381,8 @@ struct AppState {
 	downloads_in_progress: std::collections::HashMap<String, i64>,
 	/// Voice messages sent off for a transcript that hasn't come back yet.
 	transcribing: std::collections::HashSet<String>,
+	/// Photos whose text is being read, by message id.
+	reading_photo_text: std::collections::HashSet<String>,
 	uploads_in_progress: std::collections::HashMap<String, i64>,
 	pending_copy_announcements: std::collections::HashSet<String>,
 	search_target_id: Option<String>,
@@ -1266,6 +1268,7 @@ pub(crate) fn new_app_state(
 		pending_receipts: std::collections::HashMap::new(),
 		downloads_in_progress: std::collections::HashMap::new(),
 		transcribing: std::collections::HashSet::new(),
+		reading_photo_text: std::collections::HashSet::new(),
 		uploads_in_progress: std::collections::HashMap::new(),
 		pending_copy_announcements: std::collections::HashSet::new(),
 		search_target_id: None,
@@ -1509,6 +1512,10 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		}
 		UiCommand::TranscribeVoice { message_id, again } => {
 			ui_commands::voice::transcribe_voice(state, parts, message_id, again)
+		}
+		UiCommand::ReadPhotoText(message_id) => ui_commands::attachments::read_photo_text(state, parts, message_id),
+		UiCommand::PhotoTextRead { message_id, result } => {
+			ui_commands::attachments::photo_text_read(state, parts, message_id, result)
 		}
 		UiCommand::OpenMediaMessage(message_id) => {
 			ui_commands::attachments::open_media_message(state, parts, message_id)

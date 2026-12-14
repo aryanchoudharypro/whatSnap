@@ -934,3 +934,96 @@ pub(crate) fn open_album_items(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowP
 	crate::platform::tray::enter_release_guard().set(true);
 	true
 }
+
+/// Reads the text in a photo with Windows' own OCR, first getting the photo
+/// if it isn't on the computer yet.
+pub(crate) fn read_photo_text(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, message_id: String) {
+	let announcer = parts.conversations_parts.messages_announcer;
+	let mut s = state.borrow_mut();
+	let Some(msg) = s.messages.iter().find(|m| m.id == message_id).cloned() else { return };
+	if !msg.is_photo() || msg.is_deleted {
+		drop(s);
+		crate::platform::announce::announce(announcer, crate::i18n::tr("Not a photo."));
+		return;
+	}
+	if !s.reading_photo_text.insert(message_id.clone()) {
+		drop(s);
+		crate::platform::announce::announce(announcer, crate::i18n::tr("Still reading the text in this photo."));
+		return;
+	}
+	if msg.is_media_downloaded() {
+		let ui_tx = s.ui_tx.clone();
+		drop(s);
+		start_reading_photo_text(ui_tx, message_id, msg.media_path.clone());
+	} else if let Some(jid) = s.selected_chat.clone() {
+		let payload =
+			serde_json::json!({ "action": "prepare_media", "data": { "jid": jid, "message_id": message_id } });
+		let _ = s.ws_tx.send(payload.to_string());
+		drop(s);
+	} else {
+		return;
+	}
+	crate::platform::announce::announce(announcer, crate::i18n::tr("Reading the text in the photo..."));
+}
+
+/// The photo a text read waits for is on the computer now, or couldn't be got.
+/// Returns whether the event was for such a photo.
+pub(crate) fn photo_for_text(
+	state: &Rc<RefCell<AppState>>,
+	parts: &Rc<WindowParts>,
+	t: &str,
+	data: &serde_json::Value,
+) -> bool {
+	let message_id = data.get("message_id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+	if !state.borrow().reading_photo_text.contains(&message_id) {
+		return false;
+	}
+	match t {
+		"media_ready" => {
+			let path = data.get("path").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+			let ui_tx = state.borrow().ui_tx.clone();
+			start_reading_photo_text(ui_tx, message_id, path);
+		}
+		"media_failed" => {
+			let reason = data.get("message").and_then(|v| v.as_str()).unwrap_or_default();
+			photo_text_read(state, parts, message_id, Err(crate::media::ocr::OcrError::Failed(reason.to_string())));
+		}
+		_ => {}
+	}
+	true
+}
+
+fn start_reading_photo_text(ui_tx: crate::UiCommandSender, message_id: String, path: String) {
+	crate::util::spawn_named("photo text", move || {
+		let result = crate::media::ocr::read_text(&path);
+		let _ = ui_tx.send(crate::UiCommand::PhotoTextRead { message_id, result });
+	});
+}
+
+pub(crate) fn photo_text_read(
+	state: &Rc<RefCell<AppState>>,
+	parts: &Rc<WindowParts>,
+	message_id: String,
+	result: Result<String, crate::media::ocr::OcrError>,
+) {
+	if !state.borrow_mut().reading_photo_text.remove(&message_id) {
+		return;
+	}
+	let announcer = parts.conversations_parts.messages_announcer;
+	match result {
+		Ok(text) if text.is_empty() => {
+			crate::platform::announce::announce(announcer, crate::i18n::tr("No text found in this photo."));
+		}
+		Ok(text) => crate::ui::show_text_viewer(&parts.frame, crate::i18n::tr("Text in the photo"), &text),
+		Err(crate::media::ocr::OcrError::NoLanguage) => crate::platform::announce::announce(
+			announcer,
+			crate::i18n::tr(
+				"Windows can't read text in any of your languages. Add a language with its optical character recognition in Windows Settings, Time & language.",
+			),
+		),
+		Err(crate::media::ocr::OcrError::Failed(reason)) => {
+			eprintln!("Couldn't read the text in photo {message_id}: {reason}");
+			crate::platform::announce::announce(announcer, crate::i18n::tr("Couldn't read the text in this photo."));
+		}
+	}
+}
