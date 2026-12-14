@@ -3617,7 +3617,7 @@ msgid "Report this message to WhatsApp"
 msgstr "Signaler ce message à WhatsApp"
 
 msgid "Report to group &admins"
-msgstr "Signaler aux &admins du groupe"
+msgstr "Signaler aux a&dmins du groupe"
 
 msgid "Report to group admins"
 msgstr "Signaler aux admins du groupe"
