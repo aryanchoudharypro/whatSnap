@@ -14,6 +14,7 @@ import (
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/appstate"
+	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"google.golang.org/protobuf/proto"
@@ -536,10 +537,90 @@ func (acc *Account) handleSetPresence(raw json.RawMessage) {
 	if data.Available {
 		state = types.PresenceAvailable
 	}
-	acc.desiredPresenceMu.Lock()
-	acc.desiredPresence = state
-	acc.desiredPresenceMu.Unlock()
+	acc.presence.setDesired(state)
 	go acc.sendDesiredPresence(false)
+}
+
+func (acc *Account) sendPresenceOnWire(ctx context.Context, state types.Presence) error {
+	c := acc.wa()
+	if c == nil || !c.IsLoggedIn() {
+		return whatsmeow.ErrNotConnected
+	}
+	if state == types.PresenceAvailable {
+		c.DangerousInternals().SendUnifiedSession(false)
+	}
+	return c.SendPresence(ctx, state)
+}
+
+// subscribePresenceOnWire sends a presence subscription stanza with an id
+// attribute and stored tctoken, matching WhatsApp Web and Baileys.
+func (acc *Account) subscribePresenceOnWire(ctx context.Context, jid types.JID) error {
+	c := acc.wa()
+	if c == nil || !c.IsLoggedIn() {
+		return whatsmeow.ErrNotConnected
+	}
+	di := c.DangerousInternals()
+	jid = jid.ToNonAD()
+	req := waBinary.Node{
+		Tag: "presence",
+		Attrs: waBinary.Attrs{
+			"type": "subscribe",
+			"to":   jid,
+			"id":   di.GenerateRequestID(),
+		},
+	}
+	if token, err := di.EnsureTCToken(ctx, jid); err != nil {
+		log.Printf("Failed to get privacy token for presence %s: %v", jid, err)
+	} else if len(token) > 0 {
+		req.Content = []waBinary.Node{{
+			Tag:     "tctoken",
+			Content: token,
+		}}
+	} else {
+		debugf("Subscribing to presence of %s without privacy token", jid)
+	}
+	if err := di.SendNode(ctx, req); err != nil {
+		return err
+	}
+	debugf("Subscribed to presence for %s", jid.String())
+	return nil
+}
+
+func (acc *Account) resolvePresenceJID(jid types.JID) types.JID {
+	jid = jid.ToNonAD()
+	if jid.Server != types.HiddenUserServer {
+		return jid
+	}
+	if pn := acc.preferPN(jid); pn.Server == types.DefaultUserServer {
+		return pn
+	}
+	if acc.db != nil {
+		var stored string
+		if err := acc.db.QueryRow(`SELECT jid FROM chats WHERE wire_jid = ? LIMIT 1`, jid.String()).Scan(&stored); err == nil && stored != "" {
+			if parsed, err := types.ParseJID(stored); err == nil && !parsed.IsEmpty() {
+				return parsed.ToNonAD()
+			}
+		}
+	}
+	return jid
+}
+
+func (acc *Account) presenceTargets(jid types.JID) []types.JID {
+	jid = jid.ToNonAD()
+	switch jid.Server {
+	case types.DefaultUserServer:
+		if lid := acc.receiptChatJID(jid); lid.Server == types.HiddenUserServer && lid != jid {
+			return []types.JID{lid, jid}
+		}
+		return []types.JID{jid}
+	case types.HiddenUserServer:
+		if pn := acc.resolvePresenceJID(jid); pn.Server == types.DefaultUserServer && pn != jid {
+			return []types.JID{jid, pn}
+		}
+		return []types.JID{jid}
+	default:
+		return nil
+	}
 }
 
 func (acc *Account) sendDesiredPresence(force bool) {
@@ -547,23 +628,7 @@ func (acc *Account) sendDesiredPresence(force bool) {
 	if c == nil || !c.IsLoggedIn() {
 		return
 	}
-	acc.desiredPresenceMu.Lock()
-	state := acc.desiredPresence
-	if !force && state == acc.sentPresence {
-		acc.desiredPresenceMu.Unlock()
-		return
-	}
-	acc.sentPresence = state
-	acc.desiredPresenceMu.Unlock()
-	if state == types.PresenceUnavailable {
-		acc.forgetPresenceSubscriptions()
-	}
-	if err := c.SendPresence(context.Background(), state); err != nil {
-		log.Printf("SendPresence(%s) failed: %v", state, err)
-		acc.desiredPresenceMu.Lock()
-		acc.sentPresence = ""
-		acc.desiredPresenceMu.Unlock()
-	}
+	acc.presence.syncDesired(force, acc.sendPresenceOnWire, acc.subscribePresenceOnWire, acc.stopGroupPresence, acc.isOwnJID)
 }
 
 // WA Web never sends a read receipt while it shows as offline: its sendSeen
@@ -580,23 +645,9 @@ func (acc *Account) ensureAvailableForRead() {
 	if c == nil || !c.IsLoggedIn() {
 		return
 	}
-	acc.desiredPresenceMu.Lock()
-	if acc.readPresenceTimer != nil {
-		acc.readPresenceTimer.Stop()
-	}
-	acc.readPresenceTimer = time.AfterFunc(readPresenceHold, func() { acc.sendDesiredPresence(false) })
-	if acc.sentPresence == types.PresenceAvailable {
-		acc.desiredPresenceMu.Unlock()
-		return
-	}
-	acc.sentPresence = types.PresenceAvailable
-	acc.desiredPresenceMu.Unlock()
-	if err := c.SendPresence(context.Background(), types.PresenceAvailable); err != nil {
-		log.Printf("SendPresence(available) before a read receipt failed: %v", err)
-		acc.desiredPresenceMu.Lock()
-		acc.sentPresence = ""
-		acc.desiredPresenceMu.Unlock()
-	}
+	acc.presence.ensureAvailableForRead(readPresenceHold, acc.sendPresenceOnWire, func() {
+		acc.sendDesiredPresence(false)
+	})
 }
 
 // WA Web marks the chat read whenever you send something in it (sendSeen in
@@ -632,7 +683,7 @@ func (acc *Account) hasUnacknowledgedMessages(jid string) bool {
 }
 
 func (acc *Account) forgetPresenceSubscriptions() {
-	acc.presenceSubscribed.Clear()
+	acc.presence.forgetSubscriptions()
 	acc.stopGroupPresence()
 }
 
@@ -650,28 +701,20 @@ func (acc *Account) handleSubscribePresence(raw json.RawMessage) {
 		return
 	}
 	jid = jid.ToNonAD()
+	targets := acc.presenceTargets(jid)
+	acc.presence.setActiveUsers(targets)
 	acc.openGroupPresence(jid)
-	acc.subscribeUserPresence(jid)
+	if len(targets) > 0 && acc.wa() != nil && acc.wa().IsLoggedIn() {
+		acc.presence.subscribeUsers(targets, acc.sendPresenceOnWire, acc.subscribePresenceOnWire, acc.isOwnJID)
+	}
 }
 
 func (acc *Account) subscribeUserPresence(jid types.JID) {
-	if jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer {
+	c := acc.wa()
+	if c == nil || !c.IsLoggedIn() {
 		return
 	}
-	jid = jid.ToNonAD()
-	if own := acc.wa().Store.ID; own != nil && jid.User == own.User || jid.User == acc.wa().Store.GetLID().User {
-		return
-	}
-	if _, already := acc.presenceSubscribed.LoadOrStore(jid, struct{}{}); already {
-		return
-	}
-	err := acc.wa().SubscribePresence(context.Background(), jid)
-	if err != nil {
-		acc.presenceSubscribed.Delete(jid)
-		log.Printf("Error subscribing to presence: %v", err)
-	} else {
-		debugf("Subscribed to presence for %s", jid.String())
-	}
+	acc.presence.subscribeUsers([]types.JID{jid.ToNonAD()}, acc.sendPresenceOnWire, acc.subscribePresenceOnWire, acc.isOwnJID)
 }
 
 // WA Web (sendAggregateReceipts) puts at most 256 message ids in one receipt.

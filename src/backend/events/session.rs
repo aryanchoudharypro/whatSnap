@@ -118,6 +118,10 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				let in_use = crate::ui_commands::misc::desired_presence(&s);
 				s.presence_sent = None;
 				crate::ui_commands::misc::send_presence(&mut s, in_use);
+				if in_use && let Some(jid) = s.selected_chat.clone() {
+					let payload = serde_json::json!({ "action": "subscribe_presence", "data": { "jid": jid } });
+					let _ = s.ws_tx.send(payload.to_string());
+				}
 			}
 		}
 		"needs_login" => {

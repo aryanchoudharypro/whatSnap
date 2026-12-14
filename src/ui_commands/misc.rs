@@ -223,15 +223,14 @@ pub(crate) fn presence_tick(s: &mut AppState) {
 		}
 	}
 
+	let was_available = s.presence_sent == Some(true);
+	let mut focus_settled = false;
 	if s.presence.focus_settle_since.is_some_and(|t| now.duration_since(t) >= crate::PRESENCE_FOCUS_SETTLE) {
 		s.presence.focus_settle_since = None;
 		if s.window_focused {
 			s.presence.available = true;
 			s.presence.unavailable_at = None;
-			if let Some(jid) = s.selected_chat.clone() {
-				let payload = serde_json::json!({ "action": "subscribe_presence", "data": { "jid": jid } });
-				let _ = s.ws_tx.send(payload.to_string());
-			}
+			focus_settled = true;
 		}
 	}
 
@@ -257,6 +256,15 @@ pub(crate) fn presence_tick(s: &mut AppState) {
 	}
 
 	apply_presence(s);
+
+	// Subscribe only after set_presence(available) so the server accepts it.
+	if s.presence_sent == Some(true)
+		&& (!was_available || focus_settled)
+		&& let Some(jid) = s.selected_chat.clone()
+	{
+		let payload = serde_json::json!({ "action": "subscribe_presence", "data": { "jid": jid } });
+		let _ = s.ws_tx.send(payload.to_string());
+	}
 }
 
 pub(crate) fn desired_presence(s: &AppState) -> bool {

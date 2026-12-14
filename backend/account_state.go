@@ -111,11 +111,7 @@ type Account struct {
 	outgoingChatStates     outgoingChatStates
 	pendingAutoOpens       sync.Map
 	rowShapes              rowShapeCache
-	desiredPresenceMu      sync.Mutex
-	desiredPresence        types.Presence
-	sentPresence           types.Presence
-	readPresenceTimer      *time.Timer
-	presenceSubscribed     sync.Map
+	presence               presenceTracker
 	groupPresence          groupPresenceState
 	stickerStore           struct {
 		sync.Mutex
@@ -223,7 +219,7 @@ func (acc *Account) initAccountState() {
 	acc.autoDownloadFailed = map[string]bool{}
 	acc.activeUploads = map[string]context.CancelFunc{}
 	acc.retryWaiters = map[string][]chan bool{}
-	acc.desiredPresence = types.PresenceUnavailable
+	acc.presence.init()
 	acc.sendInFlight = map[string]bool{}
 	acc.retryAttempts = map[string]int{}
 	acc.retryNextAt = map[string]time.Time{}

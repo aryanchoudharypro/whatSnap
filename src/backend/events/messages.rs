@@ -1339,6 +1339,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				if jid.is_empty() || jid.ends_with("@g.us") {
 					return true;
 				}
+				let alt_jid = data.get("alt_jid").and_then(|j| j.as_str()).filter(|j| !j.is_empty());
 				let clean_jid = if let Some((user, server)) = jid.split_once('@') {
 					let base_user = user.split('.').next().unwrap_or(user).split(':').next().unwrap_or(user);
 					format!("{}@{}", base_user, server)
@@ -1351,6 +1352,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				// Your own chat's header says "Message yourself" (chat_status_label).
 				if crate::ui::contact_picker::is_own_chat(&s, &clean_jid)
 					|| crate::ui::contact_picker::is_own_chat(&s, jid)
+					|| alt_jid.is_some_and(|alt| crate::ui::contact_picker::is_own_chat(&s, alt))
 				{
 					return true;
 				}
@@ -1359,6 +1361,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					.contacts
 					.get(&clean_jid)
 					.or_else(|| s.contacts.get(jid))
+					.or_else(|| alt_jid.and_then(|alt| s.contacts.get(alt)))
 					.cloned()
 					.unwrap_or_else(|| display_name_for_jid(&clean_jid));
 
@@ -1374,11 +1377,15 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						name.clone()
 					}
 				} else {
-					format!("{} (online)", name)
+					format!("{} ({})", name, crate::i18n::tr("online"))
 				};
 
-				s.presence_labels.insert(clean_jid.clone(), btn_label.clone());
+				let prev_label = s.presence_labels.insert(clean_jid.clone(), btn_label.clone());
 				s.presence_labels.insert(jid.to_string(), btn_label.clone());
+				if let Some(alt) = alt_jid {
+					s.presence_labels.insert(alt.to_string(), btn_label.clone());
+					s.contact_online.insert(alt.to_string(), !unavailable);
+				}
 				let was_online = s.contact_online.insert(clean_jid.clone(), !unavailable);
 				if !unavailable && was_online != Some(true) {
 					crate::ui_commands::messaging::contact_came_online(&mut s, &clean_jid);
@@ -1388,6 +1395,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					.typing_timestamps
 					.get(&clean_jid)
 					.or_else(|| s.typing_timestamps.get(jid))
+					.or_else(|| alt_jid.and_then(|alt| s.typing_timestamps.get(alt)))
 					.or_else(|| s.selected_chat.as_ref().and_then(|sel| s.typing_timestamps.get(sel)))
 					.is_some_and(|t| t.elapsed().as_secs() < 5);
 
@@ -1396,10 +1404,19 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					s.typing_timestamps.remove(jid);
 					s.typing_announce_state.remove(&clean_jid);
 					s.typing_announce_state.remove(jid);
+					if let Some(alt) = alt_jid {
+						s.typing_timestamps.remove(alt);
+						s.typing_announce_state.remove(alt);
+					}
 				}
 
-				if Some(clean_jid.clone()) == s.selected_chat || Some(jid.to_string()) == s.selected_chat {
-					let mut should_announce = true;
+				let is_selected = s.selected_chat.as_deref() == Some(clean_jid.as_str())
+					|| s.selected_chat.as_deref() == Some(jid)
+					|| alt_jid.is_some_and(|alt| s.selected_chat.as_deref() == Some(alt));
+				if is_selected {
+					let unchanged = prev_label.as_deref() == Some(btn_label.as_str())
+						&& was_online == Some(!unavailable);
+					let mut should_announce = !unchanged;
 					if !s.initial_presence_received {
 						s.initial_presence_received = true;
 						should_announce = false;

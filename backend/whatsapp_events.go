@@ -2242,19 +2242,20 @@ func (acc *Account) eventHandler(evt interface{}) {
 			acc.sendGroupOnlineCount(v.From.ToNonAD(), v.GroupOnlineCount)
 			return
 		}
-		targetJID := v.From.ToNonAD()
-		if targetJID.Server == "lid" {
-			if pn, err := acc.wa().Store.LIDs.GetPNForLID(context.Background(), targetJID); err == nil && !pn.IsEmpty() {
-				targetJID = pn.ToNonAD()
-			}
-		}
+		rawFrom := v.From.ToNonAD()
+		targetJID := acc.resolvePresenceJID(rawFrom)
+		debugf("Received Presence event - From: %s -> %s, Unavailable: %v, LastSeen: %d", rawFrom, targetJID, v.Unavailable, lastSeenUnix)
 
 		acc.noteUserPresence(targetJID, !v.Unavailable)
-		acc.broadcastEvent("presence", map[string]interface{}{
+		payload := map[string]interface{}{
 			"jid":         targetJID.String(),
 			"unavailable": v.Unavailable,
 			"last_seen":   lastSeenUnix,
-		})
+		}
+		if rawFrom != targetJID {
+			payload["alt_jid"] = rawFrom.String()
+		}
+		acc.broadcastEvent("presence", payload)
 	case *events.Receipt:
 		if v.MessageSource.Chat == types.StatusBroadcastJID && !v.MessageSource.IsFromMe {
 			go acc.noteStatusViewers(v)
@@ -2519,6 +2520,7 @@ func (acc *Account) eventHandler(evt interface{}) {
 		if v.Action != nil && v.Action.Name != nil && acc.wa() != nil && acc.wa().Store != nil {
 			acc.wa().Store.PushName = v.Action.GetName()
 			_ = acc.wa().Store.Save(context.Background())
+			go acc.sendDesiredPresence(false)
 			go acc.broadcastOwnProfile()
 		}
 	case *events.DisableLinkPreviews:
