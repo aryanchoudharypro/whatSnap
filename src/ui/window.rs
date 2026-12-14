@@ -11,9 +11,16 @@ use crate::{
 	ui::{keys, message_list::CursorList, theme, wake::UiCommandSender},
 };
 
+/// Whether Enter's release is still to come to this thread, so a window that
+/// opens now would get it. GetKeyState, not GetAsyncKeyState: the key can
+/// already be up on the keyboard while its WM_KEYUP still waits in the queue
+/// (a screen reader's keyboard hook delays it), and that queued release then
+/// goes to whatever has the focus, such as the Reactions dialog's emoji list,
+/// where it picked the first emoji. GetKeyState follows the queue, so it says
+/// "held" until that release has been read.
 pub(crate) fn enter_key_held() -> bool {
-	use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_RETURN};
-	let state = unsafe { GetAsyncKeyState(i32::from(VK_RETURN.0)) };
+	use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_RETURN};
+	let state = unsafe { GetKeyState(i32::from(VK_RETURN.0)) };
 	state as u16 & 0x8000 != 0
 }
 
