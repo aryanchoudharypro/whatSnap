@@ -4802,6 +4802,9 @@ msgstr ""
 msgid "No chats selected."
 msgstr ""
 
+msgid "No chats waiting for your reply"
+msgstr ""
+
 msgid "No chats, contacts or messages found"
 msgstr ""
 

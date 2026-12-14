@@ -159,7 +159,9 @@ When you type a phone number that is not one of your chats or contacts, whatSnap
 
 When nothing is found, the list says "No chats, contacts or messages found". When a filter has no chats, the list says so, for example "No unread chats".
 
-The `Filters` box shows only some chats: All chats, Unread, Favorites, Groups, and your own chat lists. To make, rename, or delete chat lists, use `Chats -> Manage Lists...`. Your chat lists sync with your phone.
+The `Filters` box shows only some chats: All chats, Unread, Favorites, Groups, Waiting for reply, and your own chat lists.
+
+`Waiting for reply` gathers the chats where it's your turn, so you don't have to go through every chat to find who you still owe an answer: one to one chats where the other person wrote last (a reaction alone doesn't count), and groups with unread messages that mention you or reply to you. A chat leaves the list as soon as you answer in it. The time on each chat says how long it has waited. To make, rename, or delete chat lists, use `Chats -> Manage Lists...`. Your chat lists sync with your phone.
 
 ### New Chats and Groups
 - `Ctrl+N` starts a new chat. You can select a contact, or type a phone number. Where WhatsApp has usernames turned on for your account, you can also type `@username`, or `@username:key` for someone who uses a username key. If they need a key you didn't type, press `Enter` on the row and type it.

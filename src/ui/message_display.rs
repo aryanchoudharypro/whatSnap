@@ -188,7 +188,7 @@ pub(crate) fn find_single_removal_offset(old: &[String], new: &[String]) -> Opti
 	Some(skipped.unwrap_or(oi))
 }
 
-pub(crate) const BUILT_IN_CHAT_FILTERS: [&str; 4] = ["All chats", "Unread", "Favorites", "Groups"];
+pub(crate) const BUILT_IN_CHAT_FILTERS: [&str; 5] = ["All chats", "Unread", "Favorites", "Groups", "Waiting for reply"];
 
 pub(crate) fn chat_passes_filter(s: &AppState, jid: &str) -> bool {
 	if s.active_tab != 0 || s.chats_unlocked {
@@ -199,6 +199,7 @@ pub(crate) fn chat_passes_filter(s: &AppState, jid: &str) -> bool {
 		1 => s.unread_counts.get(jid).is_some_and(|&n| n > 0) || s.selected_chat.as_deref() == Some(jid),
 		2 => s.favorite_jids.iter().any(|f| f == jid),
 		3 => jid.ends_with("@g.us"),
+		4 => s.awaiting_reply.contains(jid) || s.selected_chat.as_deref() == Some(jid),
 		n => s.chat_lists.get(n - BUILT_IN_CHAT_FILTERS.len()).is_none_or(|l| l.jids.iter().any(|j| j == jid)),
 	}
 }
@@ -238,6 +239,7 @@ fn chat_search_label(s: &AppState) -> &'static str {
 		1 => "Search unread chats",
 		2 => "Search favourite chats",
 		3 => "Search group chats",
+		4 => "Search chats waiting for reply",
 		_ => "Search or start a new chat",
 	};
 	crate::i18n::tr(key)
@@ -458,6 +460,10 @@ fn push_empty_state(s: &AppState, rows: &mut ChatTabRows) {
 			}
 			2 => rows.notice(crate::i18n::tr("No favourite chats")),
 			3 => rows.notice(crate::i18n::tr("No groups found")),
+			4 => {
+				rows.notice(crate::i18n::tr("No chats waiting for your reply"));
+				rows.notice(crate::i18n::tr("You're all caught up."));
+			}
 			n => {
 				if let Some(list) = s.chat_lists.get(n - BUILT_IN_CHAT_FILTERS.len()) {
 					let empty_list = crate::i18n::tr_fmt("No {} chats", &[&list.name]);

@@ -2067,6 +2067,49 @@ pub fn unread_notification_total(
 		.sum()
 }
 
+/// Whether a chat waits for the user's reply: in a one to one chat, the
+/// other person wrote last (a reaction asks for nothing); in a group, someone
+/// mentioned or replied to the user in messages not read yet.
+pub fn awaits_reply(
+	jid: &str,
+	own_jid: &str,
+	last_from_me: bool,
+	last_is_reaction: bool,
+	has_last: bool,
+	unread_mentions: u64,
+) -> bool {
+	if jid.ends_with("@g.us") {
+		return unread_mentions > 0;
+	}
+	let person = jid.ends_with("@s.whatsapp.net") || jid.ends_with("@lid");
+	person && jid != own_jid && has_last && !last_from_me && !last_is_reaction
+}
+
+#[cfg(test)]
+mod awaits_reply_tests {
+	use super::awaits_reply;
+
+	#[test]
+	fn a_chat_waits_when_the_other_side_wrote_last() {
+		let own = "111@s.whatsapp.net";
+		assert!(awaits_reply("222@s.whatsapp.net", own, false, false, true, 0));
+		assert!(awaits_reply("333@lid", own, false, false, true, 0));
+		assert!(!awaits_reply("222@s.whatsapp.net", own, true, false, true, 0), "you wrote last");
+		assert!(!awaits_reply("222@s.whatsapp.net", own, false, true, true, 0), "only a reaction");
+		assert!(!awaits_reply("222@s.whatsapp.net", own, false, false, false, 0), "no messages");
+		assert!(!awaits_reply(own, own, false, false, true, 0), "your own chat");
+		assert!(!awaits_reply("444@newsletter", own, false, false, true, 0), "a channel");
+		assert!(!awaits_reply("status@broadcast", own, false, false, true, 0));
+	}
+
+	#[test]
+	fn a_group_waits_only_for_a_mention_of_you() {
+		let own = "111@s.whatsapp.net";
+		assert!(awaits_reply("555@g.us", own, false, false, true, 1));
+		assert!(!awaits_reply("555@g.us", own, false, false, true, 0));
+	}
+}
+
 pub fn unread_chat_count<'a>(
 	chats: impl IntoIterator<Item = &'a String>,
 	unread_counts: &std::collections::HashMap<String, u64>,

@@ -480,6 +480,8 @@ struct AppState {
 	default_timer: Option<i64>,
 	open_settings_at: Option<(usize, Option<String>)>,
 	chat_filter: usize,
+	/// Chats that wait for the user's reply, for the Waiting for reply filter.
+	awaiting_reply: std::collections::HashSet<String>,
 	favorite_jids: Vec<String>,
 	chat_lists: Vec<ui_commands::chat_lists::ChatList>,
 	list_manager: Option<Rc<ui_commands::chat_lists::ListManager>>,
@@ -1159,6 +1161,7 @@ pub(crate) fn new_app_state(
 		default_timer: None,
 		open_settings_at: None,
 		chat_filter: 0,
+		awaiting_reply: std::collections::HashSet::new(),
 		favorite_jids: Vec::new(),
 		chat_lists: Vec::new(),
 		list_manager: None,

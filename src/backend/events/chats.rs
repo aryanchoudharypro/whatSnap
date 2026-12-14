@@ -130,6 +130,7 @@ pub(super) fn apply_chats(chats: Vec<ChatRow>, state: &Rc<RefCell<AppState>>, pa
 	let mut locked_jids = std::collections::HashSet::new();
 	let mut jid_twins = std::collections::HashMap::new();
 	let mut unread_counts = std::collections::HashMap::new();
+	let mut awaiting_reply = std::collections::HashSet::new();
 	let mut display_names = std::collections::HashMap::new();
 	let mut contacts_map = std::collections::HashMap::new();
 	let mut row_art = std::collections::HashMap::new();
@@ -257,6 +258,10 @@ pub(super) fn apply_chats(chats: Vec<ChatRow>, state: &Rc<RefCell<AppState>>, pa
 				business_jids.insert(jid.to_string());
 			}
 			unread_counts.insert(jid.to_string(), unread);
+			let mentions = if unread > 0 && jid.ends_with("@g.us") { chat.unread_mentions } else { 0 };
+			if whatsnap::awaits_reply(jid, &own_jid, preview_from_me, preview_is_reaction, ts > 0, mentions) {
+				awaiting_reply.insert(jid.to_string());
+			}
 
 			let tag_text = if tags.is_empty() { String::new() } else { format!("[{}]", tags.join("] [")) };
 
@@ -269,7 +274,6 @@ pub(super) fn apply_chats(chats: Vec<ChatRow>, state: &Rc<RefCell<AppState>>, pa
 			};
 			// WA Web marks a group with an "@ message" icon while it has unread
 			// messages that mention you, mention everyone or reply to you.
-			let mentions = if unread > 0 && jid.ends_with("@g.us") { chat.unread_mentions } else { 0 };
 			if mentions == 1 {
 				unread_line.push_str(crate::i18n::tr(", 1 mention"));
 			} else if mentions > 1 {
@@ -408,6 +412,7 @@ pub(super) fn apply_chats(chats: Vec<ChatRow>, state: &Rc<RefCell<AppState>>, pa
 	// the phone or another device).
 	crate::platform::toast::clear_read_chat_toasts(|jid| unread_counts.get(jid) == Some(&0));
 	s.unread_counts = unread_counts;
+	s.awaiting_reply = awaiting_reply;
 	s.display_names = display_names;
 	s.chat_preview_lines = preview_lines;
 	s.chat_row_parts = row_parts;
