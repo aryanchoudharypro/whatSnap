@@ -704,6 +704,7 @@ fn main() {
 			ui::chat_ui::flush_catch_up_alerts(&mut s);
 			platform::paths::remove_legacy_data_if_running(s.main_ui_shown && !s.chats.is_empty());
 			ui_commands::misc::presence_tick(&mut s);
+			ui_commands::reminders::tick(&mut s, &parts_timer);
 			if s.call_connected_segment_start.is_some() || s.call_is_reconnecting {
 				let mut total = s.call_connected_duration;
 				if let Some(start) = s.call_connected_segment_start {
@@ -1509,6 +1510,9 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		}
 		UiCommand::TranscribeVoice { message_id, again } => {
 			ui_commands::voice::transcribe_voice(state, parts, message_id, again)
+		}
+		UiCommand::RemindAboutMessage(message_id) => {
+			ui_commands::reminders::remind_about_message(state, parts, message_id)
 		}
 		UiCommand::OpenMediaMessage(message_id) => {
 			ui_commands::attachments::open_media_message(state, parts, message_id)

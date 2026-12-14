@@ -19,6 +19,7 @@ pub(crate) mod message_extras;
 pub(crate) mod messaging;
 pub(crate) mod misc;
 pub(crate) mod polls;
+pub(crate) mod reminders;
 pub(crate) mod report;
 pub(crate) mod scheduled;
 pub(crate) mod selection;

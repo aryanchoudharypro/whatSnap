@@ -6147,6 +6147,7 @@ pub fn bind_input_handlers(
 			let open_maps_id = 3023;
 			let transcribe_id = 3026;
 			let transcribe_again_id = 3027;
+			let remind_id = 3029;
 
 			let s = state_ctx.borrow();
 			let chat_jid = s.selected_chat.clone().unwrap_or_default();
@@ -6433,6 +6434,25 @@ pub fn bind_input_handlers(
 						transcribe_id,
 						crate::i18n::tr("&Transcribe"),
 						crate::i18n::tr("Turn this voice message into text"),
+					)
+				};
+			}
+			if let Some(whatsnap::DisplayItem::Single(m)) = display_item.as_ref()
+				&& !m.is_deleted
+				&& !m.is_date_divider
+				&& !m.is_unread_divider
+			{
+				menu_builder = if crate::ui_commands::reminders::has_reminder(&state_ctx.borrow(), &m.id) {
+					menu_builder.append_item(
+						remind_id,
+						crate::i18n::tr("Cancel re&minder"),
+						crate::i18n::tr("Don't remind you of this message"),
+					)
+				} else {
+					menu_builder.append_item(
+						remind_id,
+						crate::i18n::tr("Re&mind me..."),
+						crate::i18n::tr("Get a notification about this message later"),
 					)
 				};
 			}
@@ -6811,6 +6831,14 @@ pub fn bind_input_handlers(
 					}
 				} else if id == save_voice_id {
 					let _ = tx_play_media_clone.send(UiCommand::SaveMediaAs);
+				} else if id == remind_id {
+					let msg_id = match state_clone.borrow().display_items.get(idx as usize) {
+						Some(whatsnap::DisplayItem::Single(m)) => Some(m.id.clone()),
+						_ => None,
+					};
+					if let Some(message_id) = msg_id {
+						let _ = tx_play_media_clone.send(UiCommand::RemindAboutMessage(message_id));
+					}
 				} else if id == transcribe_id || id == transcribe_again_id {
 					let s = state_clone.borrow();
 					let msg_id = match s.display_items.get(idx as usize) {
@@ -7064,6 +7092,23 @@ pub fn bind_input_handlers(
 				} else {
 					event.skip(true);
 				}
+			} else if pressed(message_list::REMIND) {
+				let msg_id = msgs_list_play.get_selection().and_then(|idx| {
+					let s = state_play.borrow();
+					match s.display_items.get(idx as usize)? {
+						whatsnap::DisplayItem::Single(m)
+							if !m.is_date_divider && !m.is_unread_divider && !m.is_deleted =>
+						{
+							Some(m.id.clone())
+						}
+						whatsnap::DisplayItem::Album { messages, .. } => messages.first().map(|m| m.id.clone()),
+						_ => None,
+					}
+				});
+				if let Some(message_id) = msg_id {
+					let _ = tx_close_list.send(UiCommand::RemindAboutMessage(message_id));
+				}
+				event.skip(false);
 			} else if pressed(message_list::TRANSCRIBE) {
 				let voice_id = msgs_list_play.get_selection().and_then(|idx| {
 					let s = state_play.borrow();

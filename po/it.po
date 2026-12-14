@@ -10309,3 +10309,36 @@ msgstr ""
 msgid "{}. Transcript: {}"
 msgstr ""
 
+msgid "A message in a locked chat"
+msgstr ""
+
+msgid "Cancel re&minder"
+msgstr ""
+
+msgid "Don't remind you of this message"
+msgstr ""
+
+msgid "Get a notification about this message later"
+msgstr ""
+
+msgid "Re&mind me..."
+msgstr ""
+
+msgid "Remind Me"
+msgstr ""
+
+msgid "Remind me of the message"
+msgstr ""
+
+msgid "Reminder cancelled."
+msgstr ""
+
+msgid "Reminder: {}"
+msgstr ""
+
+msgid "When should whatSnap remind you of this message?"
+msgstr ""
+
+msgid "whatSnap will remind you at {}."
+msgstr ""
+

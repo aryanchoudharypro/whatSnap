@@ -237,6 +237,7 @@ The newest message is at the bottom. When you go up, whatSnap loads older messag
 | `F` | Forward. |
 | `V` | Vote in a poll, or answer an event. |
 | `X` | Transcribe a voice message. |
+| `M` | Remind you of the message later, or cancel its reminder. See [Reminders](#reminders). |
 | `Delete` | Delete. |
 | `Alt+Shift+R` | React, or see who reacted. |
 | `Ctrl+1` to `Ctrl+0` | React with one of your 10 quick reactions. Press it again to take the reaction back. |
@@ -247,7 +248,7 @@ The newest message is at the bottom. When you go up, whatSnap loads older messag
 
 Anywhere in an open chat, `Alt+Shift+1` reads the newest message, `Alt+Shift+2` the one before it, and so on up to `Alt+Shift+0` for the 10th newest, without moving the cursor in the message list. Press the same key twice quickly to open that message in the `View Message Text` dialog. If the newest messages aren't loaded because you jumped back in the chat, press `End` in the message list first.
 
-If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, `Alt+X` transcribes, and `Alt+J` goes back. `Alt+E`, `Alt+L` and `Alt+T` stay `Jump to Message Field` and `Read New Messages Aloud`, so to edit, go forward or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
+If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, `Alt+X` transcribes, `Alt+O` reads the text in a photo, and `Alt+J` goes back. `Alt+E`, `Alt+L`, `Alt+M` and `Alt+T` stay `Jump to Message Field`, `Read New Messages Aloud` and `Jump to Messages List`, so to edit, go forward, set a reminder or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
 
 While a voice message plays, `Left Arrow` and `J` go back 5 seconds, and `Right Arrow` and `L` go forward 5 seconds. To go back and forward by another amount, from 2 seconds to 1 minute, use `Go back and forward in voice messages by` on the Chats tab of the settings. When it is paused, these keys do nothing to it, so it stays paused. To change the speed, press `[` for slower or `]` for faster, or use the speed button. Its name is the current speed, for example `1.0x`. Like WA Web, the speed you pick is kept for every voice message.
 
@@ -355,6 +356,12 @@ You can also drag files from File Explorer onto the open chat, or paste them wit
 | `Ctrl+Enter` | Send the voice message. |
 
 You can also use the `Record voice message`, `Pause recording`, `Play preview`, `Send voice message`, and `Discard voice message` buttons. If you open another chat while you record, the recording is discarded. Select `View once` before you send, to send it as a view once voice message.
+
+### Reminders
+
+To be reminded of a message later, select it and press `M`, or choose `Remind me...` in its actions menu. Choose when: in 20 minutes, in 1 hour, in 3 hours, tomorrow at this time, or in a week. whatSnap says when it will remind you.
+
+At that time, whatSnap plays the message sound and shows a notification with the chat's name and the message's first line. Selecting the notification opens the chat. For a locked chat, the notification doesn't show the message. Reminders are kept when you close whatSnap; one that came due while whatSnap was closed is shown when you open it. To cancel a reminder, press `M` on the message again, or choose `Cancel reminder` in its actions menu.
 
 ### Other Chat Actions
 The Conversation menu has more actions for the open chat. It shows only the ones that fit that chat. When the chat list has the focus, the shortcuts for `Mute Chat`, `Archive Chat`, `Pin Chat`, `Lock Chat` and `Mark as Unread` work on the chat you are on in the list, like in WhatsApp Web:
@@ -737,6 +744,7 @@ You can't change these keys:
 | Voice message: slower | Messages | `[` |
 | Voice message: faster | Messages | `]` |
 | Voice message: transcribe | Messages | `X` |
+| Remind me of the message | Messages | `M` |
 | Selection mode on or off | Messages | `Ctrl+Space` |
 | View Message Text | Messages | `Shift+Enter` |
 | Read newest message to Read 10th newest message | Conversation | `Alt+Shift+1` to `Alt+Shift+9`, and `Alt+Shift+0` for the 10th |
