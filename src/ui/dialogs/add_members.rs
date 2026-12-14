@@ -41,6 +41,7 @@ pub fn build_add_members_dialog(parent: &impl WxWidget) -> AddMembersDialogParts
 	dialog_look::add_field(&sizer, &search_field, Field::Search, 0);
 
 	let contacts_listbox = CheckListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(contacts_listbox);
 	contacts_listbox.set_font(&theme::Fonts::body());
 	sizer.add(&contacts_listbox, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 

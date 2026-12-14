@@ -22,6 +22,7 @@ pub fn pick_share_target(parent: &impl WxWidget) -> Option<ShareChoice> {
 	theme::style_muted_label(&list_label);
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top, 10);
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	let labels: Vec<&str> = choices.iter().map(|choice| choice.label.as_str()).collect();
 	list.set_items(&labels);

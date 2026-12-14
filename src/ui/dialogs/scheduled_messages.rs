@@ -145,6 +145,7 @@ pub fn show_scheduled_messages(
 	list_label.set_font(&theme::Fonts::body_strong());
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top, 12);
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 

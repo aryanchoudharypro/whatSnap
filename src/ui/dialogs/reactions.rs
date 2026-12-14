@@ -312,6 +312,7 @@ fn build_react_page(panel: &Panel) -> ReactPage {
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top, 6);
 
 	let emoji_list = ListBox::builder(panel).build();
+	crate::ui::type_ahead::attach(emoji_list);
 	emoji_list.set_font(&theme::Fonts::body());
 	sizer.add(&emoji_list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 4);
 
@@ -363,6 +364,7 @@ fn build_viewer_page(panel: &Panel, dlg_w: i32) -> ViewerPage {
 	sizer.add(&people_label, 0, SizerFlag::Left | SizerFlag::Top, 8);
 
 	let people_list = ListBox::builder(panel).build();
+	crate::ui::type_ahead::attach(people_list);
 	people_list.set_font(&theme::Fonts::body());
 	sizer.add(&people_list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 4);
 
@@ -892,6 +894,7 @@ pub fn show_emoji_picker_dialog(parent: &impl WxWidget, title: &str, current: &s
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top, 8);
 
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::All, 10);
 
@@ -994,6 +997,7 @@ pub fn show_quick_presets_dialog(parent: &impl WxWidget, presets: &[String]) -> 
 	sizer.add(&hint, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
 
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::All, 10);
 

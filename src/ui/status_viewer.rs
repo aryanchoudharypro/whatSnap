@@ -368,6 +368,7 @@ fn build(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, list: Vec<Entry
 	on_stage(&viewers_label, STAGE_MUTED);
 	viewers_column.add(&viewers_label, 0, SizerFlag::Bottom, 4);
 	let viewers_list = ListBox::builder(&viewers_panel).build();
+	crate::ui::type_ahead::attach(viewers_list);
 	viewers_list.set_font(&theme::Fonts::body());
 	viewers_list.set_min_size(Size::new(-1, 110));
 	if theme::use_custom_colours() {

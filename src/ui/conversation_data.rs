@@ -77,6 +77,7 @@ pub fn build_conversation_data_dialog(parent: &impl WxWidget) -> ConversationDat
 	let media_list = ListBox::builder(&media_panel)
 		.with_style(ListBoxStyle::from_bits_retain(crate::ui::chat_rows::OWNER_DRAW))
 		.build();
+	crate::ui::type_ahead::attach(media_list);
 	media_list.set_font(&theme::Fonts::body());
 	media_sizer.add(&media_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	media_panel.set_sizer(media_sizer, true);
@@ -88,6 +89,7 @@ pub fn build_conversation_data_dialog(parent: &impl WxWidget) -> ConversationDat
 	theme::style_heading(&documents_label);
 	documents_sizer.add(&documents_label, 0, SizerFlag::All, 6);
 	let documents_list = ListBox::builder(&documents_panel).build();
+	crate::ui::type_ahead::attach(documents_list);
 	documents_list.set_font(&theme::Fonts::body());
 	documents_sizer.add(&documents_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	documents_panel.set_sizer(documents_sizer, true);
@@ -99,6 +101,7 @@ pub fn build_conversation_data_dialog(parent: &impl WxWidget) -> ConversationDat
 	theme::style_heading(&links_label);
 	links_sizer.add(&links_label, 0, SizerFlag::All, 6);
 	let links_list = ListBox::builder(&links_panel).build();
+	crate::ui::type_ahead::attach(links_list);
 	links_list.set_font(&theme::Fonts::body());
 	links_sizer.add(&links_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	links_panel.set_sizer(links_sizer, true);
@@ -111,6 +114,7 @@ pub fn build_conversation_data_dialog(parent: &impl WxWidget) -> ConversationDat
 	theme::style_heading(&common_groups_label);
 	common_groups_sizer.add(&common_groups_label, 0, SizerFlag::All, 6);
 	let common_groups_list = ListBox::builder(&common_groups_panel).build();
+	crate::ui::type_ahead::attach(common_groups_list);
 	common_groups_list.set_font(&theme::Fonts::body());
 	common_groups_sizer.add(&common_groups_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	common_groups_panel.set_sizer(common_groups_sizer, true);

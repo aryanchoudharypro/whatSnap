@@ -101,6 +101,7 @@ pub fn build_group_data_dialog(parent: &impl WxWidget) -> GroupDataDialogParts {
 	let members_list = ListBox::builder(&members_panel)
 		.with_style(ListBoxStyle::from_bits_retain(crate::ui::chat_rows::OWNER_DRAW))
 		.build();
+	crate::ui::type_ahead::attach(members_list);
 	members_list.set_font(&theme::Fonts::body());
 	members_sizer.add(&members_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 
@@ -156,6 +157,7 @@ pub fn build_group_data_dialog(parent: &impl WxWidget) -> GroupDataDialogParts {
 	let media_list = ListBox::builder(&media_panel)
 		.with_style(ListBoxStyle::from_bits_retain(crate::ui::chat_rows::OWNER_DRAW))
 		.build();
+	crate::ui::type_ahead::attach(media_list);
 	media_list.set_font(&theme::Fonts::body());
 	media_sizer.add(&media_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	media_panel.set_sizer(media_sizer, true);
@@ -167,6 +169,7 @@ pub fn build_group_data_dialog(parent: &impl WxWidget) -> GroupDataDialogParts {
 	theme::style_heading(&documents_label);
 	documents_sizer.add(&documents_label, 0, SizerFlag::All, 6);
 	let documents_list = ListBox::builder(&documents_panel).build();
+	crate::ui::type_ahead::attach(documents_list);
 	documents_list.set_font(&theme::Fonts::body());
 	documents_sizer.add(&documents_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	documents_panel.set_sizer(documents_sizer, true);
@@ -178,6 +181,7 @@ pub fn build_group_data_dialog(parent: &impl WxWidget) -> GroupDataDialogParts {
 	theme::style_heading(&links_label);
 	links_sizer.add(&links_label, 0, SizerFlag::All, 6);
 	let links_list = ListBox::builder(&links_panel).build();
+	crate::ui::type_ahead::attach(links_list);
 	links_list.set_font(&theme::Fonts::body());
 	links_sizer.add(&links_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	links_panel.set_sizer(links_sizer, true);
@@ -189,6 +193,7 @@ pub fn build_group_data_dialog(parent: &impl WxWidget) -> GroupDataDialogParts {
 	theme::style_heading(&groups_label);
 	groups_sizer.add(&groups_label, 0, SizerFlag::All, 6);
 	let groups_list = ListBox::builder(&groups_panel).build();
+	crate::ui::type_ahead::attach(groups_list);
 	groups_list.set_font(&theme::Fonts::body());
 	groups_sizer.add(&groups_list, 1, SizerFlag::Expand | SizerFlag::All, 6);
 	let join_group_btn = Button::builder(&groups_panel).with_label(crate::i18n::tr("Join group")).build();

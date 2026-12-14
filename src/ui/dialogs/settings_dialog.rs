@@ -721,6 +721,7 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 	accounts_list_label.set_font(&theme::Fonts::body());
 	account_sizer.add(&accounts_list_label, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 	let accounts_list = ListBox::builder(&account_panel).build();
+	crate::ui::type_ahead::attach(accounts_list);
 	accounts_list.set_font(&theme::Fonts::body());
 	theme::style_content(&accounts_list);
 	accounts_list.set_min_size(Size::new(-1, 132));

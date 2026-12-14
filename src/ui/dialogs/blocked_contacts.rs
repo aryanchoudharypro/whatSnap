@@ -165,6 +165,7 @@ pub fn show_blocked_contacts(
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top, 12);
 	let list =
 		ListBox::builder(&panel).with_style(ListBoxStyle::from_bits_retain(crate::ui::chat_rows::OWNER_DRAW)).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 

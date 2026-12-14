@@ -185,6 +185,7 @@ pub fn show_channel_followers(
 	theme::style_muted_label(&list_label);
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top | SizerFlag::Right, 10);
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	let labels: Vec<String> = followers.iter().map(ChannelFollower::label).collect();
 	let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
@@ -308,6 +309,7 @@ pub fn show_channel_people(parent: &dyn WxWidget, title: &str, summary: &str, gr
 	theme::style_muted_label(&list_label);
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top | SizerFlag::Right, 10);
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	let row_refs: Vec<&str> = rows.iter().map(String::as_str).collect();
 	list.set_items(&row_refs);
@@ -352,6 +354,7 @@ pub fn show_pending_admin_invites(
 	theme::style_muted_label(&list_label);
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top | SizerFlag::Right, 10);
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	let names: Vec<&str> = invites.iter().map(|(_, name)| name.as_str()).collect();
 	list.set_items(&names);
