@@ -129,7 +129,12 @@ func (acc *Account) setChatLockedRows(jid string, locked bool) {
 	for _, j := range jids {
 		args = append(args, j)
 	}
-	res, err := acc.db.Exec("UPDATE chats SET is_locked = ? WHERE jid IN ("+strings.Repeat(", ?", len(jids))[2:]+")", args...)
+	// WA Web (WAWebLockChat) unarchives and unpins a chat when it is locked.
+	set := "is_locked = ?"
+	if locked {
+		set = "is_locked = ?, archived = 0, pinned = 0, pinned_at = 0"
+	}
+	res, err := acc.db.Exec("UPDATE chats SET "+set+" WHERE jid IN ("+strings.Repeat(", ?", len(jids))[2:]+")", args...)
 	if err != nil || !locked {
 		return
 	}
