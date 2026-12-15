@@ -25,6 +25,9 @@ type Account struct {
 	cancel   context.CancelFunc
 	commands chan queuedCommand
 	closing  atomic.Bool
+	// lockedByApp is set while the app lock keeps this account shut: no
+	// connection and nothing sent to the app (app_lock.go).
+	lockedByApp atomic.Bool
 	// offlineSince is when the current connection started receiving the
 	// offline backlog (unix nanoseconds), 0 once the server has finished it.
 	offlineSince atomic.Int64

@@ -166,6 +166,13 @@ The `Filters` box shows only some chats: All chats, Unread, Favorites, Groups, a
 - `Ctrl+Shift+N` makes a new group.
 - `Chats -> New Community...` makes a new community.
 
+### App Lock
+App lock locks all of whatSnap with a password, like App lock in WhatsApp Web. Turn it on with `Account -> App Lock...`: choose `Enable app lock`, type a password twice (6 to 128 letters, numbers and common punctuation), then choose when it locks by itself: after 1 minute, 15 minutes, 1 hour or 8 hours without use. Time without use counts from your last key press or mouse move while whatSnap is the active window, or from when you switched away from it.
+
+`Account -> Lock App` (`Ctrl+Shift+L`) locks it at once. While whatSnap is locked it is disconnected from WhatsApp: no messages, calls or notifications come in, and the window shows only the lock screen. Type your password and press `Unlock`. whatSnap also starts locked.
+
+The password encrypts the key whatSnap uses to sign in to WhatsApp, and the lock is kept in each account's own data, not in the settings file. So without the password the only way back in is to log out: press `Forgot password?` on the lock screen. That deletes your chats on this computer and turns app lock off; link whatSnap again from your phone. After 10 wrong passwords whatSnap logs out the same way, as WhatsApp Web does. To turn app lock off, or change when it locks, use `Account -> App Lock...` again; turning it off asks for the password.
+
 ### Locked Chats
 A locked chat doesn't show in the chat list. When you have locked chats, a `Locked Chats` button shows below `New Chat`. Press it and type your secret code to show them.
 

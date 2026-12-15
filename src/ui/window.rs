@@ -690,6 +690,8 @@ pub fn switch_login_view(parts: &WindowParts, view: LoginView) {
 pub const MENU_ID_SETTINGS: i32 = 6001;
 pub const MENU_ID_LOGOUT: i32 = 6002;
 pub const MENU_ID_ACCOUNTS: i32 = 6063;
+pub const MENU_ID_LOCK_APP: i32 = 6099;
+pub const MENU_ID_APP_LOCK: i32 = 6100;
 pub const MENU_ID_CHECK_UPDATES: i32 = 6061;
 pub const MENU_ID_RECONNECT: i32 = 6003;
 pub const MENU_ID_NAV_CONVERSATIONS: i32 = 6010;
@@ -1247,6 +1249,16 @@ fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
 			crate::i18n::tr("Retry connecting to WhatsApp right away"),
 		)
 		.append_separator()
+		.append_item(
+			MENU_ID_LOCK_APP,
+			&default_menu_label(MENU_ID_LOCK_APP),
+			crate::i18n::tr("Lock whatSnap until the app lock password is entered"),
+		)
+		.append_item(
+			MENU_ID_APP_LOCK,
+			crate::i18n::tr("App Loc&k..."),
+			crate::i18n::tr("Turn the app lock on or off, or change when it locks"),
+		)
 		.append_item(MENU_ID_SETTINGS, &default_menu_label(MENU_ID_SETTINGS), crate::i18n::tr("Open settings"))
 		.append_item(
 			MENU_ID_LOGOUT,
@@ -5230,6 +5242,17 @@ pub fn bind_input_handlers(
 		event.skip(true);
 	});
 	crate::ui_commands::message_extras::bind_pin_bar(state, parts);
+	crate::ui_commands::app_lock::start_auto_lock(state, parts);
+	let tx_app_lock = ui_tx.clone();
+	parts.frame.on_menu_selected(move |evt| match evt.get_id() {
+		MENU_ID_LOCK_APP => {
+			let _ = tx_app_lock.send(UiCommand::LockApp);
+		}
+		MENU_ID_APP_LOCK => {
+			let _ = tx_app_lock.send(UiCommand::AppLockSettings);
+		}
+		_ => {}
+	});
 	let state_mention_click = state.clone();
 	let conv_parts_click = parts.conversations_parts;
 	parts.conversations_parts.mention_list.on_selection_changed(move |event| {

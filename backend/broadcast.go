@@ -15,6 +15,9 @@ import (
 )
 
 func (acc *Account) broadcastEvent(evtType string, data interface{}) {
+	if acc.appLocked() && !appLockEventAllowed(evtType) {
+		return
+	}
 	if evtType == "message" || evtType == "message_reaction" {
 		if m, ok := data.(map[string]interface{}); ok && acc.offlineResumeInProgress() {
 			m["offline"] = true
@@ -32,6 +35,9 @@ func (acc *Account) broadcastEvent(evtType string, data interface{}) {
 }
 
 func (acc *Account) sendEvent(conn net.Conn, evtType string, data interface{}) {
+	if acc.appLocked() && !appLockEventAllowed(evtType) {
+		return
+	}
 	line := acc.encodeEvent(evtType, data)
 	if line == nil {
 		return

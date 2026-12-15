@@ -79,6 +79,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				install_tray_icon(&state.borrow(), parts);
 			}
 
+			crate::ui_commands::app_lock::request_status(state);
 			let payload = serde_json::json!({
 				"action": "get_chats"
 			});
@@ -118,6 +119,11 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				let in_use = crate::ui_commands::misc::desired_presence(&s);
 				s.presence_sent = None;
 				crate::ui_commands::misc::send_presence(&mut s, in_use);
+			}
+		}
+		"app_locked" | "app_lock_status" | "app_lock_result" => {
+			if let Some(data) = val.get("data") {
+				crate::ui_commands::app_lock::on_event(t, data, state, parts);
 			}
 		}
 		"needs_login" => {

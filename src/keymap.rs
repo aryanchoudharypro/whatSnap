@@ -78,6 +78,7 @@ pub const ACTIONS: &[ActionDef] = &[
 		default: "Ctrl+Shift+A",
 	},
 	ActionDef { id: "reconnect", menu_id: Some(MENU_ID_RECONNECT), tab: 0, label: "&Reconnect Now", default: "F5" },
+	ActionDef { id: "lock_app", menu_id: Some(MENU_ID_LOCK_APP), tab: 0, label: "Lock Ap&p", default: "Ctrl+Shift+L" },
 	ActionDef { id: "exit", menu_id: Some(MENU_ID_EXIT), tab: 0, label: "E&xit whatSnap", default: "Ctrl+Q" },
 	ActionDef { id: "new_chat", menu_id: Some(MENU_ID_NEW_CHAT), tab: 0, label: "&New Chat", default: "Ctrl+N" },
 	ActionDef {

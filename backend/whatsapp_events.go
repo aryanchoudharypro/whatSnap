@@ -2114,6 +2114,7 @@ func (acc *Account) eventHandler(evt interface{}) {
 			"for_everyone": false,
 		})
 	case *events.Connected:
+		go acc.relockAfterLink()
 		acc.offlineSince.Store(time.Now().UnixNano())
 		acc.forgetPresenceSubscriptions()
 		acc.forgetChannelRefreshes()

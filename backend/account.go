@@ -138,6 +138,7 @@ func openAccount(id, dbPath string) (*Account, error) {
 	}
 	acc.waClient.Store(acc.buildClient(deviceStore))
 	acc.initCallClient()
+	acc.loadAppLock()
 	accountsMu.Lock()
 	accounts[id] = acc
 	accountsMu.Unlock()
@@ -150,7 +151,7 @@ func openAccount(id, dbPath string) (*Account, error) {
 	go acc.runDisappearingSweep()
 	go acc.fixupLegacyStickerTexts()
 	go acc.mergeAllKnownLIDRows()
-	if acc.wa().Store.ID != nil {
+	if acc.wa().Store.ID != nil && !acc.appLocked() {
 		acc.resetHistorySyncProgress()
 		acc.requestConnect(0)
 	}

@@ -90,6 +90,9 @@ func handleConnection(conn net.Conn) {
 		case "shutdown":
 			shutdownBackend()
 			continue
+		case "app_lock_status", "app_lock_enable", "app_lock_disable", "app_lock_duration", "app_lock_lock", "app_lock_unlock", "app_lock_forgot":
+			go handleAppLockCommand(conn, cmd.Account, cmd.Action, cmd.Data)
+			continue
 		}
 		acc := lookupAccount(cmd.Account)
 		if acc == nil {
@@ -153,6 +156,12 @@ func (acc *Account) dispatchCommand(conn net.Conn, cmd Command) {
 	switch cmd.Action {
 	case "send", "send_attachment", "send_sticker", "send_contacts", "send_poll", "send_event", "send_voice_message":
 		acc.markReadOnSend(cmd.Data)
+	}
+	if acc.appLocked() {
+		if cmd.Action == "hello" {
+			acc.sendEvent(conn, "app_locked", appLockStatus())
+		}
+		return
 	}
 	switch cmd.Action {
 	case "hello":
