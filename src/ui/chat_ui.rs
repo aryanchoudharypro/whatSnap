@@ -246,7 +246,7 @@ pub(crate) fn update_composer_buttons(s: &AppState, cp: &crate::ui::conversation
 			changed = true;
 		}
 		if cp.record_voice_btn.is_shown() {
-			cp.record_voice_btn.show(false);
+			cp.show_record_buttons(false);
 			changed = true;
 		}
 		if cp.cancel_edit_btn.is_shown() {
@@ -315,7 +315,7 @@ pub(crate) fn update_composer_buttons(s: &AppState, cp: &crate::ui::conversation
 			cp.reply_text_label.set_label(&orig_snip);
 		}
 		if cp.record_voice_btn.is_shown() {
-			cp.record_voice_btn.show(false);
+			cp.show_record_buttons(false);
 			changed = true;
 		}
 		if cp.send_message_btn.is_shown() != has_text {
@@ -362,7 +362,7 @@ pub(crate) fn update_composer_buttons(s: &AppState, cp: &crate::ui::conversation
 		}
 		let show_voice = !has_text;
 		if cp.record_voice_btn.is_shown() != show_voice {
-			cp.record_voice_btn.show(show_voice);
+			cp.show_record_buttons(show_voice);
 			changed = true;
 		}
 		// The box is named "Replying to Name" only: the quoted text was
@@ -778,7 +778,7 @@ pub(crate) fn apply_composer_access(s: &AppState, parts: &WindowParts, jid: &str
 	cp.send_message_btn.enable(enabled);
 	cp.add_attachment_btn.enable(enabled);
 	cp.emoji_btn.enable(enabled);
-	cp.record_voice_btn.enable(enabled);
+	cp.enable_record_buttons(enabled);
 	if is_blocked || is_restricted {
 		set_banner_label(cp, is_blocked);
 		cp.blocked_banner_btn.show(true);
@@ -787,7 +787,7 @@ pub(crate) fn apply_composer_access(s: &AppState, parts: &WindowParts, jid: &str
 		cp.add_attachment_btn.show(false);
 		cp.emoji_btn.show(false);
 		cp.send_message_btn.show(false);
-		cp.record_voice_btn.show(false);
+		cp.show_record_buttons(false);
 	} else {
 		cp.blocked_banner_btn.show(false);
 		if s.editing_message_id.is_none() && s.pending_reply_preview.is_none() {

@@ -581,7 +581,7 @@ fn show_attach_menu(button: Button, tx: &UiCommandSender) {
 /// it after the role ("Call button Alt+Shift+A") while the name stays the
 /// plain label. The tooltip shows it too, like WA Web's.
 #[derive(Clone, Copy)]
-pub(crate) struct ShortcutButtons([(Button, &'static str, &'static str); 6]);
+pub(crate) struct ShortcutButtons([(Button, &'static str, &'static str); 7]);
 
 /// Answers only the keyboard shortcut; everything else falls back to the
 /// button's own accessible object.
@@ -607,6 +607,7 @@ impl ShortcutButtons {
 			(c.emoji_btn, "Emoji and stickers", "emoji_panel"),
 			(c.add_attachment_btn, "Add attachment", crate::keymap::ATTACH),
 			(c.record_voice_btn, "Record voice message", voice::START_RECORDING),
+			(c.record_with_sound_btn, "Record with computer sound", voice::START_RECORDING_WITH_COMPUTER_SOUND),
 		])
 	}
 
@@ -2317,6 +2318,10 @@ pub fn bind_input_handlers(
 	parts.call_parts.screen_btn.on_click(move |_| {
 		let _ = tx_screen.send(UiCommand::ToggleScreenShare);
 	});
+	let tx_computer_sound = ui_tx.clone();
+	parts.call_parts.sound_btn.on_click(move |_| {
+		let _ = tx_computer_sound.send(UiCommand::ToggleComputerSound);
+	});
 	let tx_device_settings = ui_tx.clone();
 	parts.call_parts.device_settings_btn.on_click(move |_| {
 		let _ = tx_device_settings.send(UiCommand::ToggleCallDeviceSettings);
@@ -2531,6 +2536,8 @@ pub fn bind_input_handlers(
 					Some(UiCommand::MuteCall)
 				} else if keys::is_letter(key_code, 'D') {
 					Some(UiCommand::ToggleCallDeviceSettings)
+				} else if keys::is_letter(key_code, 'C') {
+					Some(UiCommand::ToggleComputerSound)
 				} else {
 					None
 				};
@@ -3308,6 +3315,8 @@ pub fn bind_input_handlers(
 			let keymap = state_voice_keys.borrow().keymap.clone();
 			let command = if keymap.is_pressed(voice::START_RECORDING, key_event) {
 				Some(UiCommand::StartRecording)
+			} else if keymap.is_pressed(voice::START_RECORDING_WITH_COMPUTER_SOUND, key_event) {
+				Some(UiCommand::StartRecordingWithComputerSound)
 			} else if keymap.is_pressed(voice::PAUSE_RECORDING, key_event) {
 				Some(UiCommand::TogglePauseRecording)
 			} else if keymap.is_pressed(voice::TOGGLE_PREVIEW, key_event) {
@@ -7922,6 +7931,53 @@ pub fn bind_input_handlers(
 	parts.conversations_parts.record_voice_btn.on_click(move |_| {
 		let _ = tx_record.send(UiCommand::StartRecording);
 	});
+	let tx_record = ui_tx.clone();
+	parts.conversations_parts.record_with_sound_btn.on_click(move |_| {
+		let _ = tx_record.send(UiCommand::StartRecordingWithComputerSound);
+	});
+
+	use crate::audio::computer_sound::Gain;
+	let announcer = parts.conversations_parts.messages_announcer;
+	for (slider, gain) in [
+		(parts.conversations_parts.mic_volume_slider, Gain::Mic),
+		(parts.conversations_parts.computer_volume_slider, Gain::Computer),
+		(parts.conversations_parts.nvda_volume_slider, Gain::Nvda),
+	] {
+		let tx_volume = ui_tx.clone();
+		slider.on_slider(move |event| {
+			let _ = tx_volume.send(UiCommand::RecordingVolume(gain, event.get_value().clamp(0, 100) as u8));
+		});
+		// Up and Page Up make it louder; a plain trackbar takes Up as lower.
+		let tx_volume = ui_tx.clone();
+		slider.on_key_down(move |event| {
+			if let WindowEventData::Keyboard(ref key) = event
+				&& !key.control_down()
+				&& !key.alt_down()
+			{
+				let code = key.get_key_code();
+				let step = if keys::is_up(code) || keys::is_right(code) {
+					1
+				} else if keys::is_down(code) || keys::is_left(code) {
+					-1
+				} else if code == Some(WXK_PAGEUP) {
+					10
+				} else if code == Some(WXK_PAGEDOWN) {
+					-10
+				} else {
+					0
+				};
+				if step != 0 {
+					let value = (slider.get_value() + step).clamp(0, 100);
+					slider.set_value(value);
+					let _ = tx_volume.send(UiCommand::RecordingVolume(gain, value as u8));
+					crate::platform::announce::announce(announcer, &format!("{value}%"));
+					event.skip(false);
+					return;
+				}
+			}
+			event.skip(true);
+		});
+	}
 
 	let tx_pause = ui_tx.clone();
 	parts.conversations_parts.pause_resume_btn.on_click(move |_| {

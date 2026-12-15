@@ -169,6 +169,10 @@ pub enum UiCommand {
 		message_id: String,
 	},
 	StartRecording,
+	/// Record the microphone and the computer's sound into one voice message.
+	StartRecordingWithComputerSound,
+	RecordingVolume(crate::audio::computer_sound::Gain, u8),
+	ComputerSoundFailed(String),
 	TogglePauseRecording,
 	ToggleVoicePreview,
 	/// Say the Nth newest message (1-based) without moving the cursor.
@@ -364,6 +368,7 @@ pub enum UiCommand {
 	ToggleCamera,
 	ToggleScreenShare,
 	ToggleCallDeviceSettings,
+	ToggleComputerSound,
 	SystemAudioFailed(String),
 	/// The call's microphone went silent (true) or picks up sound again.
 	MicHealth(bool),
@@ -557,6 +562,9 @@ pub(crate) enum NotificationSound {
 	MessageBackground,
 	MessageSent,
 	VoiceMessageSent,
+	VoiceRecordingStarted,
+	VoiceRecordingDiscarded,
+	VoiceRecordingPaused,
 	VoiceSequenceNext,
 	VoiceSequenceEnd,
 }
@@ -568,6 +576,9 @@ impl NotificationSound {
 			Self::MessageBackground => include_bytes!("../sounds/message_background.ogg"),
 			Self::MessageSent => include_bytes!("../sounds/message_sent.ogg"),
 			Self::VoiceMessageSent => include_bytes!("../sounds/voicemsg_send.ogg"),
+			Self::VoiceRecordingStarted => include_bytes!("../sounds/voicemsg_startrecording.ogg"),
+			Self::VoiceRecordingDiscarded => include_bytes!("../sounds/voicemsg_discard.ogg"),
+			Self::VoiceRecordingPaused => include_bytes!("../sounds/voicemsg_pauserecording.ogg"),
 			Self::VoiceSequenceNext => include_bytes!("../sounds/voice_seq_next.ogg"),
 			Self::VoiceSequenceEnd => include_bytes!("../sounds/voice_seq_end.ogg"),
 		}

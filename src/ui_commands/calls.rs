@@ -5,7 +5,7 @@ use wxdragon::prelude::*;
 
 use crate::{
 	AppState, CallVideo,
-	audio::{play_call_fail_sound, stop_call_ringing_sound},
+	audio::{play_call_fail_sound, stop_call_ringing_sound, system_audio::CallSound},
 	calls::{
 		helpers::{
 			SYSTEM_AUDIO_ANNOUNCEMENT, announce_call, local_camera_announcement, local_screen_share_announcement,
@@ -291,6 +291,7 @@ fn open_group_call_window(
 	c.mute_btn.show(true);
 	c.device_settings_btn.set_label(crate::i18n::tr("Device settings"));
 	c.device_settings_btn.show(true);
+	c.sound_btn.show(true);
 	c.input_device_group.show(false);
 	c.output_device_group.show(false);
 	c.camera_device_group.show(false);
@@ -452,6 +453,7 @@ fn dial(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, jid: String, vid
 	parts.call_parts.mute_btn.show(true);
 	parts.call_parts.device_settings_btn.set_label(crate::i18n::tr("Device settings"));
 	parts.call_parts.device_settings_btn.show(true);
+	parts.call_parts.sound_btn.show(true);
 	parts.call_parts.input_device_group.show(false);
 	parts.call_parts.output_device_group.show(false);
 	parts.call_parts.camera_device_group.show(false);
@@ -880,7 +882,7 @@ pub(crate) fn toggle_camera(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 			s.call_video.local_screen_on = false;
 			s.call_video.screen_send = None;
 			s.call_video.camera_before_share = false;
-			set_system_audio(&mut s, false);
+			set_system_audio(&mut s, parts, false);
 			send_call_toggle(&s, "set_screen_share", &call_id, false);
 			parts.call_parts.screen_btn.set_label(crate::i18n::tr("Share screen"));
 			true
@@ -923,7 +925,7 @@ pub(crate) fn toggle_camera(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 	if was_sharing {
 		s.call_video.local_screen_on = false;
 		s.call_video.camera_before_share = false;
-		set_system_audio(&mut s, false);
+		set_system_audio(&mut s, parts, false);
 		send_call_toggle(&s, "set_screen_share", &call_id, false);
 		parts.call_parts.screen_btn.set_label(crate::i18n::tr("Share screen"));
 	} else {
@@ -1011,7 +1013,7 @@ pub(crate) fn toggle_screen_share(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 	if s.call_video.local_screen_on && s.call_video.screen_send.take().is_some() {
 		// A dual-stream share: the camera never moved.
 		s.call_video.local_screen_on = false;
-		set_system_audio(&mut s, false);
+		set_system_audio(&mut s, parts, false);
 		send_call_toggle(&s, "set_screen_share", &call_id, false);
 		parts.call_parts.screen_btn.set_label(crate::i18n::tr("Share screen"));
 		drop(s);
@@ -1022,7 +1024,7 @@ pub(crate) fn toggle_screen_share(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 		let camera_returns = s.call_video.camera_before_share;
 		s.call_video.local_screen_on = false;
 		s.call_video.camera_before_share = false;
-		set_system_audio(&mut s, false);
+		set_system_audio(&mut s, parts, false);
 		send_call_toggle(&s, "set_screen_share", &call_id, false);
 		if camera_returns {
 			start_camera(&mut s, port);
@@ -1059,7 +1061,7 @@ pub(crate) fn toggle_screen_share(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 		let _ = s.ws_tx.send(msg.to_string());
 		parts.call_parts.screen_btn.set_label(crate::i18n::tr("Stop sharing screen"));
 		if with_sound {
-			set_system_audio(&mut s, true);
+			set_system_audio(&mut s, parts, true);
 		}
 		drop(s);
 		let shared = local_screen_share_announcement(true, choice.window_title.as_deref(), false);
@@ -1081,7 +1083,7 @@ pub(crate) fn toggle_screen_share(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 	parts.call_parts.screen_btn.set_label(crate::i18n::tr("Stop sharing screen"));
 	parts.call_parts.camera_btn.set_label(crate::i18n::tr("Turn camera on"));
 	if with_sound {
-		set_system_audio(&mut s, true);
+		set_system_audio(&mut s, parts, true);
 	}
 	drop(s);
 	let shared = local_screen_share_announcement(true, choice.window_title.as_deref(), camera_was_on);
@@ -1116,11 +1118,69 @@ fn ask_share_sound(parts: &WindowParts) -> Option<bool> {
 	}
 }
 
-pub(crate) fn set_system_audio(s: &mut AppState, on: bool) {
+pub(crate) fn set_system_audio(s: &mut AppState, parts: &WindowParts, on: bool) {
 	let ui_tx = s.ui_tx.clone();
+	let share = s.settings.call_computer_sound;
 	if let Some(audio) = s.active_call_audio.as_mut() {
-		audio.share_system_audio(on, &ui_tx);
+		audio.share_system_audio(on, share, &ui_tx);
 	}
+	let sharing = s.active_call_audio.as_ref().is_some_and(|audio| audio.sharing_system_audio());
+	parts.call_parts.sound_btn.set_label(crate::i18n::tr(if sharing {
+		"Stop sharing computer sound"
+	} else {
+		"Share computer sound"
+	}));
+}
+
+/// The call window's Share computer sound button and Ctrl+Shift+C: the
+/// computer's sound goes into the call with your microphone, in voice calls
+/// too, without sharing the screen.
+pub(crate) fn toggle_computer_sound(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let mut s = state.borrow_mut();
+	let Some(sharing) = s.active_call_audio.as_ref().map(|audio| audio.sharing_system_audio()) else { return };
+	if !sharing {
+		let current = s.settings.call_computer_sound;
+		drop(s);
+		let Some(share) = ask_share_computer_sound(parts, current) else { return };
+		s = state.borrow_mut();
+		if s.active_call_audio.is_none() {
+			return;
+		}
+		if share != current {
+			s.settings.call_computer_sound = share;
+			s.settings.save();
+		}
+	}
+	set_system_audio(&mut s, parts, !sharing);
+	drop(s);
+	let msg =
+		if sharing { crate::i18n::tr("Stopped sharing your computer's sound.") } else { SYSTEM_AUDIO_ANNOUNCEMENT };
+	announce_call(parts, msg, Priority::High);
+}
+
+/// The shares to choose from, in the order the dialog and Settings list them.
+pub(crate) const CALL_SOUND_CHOICES: [(CallSound, &str); 3] = [
+	(CallSound::WithoutNvda, "Computer sound without NVDA"),
+	(CallSound::WithNvda, "Computer sound with NVDA"),
+	(CallSound::NvdaOnly, "NVDA only"),
+];
+
+/// Asks what to share, starting on the last choice; None when cancelled.
+fn ask_share_computer_sound(parts: &WindowParts, current: CallSound) -> Option<CallSound> {
+	let choices: Vec<&str> = CALL_SOUND_CHOICES.iter().map(|(_, label)| crate::i18n::tr(label)).collect();
+	let dialog = SingleChoiceDialog::builder(
+		&parts.call_parts.frame,
+		crate::i18n::tr("The others hear what you share while your microphone is on. Share:"),
+		crate::i18n::tr("Share computer sound"),
+		&choices,
+	)
+	.build();
+	let at = CALL_SOUND_CHOICES.iter().position(|(share, _)| *share == current).unwrap_or(0);
+	dialog.set_selection(at as i32);
+	if dialog.show_modal() != wxdragon::id::ID_OK {
+		return None;
+	}
+	CALL_SOUND_CHOICES.get(usize::try_from(dialog.get_selection()).ok()?).map(|(share, _)| *share)
 }
 
 pub(crate) fn show_screen_share_controls(s: &AppState, parts: &WindowParts) {
@@ -1146,7 +1206,7 @@ pub(crate) fn system_audio_failed(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 	if !s.active_call_audio.as_ref().is_some_and(|audio| audio.sharing_system_audio()) {
 		return;
 	}
-	set_system_audio(&mut s, false);
+	set_system_audio(&mut s, parts, false);
 	drop(s);
 	let reason_text = crate::i18n::translate_backend_message(&reason);
 	let msg = crate::i18n::tr_fmt("Couldn't share your computer's sound: {}", &[&reason_text]);
@@ -1179,7 +1239,7 @@ pub(crate) fn screen_share_failed(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 	}
 	if s.call_video.screen_send.take().is_some() {
 		s.call_video.local_screen_on = false;
-		set_system_audio(&mut s, false);
+		set_system_audio(&mut s, parts, false);
 		if let Some(call_id) = s.active_call_id.clone() {
 			send_call_toggle(&s, "set_screen_share", &call_id, false);
 		}
@@ -1193,7 +1253,7 @@ pub(crate) fn screen_share_failed(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 	s.active_call_video_send = None;
 	s.call_video.local_screen_on = false;
 	s.call_video.camera_before_share = false;
-	set_system_audio(&mut s, false);
+	set_system_audio(&mut s, parts, false);
 	if let Some(call_id) = s.active_call_id.clone() {
 		send_call_toggle(&s, "set_screen_share", &call_id, false);
 		send_call_toggle(&s, "set_video", &call_id, false);

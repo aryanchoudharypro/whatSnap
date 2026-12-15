@@ -18,7 +18,8 @@ use windows::{
 			AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS,
 			ActivateAudioInterfaceAsync, IActivateAudioInterfaceAsyncOperation,
 			IActivateAudioInterfaceCompletionHandler, IActivateAudioInterfaceCompletionHandler_Impl,
-			IAudioCaptureClient, IAudioClient, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+			IAudioCaptureClient, IAudioClient, PROCESS_LOOPBACK_MODE,
+			PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE, PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
 			VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, WAVE_FORMAT_PCM, WAVEFORMATEX,
 		},
 		System::{
@@ -59,9 +60,39 @@ const LEVEL_RELEASE: f32 = 1.0 / 1600.0;
 const DUCK_DOWN: f32 = 1.0 / 480.0;
 const DUCK_UP: f32 = 1.0 / 8000.0;
 
-pub(crate) struct SystemMix {
+/// One capture's queue: a call sharing several apps mixes one per app.
+#[derive(Default)]
+struct Source {
 	queue: VecDeque<[f32; 2]>,
 	primed: bool,
+}
+
+impl Source {
+	fn push(&mut self, samples: &[f32]) {
+		self.queue.extend(samples.chunks_exact(2).map(|pair| [pair[0], pair[1]]));
+		if self.queue.len() > MIX_MAX {
+			let excess = self.queue.len() - MIX_PRIME;
+			self.queue.drain(..excess);
+		}
+	}
+
+	/// The next sample as captured, or silence until enough has queued up.
+	fn pop(&mut self) -> [f32; 2] {
+		if !self.primed {
+			if self.queue.len() < MIX_PRIME {
+				return [0.0; 2];
+			}
+			self.primed = true;
+		}
+		self.queue.pop_front().unwrap_or_else(|| {
+			self.primed = false;
+			[0.0; 2]
+		})
+	}
+}
+
+pub(crate) struct SystemMix {
+	sources: Vec<Source>,
 	/// How loud the voice is, followed sample by sample.
 	level: f32,
 	/// The ducking gain now: 1 untouched, DUCKED while talking.
@@ -70,24 +101,28 @@ pub(crate) struct SystemMix {
 
 impl Default for SystemMix {
 	fn default() -> Self {
-		Self { queue: VecDeque::new(), primed: false, level: 0.0, duck: 1.0 }
+		Self { sources: Vec::new(), level: 0.0, duck: 1.0 }
 	}
 }
 
 impl SystemMix {
 	/// Adds interleaved left/right samples at 16 kHz.
 	pub(crate) fn push(&mut self, samples: &[f32]) {
-		self.queue.extend(samples.chunks_exact(2).map(|pair| [pair[0], pair[1]]));
-		if self.queue.len() > MIX_MAX {
-			let excess = self.queue.len() - MIX_PRIME;
-			self.queue.drain(..excess);
+		self.push_from(0, samples);
+	}
+
+	/// Adds samples from capture number `source`; each is mixed in on its own.
+	pub(crate) fn push_from(&mut self, source: usize, samples: &[f32]) {
+		if self.sources.len() <= source {
+			self.sources.resize_with(source + 1, Source::default);
 		}
+		self.sources[source].push(samples);
 	}
 
 	/// Whether shared sound is flowing (also while it's silent: Windows hands
 	/// over silence while nothing plays).
 	pub(crate) fn sharing(&self) -> bool {
-		self.primed
+		self.sources.iter().any(|s| s.primed)
 	}
 
 	/// The shared sound to add to this voice sample, left and right, already
@@ -97,27 +132,28 @@ impl SystemMix {
 		self.level += (loud - self.level) * if loud > self.level { LEVEL_ATTACK } else { LEVEL_RELEASE };
 		let target = if duck && self.level > DUCK_THRESHOLD { DUCKED } else { 1.0 };
 		self.duck += (target - self.duck) * if target < self.duck { DUCK_DOWN } else { DUCK_UP };
-		if !self.primed {
-			if self.queue.len() < MIX_PRIME {
-				return [0.0; 2];
-			}
-			self.primed = true;
-		}
-		match self.queue.pop_front() {
-			Some([left, right]) => {
-				let gain = MIX_GAIN * self.duck;
-				[left * gain, right * gain]
-			}
-			None => {
-				self.primed = false;
-				[0.0; 2]
-			}
-		}
+		let gain = MIX_GAIN * self.duck;
+		self.pop().map(|sample| sample * gain)
+	}
+
+	/// The next sample of every capture added up, each silent until enough
+	/// of it has queued up.
+	pub(crate) fn pop(&mut self) -> [f32; 2] {
+		self.sources.iter_mut().fold([0.0; 2], |[left, right], source| {
+			let [l, r] = source.pop();
+			[left + l, right + r]
+		})
 	}
 
 	pub(crate) fn clear(&mut self) {
-		self.queue.clear();
-		self.primed = false;
+		self.sources.clear();
+	}
+
+	/// Drops what capture number `source` queued, for an app that quit.
+	fn clear_source(&mut self, source: usize) {
+		if let Some(source) = self.sources.get_mut(source) {
+			*source = Source::default();
+		}
 	}
 }
 
@@ -131,28 +167,176 @@ impl Drop for SystemAudioCapture {
 	}
 }
 
-pub(crate) fn start(mix: Arc<Mutex<SystemMix>>, ui_tx: UiCommandSender) -> SystemAudioCapture {
+/// Whose sound a capture takes: a process and everything it started, or
+/// everything else.
+#[derive(Clone, Copy)]
+pub(crate) enum Loopback {
+	Only(u32),
+	AllBut(u32),
+}
+
+/// What of the computer's sound a call shares. whatSnap itself is always
+/// left out: the others would hear themselves.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CallSound {
+	WithoutNvda,
+	/// The default: "Share screen and sound" has always shared NVDA too.
+	#[default]
+	WithNvda,
+	NvdaOnly,
+}
+
+/// A call's share, at the call's 16 kHz.
+pub(crate) fn start(share: CallSound, mix: Arc<Mutex<SystemMix>>, ui_tx: UiCommandSender) -> SystemAudioCapture {
+	let own = unsafe { GetCurrentProcessId() };
 	let stop = Arc::new(AtomicBool::new(false));
-	let thread_stop = Arc::clone(&stop);
+	let on_fail = move |e: String| {
+		let _ = ui_tx.send(UiCommand::SystemAudioFailed(e));
+	};
+	match (share, crate::audio::computer_sound::find_nvda()) {
+		(CallSound::NvdaOnly, Some(nvda)) => {
+			spawn_with(&stop, Loopback::Only(nvda), mix, at_call_rate(0), None, on_fail)
+		}
+		(CallSound::NvdaOnly, None) => on_fail(crate::i18n::tr("NVDA isn't running.").to_string()),
+		(CallSound::WithoutNvda, Some(nvda)) => follow_apps(&stop, own, nvda, mix),
+		_ => spawn_with(&stop, Loopback::AllBut(own), mix, at_call_rate(0), None, on_fail),
+	}
+	SystemAudioCapture { stop }
+}
+
+/// Shares every app playing sound but whatSnap and NVDA, looking every two
+/// seconds for one that started since.
+fn follow_apps(stop: &Arc<AtomicBool>, own: u32, nvda: u32, mix: Arc<Mutex<SystemMix>>) {
+	let stop = Arc::clone(stop);
+	let spawned = std::thread::Builder::new().name("shared apps".into()).spawn(move || {
+		if unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_err() {
+			return;
+		}
+		let _com = ComGuard;
+		// Each app's capture, with its own stop, so one that quits is let go.
+		let mut shared: Vec<(u32, Arc<AtomicBool>)> = Vec::new();
+		let mut sources = 0;
+		while !stop.load(Ordering::Relaxed) {
+			let (apps, running) = crate::audio::shared_apps::playing_apps(own, nvda);
+			shared.retain(|(pid, app_stop)| {
+				let alive = running.contains(pid);
+				if !alive {
+					log_line(&format!("system audio: process {pid} quit"));
+					app_stop.store(true, Ordering::Relaxed);
+				}
+				alive
+			});
+			for app in apps {
+				if app.iter().any(|pid| shared.iter().any(|(shared, _)| shared == pid)) {
+					continue;
+				}
+				log_line(&format!("system audio: sharing process {}", app[0]));
+				let app_stop = Arc::new(AtomicBool::new(false));
+				spawn_with(
+					&app_stop,
+					Loopback::Only(app[0]),
+					Arc::clone(&mix),
+					at_call_rate(sources),
+					Some(sources),
+					|e| {
+						log_line(&format!("system audio: couldn't share a process: {e}"));
+					},
+				);
+				sources += 1;
+				shared.push((app[0], app_stop));
+			}
+			std::thread::sleep(Duration::from_secs(2));
+		}
+		for (_, app_stop) in &shared {
+			app_stop.store(true, Ordering::Relaxed);
+		}
+	});
+	if let Err(e) = spawned {
+		log_line(&format!("system audio: couldn't start its thread: {e}"));
+	}
+}
+
+/// Takes 48 kHz stereo to the call's 16 kHz as capture number `source`.
+fn at_call_rate(source: usize) -> impl FnMut(&[f32], &Mutex<SystemMix>) + Send + 'static {
+	// Left and right each to 16 kHz, so a stereo call can send them apart.
+	let mut downsamplers = [Downsampler::new(CAPTURE_RATE, 1), Downsampler::new(CAPTURE_RATE, 1)];
+	let mut channel: Vec<f32> = Vec::new();
+	let mut resampled: [Vec<f32>; 2] = [Vec::new(), Vec::new()];
+	let mut interleaved: Vec<f32> = Vec::new();
+	move |scratch: &[f32], mix: &Mutex<SystemMix>| {
+		for (side, downsampler) in downsamplers.iter_mut().enumerate() {
+			channel.clear();
+			channel.extend(scratch.iter().skip(side).step_by(CAPTURE_CHANNELS as usize));
+			resampled[side].clear();
+			downsampler.process(&channel, &mut resampled[side]);
+		}
+		interleaved.clear();
+		for (&left, &right) in resampled[0].iter().zip(&resampled[1]) {
+			interleaved.extend([left, right]);
+		}
+		mix.lock().unwrap().push_from(source, &interleaved);
+	}
+}
+
+/// A capture at 48 kHz stereo, the rate voice messages are recorded at.
+pub(crate) fn start_raw(
+	target: Loopback,
+	mix: Arc<Mutex<SystemMix>>,
+	on_fail: impl FnOnce(String) + Send + 'static,
+) -> SystemAudioCapture {
+	spawn(target, mix, |scratch: &[f32], mix: &Mutex<SystemMix>| mix.lock().unwrap().push(scratch), on_fail)
+}
+
+fn spawn(
+	target: Loopback,
+	mix: Arc<Mutex<SystemMix>>,
+	on_samples: impl FnMut(&[f32], &Mutex<SystemMix>) + Send + 'static,
+	on_fail: impl FnOnce(String) + Send + 'static,
+) -> SystemAudioCapture {
+	let stop = Arc::new(AtomicBool::new(false));
+	spawn_with(&stop, target, mix, on_samples, None, on_fail);
+	SystemAudioCapture { stop }
+}
+
+/// Runs a capture until `stop` is set. `source` is the one app's capture of
+/// several, whose sound alone goes when it stops; None empties the mix.
+fn spawn_with(
+	stop: &Arc<AtomicBool>,
+	target: Loopback,
+	mix: Arc<Mutex<SystemMix>>,
+	mut on_samples: impl FnMut(&[f32], &Mutex<SystemMix>) + Send + 'static,
+	source: Option<usize>,
+	on_fail: impl FnOnce(String) + Send + 'static,
+) {
+	let thread_stop = Arc::clone(stop);
 	let spawned = std::thread::Builder::new().name("system audio".into()).spawn(move || {
 		let mut first = true;
+		let mut on_fail = Some(on_fail);
 		while !thread_stop.load(Ordering::Relaxed) {
-			if let Err(e) = run_session(&thread_stop, &mix, &mut first) {
+			if let Err(e) = run_session(&thread_stop, target, &mut first, &mut |scratch| on_samples(scratch, &mix)) {
 				log_line(&format!("system audio: session ended with error: {:?}", e));
 				if first {
-					let _ = ui_tx.send(UiCommand::SystemAudioFailed(e.to_string()));
+					if let Some(on_fail) = on_fail.take() {
+						on_fail(e.to_string());
+					}
 					break;
 				}
 				std::thread::sleep(Duration::from_millis(500));
 			}
 		}
-		mix.lock().unwrap().clear();
+		// One app's capture failing leaves the others' sound in the mix.
+		if thread_stop.load(Ordering::Relaxed) {
+			match source {
+				Some(source) => mix.lock().unwrap().clear_source(source),
+				None => mix.lock().unwrap().clear(),
+			}
+		}
 		log_line("system audio: thread exiting");
 	});
 	if let Err(e) = spawned {
 		log_line(&format!("system audio: couldn't start its thread: {e}"));
 	}
-	SystemAudioCapture { stop }
 }
 
 #[windows::core::implement(IActivateAudioInterfaceCompletionHandler)]
@@ -167,14 +351,18 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for Activated_Impl {
 	}
 }
 
-unsafe fn activate_loopback() -> crate::error::Result<IAudioClient> {
+unsafe fn activate_loopback(target: Loopback) -> crate::error::Result<IAudioClient> {
+	let (pid, mode): (u32, PROCESS_LOOPBACK_MODE) = match target {
+		Loopback::Only(pid) => (pid, PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE),
+		Loopback::AllBut(pid) => (pid, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE),
+	};
 	unsafe {
 		let mut params = AUDIOCLIENT_ACTIVATION_PARAMS {
 			ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
 			Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
 				ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
-					TargetProcessId: GetCurrentProcessId(),
-					ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+					TargetProcessId: pid,
+					ProcessLoopbackMode: mode,
 				},
 			},
 		};
@@ -223,14 +411,19 @@ unsafe fn activate_loopback() -> crate::error::Result<IAudioClient> {
 	}
 }
 
-fn run_session(stop: &AtomicBool, mix: &Mutex<SystemMix>, first: &mut bool) -> crate::error::Result<()> {
+fn run_session(
+	stop: &AtomicBool,
+	target: Loopback,
+	first: &mut bool,
+	on_samples: &mut dyn FnMut(&[f32]),
+) -> crate::error::Result<()> {
 	unsafe {
 		CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
 		let _com_guard = ComGuard;
 
 		// Each step is logged: a crash in here leaves nothing else behind.
 		log_line("system audio: opening process loopback");
-		let client = activate_loopback()?;
+		let client = activate_loopback(target)?;
 		log_line("system audio: loopback opened");
 		let block_align = CAPTURE_CHANNELS * 2;
 		let format = WAVEFORMATEX {
@@ -262,12 +455,7 @@ fn run_session(stop: &AtomicBool, mix: &Mutex<SystemMix>, first: &mut bool) -> c
 		*first = false;
 		log_line("system audio: capture started");
 
-		// Left and right each to 16 kHz, so a stereo call can send them apart.
-		let mut downsamplers = [Downsampler::new(CAPTURE_RATE, 1), Downsampler::new(CAPTURE_RATE, 1)];
 		let mut scratch: Vec<f32> = Vec::new();
-		let mut channel: Vec<f32> = Vec::new();
-		let mut resampled: [Vec<f32>; 2] = [Vec::new(), Vec::new()];
-		let mut interleaved: Vec<f32> = Vec::new();
 		while !stop.load(Ordering::Relaxed) {
 			if WaitForSingleObject(event, 200) != WAIT_OBJECT_0 {
 				continue;
@@ -289,18 +477,7 @@ fn run_session(stop: &AtomicBool, mix: &Mutex<SystemMix>, first: &mut bool) -> c
 					scratch.extend(src.iter().map(|&s| s as f32 / 32768.0));
 				}
 				capture_client.ReleaseBuffer(num_frames)?;
-
-				for (side, downsampler) in downsamplers.iter_mut().enumerate() {
-					channel.clear();
-					channel.extend(scratch.iter().skip(side).step_by(CAPTURE_CHANNELS as usize));
-					resampled[side].clear();
-					downsampler.process(&channel, &mut resampled[side]);
-				}
-				interleaved.clear();
-				for (&left, &right) in resampled[0].iter().zip(&resampled[1]) {
-					interleaved.extend([left, right]);
-				}
-				mix.lock().unwrap().push(&interleaved);
+				on_samples(&scratch);
 			}
 		}
 		client.Stop()?;
@@ -346,8 +523,22 @@ mod tests {
 		let mut mix = SystemMix::default();
 		mix.push(&stereo(0.1, 0.1, MIX_MAX));
 		mix.push(&stereo(0.9, 0.8, 1));
-		assert_eq!(mix.queue.len(), MIX_PRIME);
-		assert_eq!(mix.queue.back(), Some(&[0.9, 0.8]));
+		assert_eq!(mix.sources[0].queue.len(), MIX_PRIME);
+		assert_eq!(mix.sources[0].queue.back(), Some(&[0.9, 0.8]));
+	}
+
+	#[test]
+	fn the_captures_of_several_apps_add_up() {
+		let mut mix = SystemMix::default();
+		mix.push_from(0, &stereo(0.25, 0.25, MIX_PRIME));
+		mix.push_from(2, &stereo(0.5, -0.25, MIX_PRIME));
+		assert_eq!(mix.pop(), [0.75, 0.0]);
+		// One running dry leaves the other playing.
+		mix.push_from(2, &stereo(0.5, -0.25, 1));
+		for _ in 1..MIX_PRIME {
+			mix.pop();
+		}
+		assert_eq!(mix.pop(), [0.5, -0.25]);
 	}
 
 	#[test]

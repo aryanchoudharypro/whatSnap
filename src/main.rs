@@ -161,6 +161,8 @@ struct AppState {
 	is_voice_paused: bool,
 	voice_recording_path: Option<String>,
 	voice_recording_session: Option<audio::voice_recorder::RecordingSession>,
+	/// The computer's sound, while a recording takes it too.
+	voice_computer_sound: Option<Arc<audio::computer_sound::ComputerSound>>,
 	voice_recording_segments: Vec<String>,
 	voice_recording_start: Option<std::time::Instant>,
 	voice_paused_duration: std::time::Duration,
@@ -1276,6 +1278,7 @@ pub(crate) fn new_app_state(
 		is_voice_paused: false,
 		voice_recording_path: None,
 		voice_recording_session: None,
+		voice_computer_sound: None,
 		voice_recording_segments: Vec::new(),
 		voice_recording_start: None,
 		voice_paused_duration: std::time::Duration::ZERO,
@@ -1380,7 +1383,10 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::JumpToSearchResult { message_id, message_text } => {
 			ui_commands::chat_list::jump_to_search_result(state, parts, message_id, message_text)
 		}
-		UiCommand::StartRecording => ui_commands::voice::start_recording(state, parts),
+		UiCommand::StartRecording => ui_commands::voice::start_recording(state, parts, false),
+		UiCommand::StartRecordingWithComputerSound => ui_commands::voice::start_recording(state, parts, true),
+		UiCommand::RecordingVolume(which, percent) => ui_commands::voice::set_recording_volume(state, which, percent),
+		UiCommand::ComputerSoundFailed(reason) => ui_commands::voice::computer_sound_failed(state, parts, reason),
 		UiCommand::StopRecording => ui_commands::voice::stop_recording(state, parts),
 		UiCommand::TogglePauseRecording => ui_commands::voice::toggle_pause_recording(state, parts),
 		UiCommand::ToggleVoicePreview => ui_commands::voice::toggle_voice_preview(state, parts),
@@ -1487,6 +1493,7 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::LeaveCall => ui_commands::calls::leave_call(state, parts),
 		UiCommand::ToggleCamera => ui_commands::calls::toggle_camera(state, parts),
 		UiCommand::ToggleCallDeviceSettings => ui_commands::calls::toggle_call_device_settings(state, parts),
+		UiCommand::ToggleComputerSound => ui_commands::calls::toggle_computer_sound(state, parts),
 		UiCommand::CameraFailed(reason) => ui_commands::calls::camera_failed(state, parts, reason),
 		UiCommand::ToggleScreenShare => ui_commands::calls::toggle_screen_share(state, parts),
 		UiCommand::ScreenShareFailed(reason) => ui_commands::calls::screen_share_failed(state, parts, reason),

@@ -105,6 +105,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						parts.frame.layout();
 						parts.call_parts.mute_btn.show(true);
 						parts.call_parts.device_settings_btn.show(true);
+						parts.call_parts.sound_btn.show(true);
 						parts.call_parts.camera_btn.show(true);
 						parts.call_parts.camera_btn.set_label(if s.call_video.local_camera_on {
 							crate::i18n::tr("Turn camera off")
@@ -535,7 +536,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				s.call_video.local_camera_on = false;
 				s.call_video.local_screen_on = false;
 				s.call_video.camera_before_share = false;
-				crate::ui_commands::calls::set_system_audio(&mut s, false);
+				crate::ui_commands::calls::set_system_audio(&mut s, parts, false);
 				if was_sharing {
 					let msg = serde_json::json!({
 						"action": "set_screen_share",
@@ -724,6 +725,8 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						parts.call_parts.camera_btn.show(false);
 						parts.call_parts.screen_btn.show(false);
 						parts.call_parts.device_settings_btn.show(false);
+						parts.call_parts.sound_btn.show(false);
+						parts.call_parts.sound_btn.set_label(crate::i18n::tr("Share computer sound"));
 						parts.call_parts.device_settings_btn.set_label(crate::i18n::tr("Device settings"));
 						parts.call_parts.leave_btn.show(false);
 						parts.call_parts.add_participant_btn.show(false);
@@ -1049,6 +1052,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					parts.call_parts.camera_btn.show(true);
 					parts.call_parts.device_settings_btn.set_label(crate::i18n::tr("Device settings"));
 					parts.call_parts.device_settings_btn.show(true);
+					parts.call_parts.sound_btn.show(true);
 					parts.call_parts.input_device_group.show(false);
 					parts.call_parts.output_device_group.show(false);
 					parts.call_parts.camera_device_group.show(false);

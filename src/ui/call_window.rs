@@ -29,6 +29,8 @@ pub struct CallWindowParts {
 	pub waiting_answer_btn: Button,
 	pub waiting_decline_btn: Button,
 	pub mute_btn: Button,
+	/// Shares or stops sharing the computer's sound in the call (Ctrl+Shift+C).
+	pub sound_btn: Button,
 	pub camera_btn: Button,
 	pub screen_btn: Button,
 	pub device_settings_btn: Button,
@@ -232,6 +234,11 @@ pub fn build_call_window() -> CallWindowParts {
 	btn_sizer.add(&mute_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
 	mute_btn.show(false);
 
+	let sound_btn = Button::builder(&btn_panel).with_label(crate::i18n::tr("Share computer sound")).build();
+	crate::ui::owner_draw::install_tile(&sound_btn, CALL_BG);
+	btn_sizer.add(&sound_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
+	sound_btn.show(false);
+
 	let camera_btn = Button::builder(&btn_panel).with_label(crate::i18n::tr("Turn camera on")).build();
 	crate::ui::owner_draw::install_tile(&camera_btn, CALL_BG);
 	btn_sizer.add(&camera_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
@@ -349,6 +356,7 @@ pub fn build_call_window() -> CallWindowParts {
 		waiting_answer_btn,
 		waiting_decline_btn,
 		mute_btn,
+		sound_btn,
 		camera_btn,
 		screen_btn,
 		device_settings_btn,
