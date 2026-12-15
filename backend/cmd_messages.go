@@ -563,6 +563,8 @@ func (acc *Account) sendDesiredPresence(force bool) {
 		acc.desiredPresenceMu.Lock()
 		acc.sentPresence = ""
 		acc.desiredPresenceMu.Unlock()
+	} else if state == types.PresenceAvailable {
+		acc.presenceWentLive()
 	}
 }
 
@@ -596,6 +598,8 @@ func (acc *Account) ensureAvailableForRead() {
 		acc.desiredPresenceMu.Lock()
 		acc.sentPresence = ""
 		acc.desiredPresenceMu.Unlock()
+	} else {
+		acc.presenceWentLive()
 	}
 }
 
@@ -631,9 +635,40 @@ func (acc *Account) hasUnacknowledgedMessages(jid string) bool {
 	return err == nil
 }
 
+// forgetPresenceSubscriptions drops our subscriptions the way the server
+// does when we go unavailable or the socket drops (WA Web clearAllPresence).
+// whatsmeow is told too, so it doesn't renew them on reconnect before our
+// "available" is out.
 func (acc *Account) forgetPresenceSubscriptions() {
+	acc.desiredPresenceMu.Lock()
+	acc.presenceLive = false
+	acc.desiredPresenceMu.Unlock()
+	if c := acc.wa(); c != nil {
+		acc.presenceSubscribed.Range(func(key, _ any) bool {
+			c.DangerousInternals().TrackPresenceSubscription(key.(types.JID), false)
+			return true
+		})
+	}
 	acc.presenceSubscribed.Clear()
 	acc.stopGroupPresence()
+}
+
+// presenceWentLive runs once the server has our "available": the server sends
+// presence only to a client it sees as available, so the open chat is
+// subscribed now (again, after idle or a reconnect), as WA Web's presence
+// collection does when the chat is looked at.
+func (acc *Account) presenceWentLive() {
+	acc.desiredPresenceMu.Lock()
+	if acc.sentPresence != types.PresenceAvailable {
+		acc.desiredPresenceMu.Unlock()
+		return
+	}
+	acc.presenceLive = true
+	open := acc.presenceOpen
+	acc.desiredPresenceMu.Unlock()
+	if !open.IsEmpty() {
+		acc.followPresence(open)
+	}
 }
 
 func (acc *Account) handleSubscribePresence(raw json.RawMessage) {
@@ -650,22 +685,47 @@ func (acc *Account) handleSubscribePresence(raw json.RawMessage) {
 		return
 	}
 	jid = jid.ToNonAD()
+	acc.desiredPresenceMu.Lock()
+	acc.presenceOpen = jid
+	live := acc.presenceLive
+	acc.desiredPresenceMu.Unlock()
+	if live {
+		acc.followPresence(jid)
+	} else {
+		debugf("Presence of %s waits for our available", jid)
+	}
+}
+
+// followPresence subscribes the open chat's presence, or its group's online count.
+func (acc *Account) followPresence(jid types.JID) {
 	acc.openGroupPresence(jid)
 	acc.subscribeUserPresence(jid)
 }
 
+// subscribeUserPresence subscribes by LID only, like WA Web
+// (WAWebPresenceCollection._subscribe refuses a 1:1 key that isn't a LID);
+// the phone number is used only for a contact whose LID we don't know.
 func (acc *Account) subscribeUserPresence(jid types.JID) {
 	if jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer {
 		return
 	}
 	jid = jid.ToNonAD()
-	if own := acc.wa().Store.ID; own != nil && jid.User == own.User || jid.User == acc.wa().Store.GetLID().User {
+	c := acc.wa()
+	if c == nil || c.Store == nil {
+		return
+	}
+	if jid.Server == types.DefaultUserServer {
+		if lid, err := c.Store.LIDs.GetLIDForPN(context.Background(), jid); err == nil && !lid.IsEmpty() {
+			jid = lid.ToNonAD()
+		}
+	}
+	if acc.isOwnJID(jid) {
 		return
 	}
 	if _, already := acc.presenceSubscribed.LoadOrStore(jid, struct{}{}); already {
 		return
 	}
-	err := acc.wa().SubscribePresence(context.Background(), jid)
+	err := c.SubscribePresence(context.Background(), jid)
 	if err != nil {
 		acc.presenceSubscribed.Delete(jid)
 		log.Printf("Error subscribing to presence: %v", err)

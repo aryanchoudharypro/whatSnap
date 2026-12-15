@@ -1377,6 +1377,9 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					format!("{} (online)", name)
 				};
 
+				// The server answers every resubscribe (focus back, reconnect)
+				// with the presence again: only a change is said.
+				let unchanged = s.presence_labels.get(&clean_jid) == Some(&btn_label);
 				s.presence_labels.insert(clean_jid.clone(), btn_label.clone());
 				s.presence_labels.insert(jid.to_string(), btn_label.clone());
 				let was_online = s.contact_online.insert(clean_jid.clone(), !unavailable);
@@ -1419,7 +1422,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					} else {
 						crate::i18n::tr_fmt("{} is now online", &[&name])
 					};
-					if should_announce {
+					if should_announce && !unchanged {
 						crate::platform::announce::announce(
 							parts.conversations_parts.messages_announcer,
 							&announcement,

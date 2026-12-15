@@ -115,6 +115,8 @@ type Account struct {
 	desiredPresence        types.Presence
 	sentPresence           types.Presence
 	readPresenceTimer      *time.Timer
+	presenceLive           bool
+	presenceOpen           types.JID
 	presenceSubscribed     sync.Map
 	groupPresence          groupPresenceState
 	stickerStore           struct {
