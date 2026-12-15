@@ -10570,3 +10570,21 @@ msgstr ""
 msgid "{}. Transcript: {}"
 msgstr ""
 
+msgid "Copy a link"
+msgstr ""
+
+msgid "Download the file"
+msgstr ""
+
+msgid "Message info"
+msgstr ""
+
+msgid "Reply privately"
+msgstr ""
+
+msgid "Retry sending"
+msgstr ""
+
+msgid "Save the file as"
+msgstr ""
+

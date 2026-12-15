@@ -657,6 +657,63 @@ fn set_call_window_shortcuts(c: &crate::ui::call_window::CallWindowParts) {
 	}
 }
 
+/// The message list keys for what is otherwise only in a message's actions
+/// menu. Each does what its menu item does, and nothing where the menu
+/// wouldn't show it.
+fn message_key_action(
+	action: &str,
+	m: &whatsnap::ChatMessage,
+	state: &Rc<std::cell::RefCell<crate::AppState>>,
+	tx: &UiCommandSender,
+	frame: &Frame,
+	announcer: StaticText,
+) {
+	let id = m.id.clone();
+	let media = crate::ui::message_art::media_action_for(m).is_some();
+	let cmd = match action {
+		message_list::INFO if m.from_me || m.is_poll() => Some(UiCommand::GetMessageInfo { message_id: id }),
+		message_list::SAVE if m.is_voice() => Some(UiCommand::SaveMediaAs),
+		message_list::SAVE if media && m.is_media_downloaded() => Some(UiCommand::SaveMediaMessageAs(id)),
+		message_list::SAVE | message_list::DOWNLOAD if media && !m.is_media_downloaded() => {
+			Some(UiCommand::DownloadMediaMessage(id))
+		}
+		message_list::REPLY_PRIVATELY => {
+			let s = state.borrow();
+			let chat = s.selected_chat.clone().unwrap_or_default();
+			crate::ui_commands::messaging::can_reply_privately(&s, &chat, m).then_some(UiCommand::ReplyPrivately(id))
+		}
+		message_list::RETRY if m.from_me && (m.status == "pending" || m.status == "failed") => {
+			Some(UiCommand::RetryMessage { message_id: id })
+		}
+		message_list::COPY_LINK => {
+			let links = m.links();
+			let link = if links.len() <= 1 {
+				links.first().cloned()
+			} else {
+				let choices: Vec<&str> = links.iter().map(String::as_str).collect();
+				let dialog = SingleChoiceDialog::builder(
+					frame,
+					crate::i18n::tr("Select a link to copy:"),
+					crate::i18n::tr("Copy Link"),
+					&choices,
+				)
+				.build();
+				if dialog.show_modal() == wxdragon::id::ID_OK { dialog.get_string_selection() } else { None }
+			};
+			if let Some(link) = link
+				&& crate::copy_text(&link)
+			{
+				crate::platform::announce::announce(announcer, crate::i18n::tr("Link copied."));
+			}
+			None
+		}
+		_ => None,
+	};
+	if let Some(cmd) = cmd {
+		let _ = tx.send(cmd);
+	}
+}
+
 /// Your newest message in the open chat, when it can still be edited and Up
 /// Arrow is set to edit it: like WhatsApp on phones and Windows, only the
 /// very last one you sent, never an older one.
@@ -7097,6 +7154,27 @@ pub fn bind_input_handlers(
 				} else {
 					event.skip(true);
 				}
+			} else if let Some(action) = [
+				message_list::INFO,
+				message_list::SAVE,
+				message_list::DOWNLOAD,
+				message_list::REPLY_PRIVATELY,
+				message_list::RETRY,
+				message_list::COPY_LINK,
+			]
+			.into_iter()
+			.find(|id| pressed(id))
+			{
+				let msg = msgs_list_play.get_selection().and_then(|idx| {
+					match state_play.borrow().display_items.get(idx as usize)? {
+						whatsnap::DisplayItem::Single(m) => Some(m.clone()),
+						whatsnap::DisplayItem::Album { messages, .. } => messages.first().cloned(),
+					}
+				});
+				if let Some(m) = msg.filter(|m| !m.is_deleted && !m.is_date_divider && !m.is_unread_divider) {
+					message_key_action(action, &m, &state_play, &tx_close_list, &parent_frame, msgs_announcer);
+				}
+				event.skip(false);
 			} else if pressed(message_list::TRANSCRIBE) {
 				let voice_id = msgs_list_play.get_selection().and_then(|idx| {
 					let s = state_play.borrow();
