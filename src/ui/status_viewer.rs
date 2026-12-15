@@ -149,6 +149,13 @@ fn show_ms(entry: &Entry) -> i32 {
 	(SHOW_MS + PER_CHAR_MS * entry.text.chars().count() as i32).min(MAX_SHOW_MS)
 }
 
+/// Whether showing a status is enough to mark it viewed. Only one with
+/// nothing to download is: a photo, a video or a voice note is marked in
+/// `media_ready` instead, once it has actually arrived.
+fn marks_viewed_when_shown(entry: &Entry) -> bool {
+	entry.media_type.is_empty()
+}
+
 pub(crate) fn show(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, start_id: &str) -> ViewerOutcome {
 	let (list, auto) = {
 		let s = state.borrow();
@@ -938,17 +945,18 @@ impl Viewer {
 		if !entry.from_me {
 			spoken.push_str(&reaction_note(&entry.my_reaction));
 		}
-		if !entry.media_type.is_empty() {
+		if marks_viewed_when_shown(&entry) {
+			self.start_timer(&entry);
+			self.mark_viewed(&entry);
+		} else {
+			// Marked in media_ready instead, once the download has finished.
 			send(
 				&self.state,
 				"prepare_media",
 				serde_json::json!({ "jid": "status@broadcast", "message_id": entry.id }),
 			);
-		} else {
-			self.start_timer(&entry);
 		}
 		crate::platform::announce::announce(self.announcer, &spoken);
-		self.mark_viewed(&entry);
 	}
 
 	fn refresh_bar(&self) {
@@ -1339,6 +1347,10 @@ impl Viewer {
 		let Some(entry) = self.current() else { return };
 		*self.media_path.borrow_mut() = Some(path.clone());
 		self.save_btn.enable(true);
+		// The status is here at last, so this is the first moment it can be
+		// marked viewed: doing that when it was opened told the poster they
+		// had been seen even when the download never finished.
+		self.mark_viewed(&entry);
 		if entry.media_type == "video" || entry.media_type == "audio" || entry.media_type == "voice" {
 			self.player.panel.show(true);
 			self.dialog.layout();
@@ -1362,9 +1374,13 @@ impl Viewer {
 	}
 
 	fn media_failed(&self, message: &str) {
-		crate::platform::announce::announce(self.announcer, &crate::i18n::translate_backend_message(message));
-		if let Some(entry) = self.current() {
-			self.start_timer(&entry);
+		let message = crate::i18n::translate_backend_message(message);
+		crate::platform::announce::announce(self.announcer, &message);
+		// The status stays where it is, unmarked and with no timer of its
+		// own, so the failure can be read and tried again by moving away and
+		// back. Advancing on its own would carry it off the screen.
+		if self.current().is_some() {
+			self.content.set_value(&message);
 		}
 	}
 
@@ -1535,4 +1551,36 @@ pub(crate) fn on_event(t: &str, data: &serde_json::Value) -> bool {
 		_ => {}
 	}
 	false
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn entry(media_type: &str) -> Entry {
+		Entry {
+			poster_jid: "919876543210@s.whatsapp.net".to_string(),
+			poster_name: "Aman Kumar".to_string(),
+			from_me: false,
+			muted: false,
+			id: "3EB0C767D097B7C7C030".to_string(),
+			text: String::new(),
+			media_type: media_type.to_string(),
+			timestamp: 0,
+			viewed: false,
+			my_reaction: String::new(),
+			background: 0,
+			text_color: 0,
+			font: 0,
+			mention_kind: String::new(),
+		}
+	}
+
+	#[test]
+	fn only_a_status_with_nothing_to_download_is_marked_viewed_when_it_is_shown() {
+		assert!(marks_viewed_when_shown(&entry("")));
+		assert!(!marks_viewed_when_shown(&entry("image")));
+		assert!(!marks_viewed_when_shown(&entry("video")));
+		assert!(!marks_viewed_when_shown(&entry("voice")));
+	}
 }
