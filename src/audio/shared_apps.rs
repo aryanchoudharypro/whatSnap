@@ -3,7 +3,7 @@
 //! out two (whatSnap, whose call sound would go back to the others, and NVDA),
 //! so like WinZapp each app playing sound is taken on its own instead.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use windows::{
 	Win32::{
@@ -25,8 +25,10 @@ use windows::{
 /// The processes with sound to share now, each with its parents after it,
 /// parents first, so an app is never taken twice through a parent and a child.
 /// The caller's thread must have COM.
-pub(crate) fn playing_apps(own: u32, nvda: u32) -> Vec<Vec<u32>> {
-	apps_to_share(&session_pids(), &process_parents(), own, nvda)
+/// Also gives every process running now, to let go of the apps that quit.
+pub(crate) fn playing_apps(own: u32, nvda: u32) -> (Vec<Vec<u32>>, HashSet<u32>) {
+	let parents = process_parents();
+	(apps_to_share(&session_pids(), &parents, own, nvda), parents.into_keys().collect())
 }
 
 fn apps_to_share(sessions: &[u32], parents: &HashMap<u32, u32>, own: u32, nvda: u32) -> Vec<Vec<u32>> {
@@ -41,11 +43,14 @@ fn apps_to_share(sessions: &[u32], parents: &HashMap<u32, u32>, own: u32, nvda: 
 		}
 		chain
 	};
+	// Taking a process takes everything it started, so a process that
+	// whatSnap or NVDA runs under (Explorer, say) would bring them in too.
+	let ancestors: HashSet<u32> = chain(own).into_iter().chain(chain(nvda)).collect();
 	let mut apps: Vec<Vec<u32>> = sessions
 		.iter()
-		.filter(|&&pid| pid != 0 && pid != own)
+		.filter(|&&pid| pid != 0 && !ancestors.contains(&pid))
 		.map(|&pid| chain(pid))
-		.filter(|chain| !chain.contains(&nvda))
+		.filter(|chain| !chain.contains(&nvda) && !chain.contains(&own))
 		.collect();
 	apps.sort_by_key(Vec::len);
 	apps.dedup();
@@ -107,6 +112,16 @@ mod tests {
 		let parents = HashMap::from([(10, 4), (20, 4), (21, 20), (30, 4), (31, 30)]);
 		let apps = apps_to_share(&[0, 10, 21, 31, 20], &parents, 10, 20);
 		assert_eq!(apps, vec![vec![31, 30, 4]]);
+	}
+
+	#[test]
+	fn a_process_whatsnap_or_nvda_runs_under_is_left_out() {
+		// Explorer (4) plays a sound, and whatSnap (10) and NVDA (20) run under it.
+		let parents = HashMap::from([(10, 4), (20, 4), (30, 4)]);
+		assert_eq!(apps_to_share(&[4, 30], &parents, 10, 20), vec![vec![30, 4]]);
+		// A process whatSnap started is left out like whatSnap.
+		let parents = HashMap::from([(10, 4), (11, 10)]);
+		assert!(apps_to_share(&[11], &parents, 10, 20).is_empty());
 	}
 
 	#[test]

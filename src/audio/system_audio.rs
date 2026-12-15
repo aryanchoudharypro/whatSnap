@@ -148,6 +148,13 @@ impl SystemMix {
 	pub(crate) fn clear(&mut self) {
 		self.sources.clear();
 	}
+
+	/// Drops what capture number `source` queued, for an app that quit.
+	fn clear_source(&mut self, source: usize) {
+		if let Some(source) = self.sources.get_mut(source) {
+			*source = Source::default();
+		}
+	}
 }
 
 pub(crate) struct SystemAudioCapture {
@@ -173,8 +180,9 @@ pub(crate) enum Loopback {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CallSound {
-	#[default]
 	WithoutNvda,
+	/// The default: "Share screen and sound" has always shared NVDA too.
+	#[default]
 	WithNvda,
 	NvdaOnly,
 }
@@ -187,10 +195,12 @@ pub(crate) fn start(share: CallSound, mix: Arc<Mutex<SystemMix>>, ui_tx: UiComma
 		let _ = ui_tx.send(UiCommand::SystemAudioFailed(e));
 	};
 	match (share, crate::audio::computer_sound::find_nvda()) {
-		(CallSound::NvdaOnly, Some(nvda)) => spawn_with(&stop, Loopback::Only(nvda), mix, at_call_rate(0), on_fail),
+		(CallSound::NvdaOnly, Some(nvda)) => {
+			spawn_with(&stop, Loopback::Only(nvda), mix, at_call_rate(0), None, on_fail)
+		}
 		(CallSound::NvdaOnly, None) => on_fail(crate::i18n::tr("NVDA isn't running.").to_string()),
 		(CallSound::WithoutNvda, Some(nvda)) => follow_apps(&stop, own, nvda, mix),
-		_ => spawn_with(&stop, Loopback::AllBut(own), mix, at_call_rate(0), on_fail),
+		_ => spawn_with(&stop, Loopback::AllBut(own), mix, at_call_rate(0), None, on_fail),
 	}
 	SystemAudioCapture { stop }
 }
@@ -204,20 +214,42 @@ fn follow_apps(stop: &Arc<AtomicBool>, own: u32, nvda: u32, mix: Arc<Mutex<Syste
 			return;
 		}
 		let _com = ComGuard;
-		let mut shared: Vec<u32> = Vec::new();
+		// Each app's capture, with its own stop, so one that quits is let go.
+		let mut shared: Vec<(u32, Arc<AtomicBool>)> = Vec::new();
+		let mut sources = 0;
 		while !stop.load(Ordering::Relaxed) {
-			for app in crate::audio::shared_apps::playing_apps(own, nvda) {
-				if app.iter().any(|pid| shared.contains(pid)) {
+			let (apps, running) = crate::audio::shared_apps::playing_apps(own, nvda);
+			shared.retain(|(pid, app_stop)| {
+				let alive = running.contains(pid);
+				if !alive {
+					log_line(&format!("system audio: process {pid} quit"));
+					app_stop.store(true, Ordering::Relaxed);
+				}
+				alive
+			});
+			for app in apps {
+				if app.iter().any(|pid| shared.iter().any(|(shared, _)| shared == pid)) {
 					continue;
 				}
 				log_line(&format!("system audio: sharing process {}", app[0]));
-				let source = shared.len();
-				spawn_with(&stop, Loopback::Only(app[0]), Arc::clone(&mix), at_call_rate(source), |e| {
-					log_line(&format!("system audio: couldn't share a process: {e}"));
-				});
-				shared.push(app[0]);
+				let app_stop = Arc::new(AtomicBool::new(false));
+				spawn_with(
+					&app_stop,
+					Loopback::Only(app[0]),
+					Arc::clone(&mix),
+					at_call_rate(sources),
+					Some(sources),
+					|e| {
+						log_line(&format!("system audio: couldn't share a process: {e}"));
+					},
+				);
+				sources += 1;
+				shared.push((app[0], app_stop));
 			}
 			std::thread::sleep(Duration::from_secs(2));
+		}
+		for (_, app_stop) in &shared {
+			app_stop.store(true, Ordering::Relaxed);
 		}
 	});
 	if let Err(e) = spawned {
@@ -263,16 +295,18 @@ fn spawn(
 	on_fail: impl FnOnce(String) + Send + 'static,
 ) -> SystemAudioCapture {
 	let stop = Arc::new(AtomicBool::new(false));
-	spawn_with(&stop, target, mix, on_samples, on_fail);
+	spawn_with(&stop, target, mix, on_samples, None, on_fail);
 	SystemAudioCapture { stop }
 }
 
-/// Runs a capture until `stop` is set.
+/// Runs a capture until `stop` is set. `source` is the one app's capture of
+/// several, whose sound alone goes when it stops; None empties the mix.
 fn spawn_with(
 	stop: &Arc<AtomicBool>,
 	target: Loopback,
 	mix: Arc<Mutex<SystemMix>>,
 	mut on_samples: impl FnMut(&[f32], &Mutex<SystemMix>) + Send + 'static,
+	source: Option<usize>,
 	on_fail: impl FnOnce(String) + Send + 'static,
 ) {
 	let thread_stop = Arc::clone(stop);
@@ -293,7 +327,10 @@ fn spawn_with(
 		}
 		// One app's capture failing leaves the others' sound in the mix.
 		if thread_stop.load(Ordering::Relaxed) {
-			mix.lock().unwrap().clear();
+			match source {
+				Some(source) => mix.lock().unwrap().clear_source(source),
+				None => mix.lock().unwrap().clear(),
+			}
 		}
 		log_line("system audio: thread exiting");
 	});
