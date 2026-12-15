@@ -5229,6 +5229,7 @@ pub fn bind_input_handlers(
 		crate::ui_commands::mentions::refresh(&state_mention_focus, &conv_parts_focus);
 		event.skip(true);
 	});
+	crate::ui_commands::message_extras::bind_pin_bar(state, parts);
 	let state_mention_click = state.clone();
 	let conv_parts_click = parts.conversations_parts;
 	parts.conversations_parts.mention_list.on_selection_changed(move |event| {

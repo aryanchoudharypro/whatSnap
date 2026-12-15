@@ -49,6 +49,12 @@ pub struct ConversationsPanelParts {
 	pub search_conv_label: StaticText,
 	pub search_conv_field: TextCtrl,
 
+	/// WA Web's pinned message banner over the chat: one row per pinned
+	/// message, just before the message list in the tab order (Shift+Tab
+	/// from the messages), hidden when nothing is pinned.
+	pub pinned_label: StaticText,
+	pub pinned_list: ListBox,
+
 	pub messages_label: StaticText,
 	pub messages_list: crate::ui::message_list::MessageList,
 	pub messages_select_list: crate::ui::message_list::MessageList,
@@ -846,6 +852,16 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	search_panel.show(false);
 	conv_sizer.add(&search_panel, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom, 10);
 
+	let pinned_label = StaticText::builder(&conversation_panel).with_label(crate::i18n::tr("Pinned messages")).build();
+	theme::style_muted_label(&pinned_label);
+	conv_sizer.add(&pinned_label, 0, SizerFlag::Left | SizerFlag::Right, 10);
+	let pinned_list = ListBox::builder(&conversation_panel).build();
+	pinned_list.set_font(&theme::Fonts::body());
+	pinned_list.set_min_size(Size::new(100, pinned_list.get_char_height() + 8));
+	conv_sizer.add(&pinned_list, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom, 10);
+	pinned_label.show(false);
+	pinned_list.show(false);
+
 	let messages_label = StaticText::builder(&conversation_panel).with_label(crate::i18n::tr("Messages")).build();
 	theme::style_muted_label(&messages_label);
 	messages_label.set_min_size(Size::new(1, 1));
@@ -1215,6 +1231,8 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 		search_close_btn,
 		search_conv_label,
 		search_conv_field,
+		pinned_label,
+		pinned_list,
 		messages_label,
 		messages_list,
 		messages_select_list,

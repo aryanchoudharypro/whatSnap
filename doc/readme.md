@@ -273,6 +273,8 @@ A message with reactions reads them after its text. In a group with 4 or more re
 
 When the selected message has reactions, a `View reactions` button follows the message list in the Tab order. It opens the list of who reacted.
 
+When a chat has pinned messages, a `Pinned messages` list comes just before the message list, like the pinned message bar at the top of a chat in WA Web. Press `Shift+Tab` in the message list to reach it. Up and Down move between the pins, oldest first, and `Enter` goes to that message in the chat. The context menu also has `Unpin`. The list is not there when nothing is pinned.
+
 `Alt+Shift+R`, or `React...` in the actions menu, opens the Reactions dialog. When nobody has reacted yet, it has a `Search emoji` field and a `Reactions` list with your quick reactions first, then the emoji you used lately. In the list, `Enter` reacts with the selected emoji, the digits `1` to `0` react with your quick reactions, and `Delete` takes your reaction back. Choosing the emoji you already reacted with also takes it back. When people have reacted, the dialog has two tabs, `React` and `Who reacted`; `Ctrl+Tab` switches between them. `Who reacted` lists each person with their emoji and when they reacted, and `Filter by reaction` shows only one emoji. On your own row, `Delete` takes your reaction back.
 
 `Ctrl+1` to `Ctrl+0` in the message list react with your quick reactions without opening the dialog. To choose them, use `Customize Quick Reactions (Ctrl+1 to Ctrl+0)...` on the Chats tab of the settings.

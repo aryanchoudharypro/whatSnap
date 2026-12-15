@@ -603,6 +603,7 @@ pub(crate) fn open_chat_for_jid(jid: &str, state: &Rc<RefCell<AppState>>, parts:
 	if s.selected_chat.as_deref() != Some(jid) {
 		clear_pending_reply(&mut s, parts);
 		crate::ui_commands::voice::stop_voice_message(&mut s, parts);
+		crate::ui_commands::message_extras::clear_pin_bar(parts);
 	}
 	s.selected_chat = Some(jid.to_string());
 	crate::ui::theme::apply_open_chat_theme(&s);
@@ -669,6 +670,11 @@ pub(crate) fn open_chat_for_jid(jid: &str, state: &Rc<RefCell<AppState>>, parts:
 		}
 	};
 	let _ = s.ws_tx.send(payload.to_string());
+	if !jid.ends_with("@broadcast") {
+		let _ = s.ws_tx.send(
+			serde_json::json!({ "action": "get_pinned_messages", "data": { "jid": jid, "bar": true } }).to_string(),
+		);
+	}
 	// The header's member names: like WA Web, fetch a group's metadata the
 	// first time it's opened, not on every open, and not for a group we've
 	// left (the query would only fail and show an error).

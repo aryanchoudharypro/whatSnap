@@ -278,6 +278,11 @@ fn update_open_message(
 
 pub(crate) fn message_pinned(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, data: &serde_json::Value) {
 	let pinned = data.get("pinned").and_then(|v| v.as_bool()).unwrap_or(false);
+	let jid = data.get("jid").and_then(|v| v.as_str()).unwrap_or("");
+	let open = state.borrow().selected_chat.clone().filter(|sel| same_chat(sel, jid));
+	if let Some(open) = open {
+		refresh_pin_bar(state, &open);
+	}
 	let spoken = if pinned { crate::i18n::tr("Message pinned.") } else { crate::i18n::tr("Message unpinned.") };
 	update_open_message(state, parts, data, spoken, |m| m.pinned = pinned);
 }
@@ -298,6 +303,7 @@ pub(crate) fn pinned_messages(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 	if !state.borrow().selected_chat.as_deref().is_some_and(|sel| same_chat(sel, jid)) {
 		return;
 	}
+	let for_bar = data.get("bar").and_then(|v| v.as_bool()).unwrap_or(false);
 	let pins: Vec<(String, String)> = data
 		.get("messages")
 		.and_then(|m| m.as_array())
@@ -311,6 +317,10 @@ pub(crate) fn pinned_messages(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 				.collect()
 		})
 		.unwrap_or_default();
+	if for_bar {
+		fill_pin_bar(parts, pins);
+		return;
+	}
 	if pins.is_empty() {
 		MessageDialog::builder(
 			&parts.frame,
@@ -338,6 +348,129 @@ pub(crate) fn pinned_messages(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 		.borrow()
 		.ui_tx
 		.send(UiCommand::JumpToSearchResult { message_id: id.clone(), message_text: String::new() });
+}
+
+const PIN_BAR_GO: i32 = 3420;
+const PIN_BAR_UNPIN: i32 = 3421;
+
+thread_local! {
+	/// The message ids behind the pinned message bar's rows, in row order.
+	static PIN_BAR_IDS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Asks for the open chat's pins for the bar over the messages. Sent when a
+/// chat opens and whenever a pin in it changes, like WA Web's banner, which
+/// follows the chat's pin collection.
+pub(crate) fn refresh_pin_bar(state: &Rc<RefCell<AppState>>, jid: &str) {
+	send(state, "get_pinned_messages", serde_json::json!({ "jid": jid, "bar": true }));
+}
+
+/// Empties and hides the bar, for a chat whose pins aren't known yet.
+pub(crate) fn clear_pin_bar(parts: &WindowParts) {
+	fill_pin_bar(parts, Vec::new());
+}
+
+fn fill_pin_bar(parts: &WindowParts, pins: Vec<(String, String)>) {
+	let cp = &parts.conversations_parts;
+	let list = cp.pinned_list;
+	let had_focus = list.has_focus();
+	let kept = list
+		.get_selection()
+		.and_then(|i| PIN_BAR_IDS.with_borrow(|ids| ids.get(i as usize).cloned()))
+		.and_then(|id| pins.iter().position(|(p, _)| *p == id));
+	PIN_BAR_IDS.with_borrow_mut(|ids| *ids = pins.iter().map(|(id, _)| id.clone()).collect());
+	if pins.is_empty() {
+		if list.is_shown() {
+			if had_focus {
+				cp.messages_list.set_focus();
+			}
+			list.clear();
+			list.show(false);
+			cp.pinned_label.show(false);
+			cp.conversation_panel.layout();
+		}
+		return;
+	}
+	let label = if pins.len() == 1 {
+		crate::i18n::tr("Pinned message").to_string()
+	} else {
+		crate::i18n::tr_fmt("{} pinned messages", &[&pins.len()])
+	};
+	cp.pinned_label.set_label(&label);
+	list.clear();
+	let rows: Vec<&str> = pins.iter().map(|(_, text)| text.as_str()).collect();
+	list.append_items(&rows);
+	// WA Web's banner starts on the newest pinned message.
+	list.set_selection(kept.unwrap_or(pins.len() - 1) as u32, true);
+	if !list.is_shown() {
+		cp.pinned_label.show(true);
+		list.show(true);
+		cp.conversation_panel.layout();
+	}
+}
+
+/// Enter or double-click on a row jumps to that message in the chat and
+/// moves there; the context menu (Applications key, Shift+F10, right click)
+/// also offers Unpin, as WA Web's banner menu does.
+pub(crate) fn bind_pin_bar(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let list = parts.conversations_parts.pinned_list;
+	let selected = move || {
+		let idx = list.get_selection()?;
+		PIN_BAR_IDS.with_borrow(|ids| ids.get(idx as usize).cloned()).map(|id| (idx, id))
+	};
+	let go = {
+		let state = state.clone();
+		let messages = parts.conversations_parts.messages_list;
+		Rc::new(move || {
+			let Some((_, id)) = selected() else { return };
+			messages.set_focus();
+			let _ = state
+				.borrow()
+				.ui_tx
+				.send(UiCommand::JumpToSearchResult { message_id: id, message_text: String::new() });
+		})
+	};
+	let go_dbl = go.clone();
+	list.on_item_double_clicked(move |_| go_dbl());
+	let go_key = go.clone();
+	list.on_key_down(move |event| {
+		if let WindowEventData::Keyboard(ref key) = event
+			&& crate::ui::keys::is_enter(key.get_key_code())
+		{
+			go_key();
+			event.skip(false);
+			return;
+		}
+		event.skip(true);
+	});
+	let state_menu = state.clone();
+	list.bind_internal(wxdragon::event::EventType::CONTEXT_MENU, move |_| {
+		let Some((_, id)) = selected() else { return };
+		let Some(jid) = state_menu.borrow().selected_chat.clone() else { return };
+		let mut menu = Menu::builder()
+			.append_item(
+				PIN_BAR_GO,
+				crate::i18n::tr("&Go to message"),
+				crate::i18n::tr("Show this message in the chat"),
+			)
+			.append_item(
+				PIN_BAR_UNPIN,
+				crate::i18n::tr("Unpi&n"),
+				crate::i18n::tr("Unpin this message for everyone in the chat"),
+			)
+			.build();
+		let go_menu = go.clone();
+		let state_pick = state_menu.clone();
+		menu.on_selected(move |event| match event.get_id() {
+			PIN_BAR_GO => go_menu(),
+			PIN_BAR_UNPIN => {
+				send(&state_pick, "pin_message", serde_json::json!({ "jid": jid, "message_id": id, "pin": false }))
+			}
+			_ => {}
+		});
+		list.popup_menu(&mut menu, None);
+		menu.destroy_menu();
+	});
 }
 
 pub(crate) fn show_chat_privacy(state: &Rc<RefCell<AppState>>) {

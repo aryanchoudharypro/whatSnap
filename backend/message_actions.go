@@ -193,12 +193,16 @@ func (acc *Account) setMessagePin(jid, messageID string, until int64, by types.J
 }
 
 func (acc *Account) handleGetPinnedMessages(conn net.Conn, raw json.RawMessage) {
-	var data JIDData
+	var data struct {
+		JID string `json:"jid"`
+		Bar bool   `json:"bar"`
+	}
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return
 	}
+	// Oldest message first, as WA Web's useWAWebPinnedMessages sorts them.
 	rows, err := acc.db.Query(`SELECT id, COALESCE(text, ''), from_me, COALESCE(sender_jid, '') FROM messages
-		WHERE jid = ? AND pinned_until > ? AND COALESCE(is_deleted, 0) = 0 ORDER BY pinned_at DESC`, data.JID, time.Now().Unix())
+		WHERE jid = ? AND pinned_until > ? AND COALESCE(is_deleted, 0) = 0 ORDER BY timestamp ASC, id ASC`, data.JID, time.Now().Unix())
 	if err != nil {
 		acc.sendEvent(conn, "error", map[string]string{"message": "Couldn't load the pinned messages."})
 		return
@@ -228,7 +232,7 @@ func (acc *Account) handleGetPinnedMessages(conn net.Conn, raw json.RawMessage) 
 		}
 		delete(p, "fromMe")
 	}
-	acc.sendEvent(conn, "pinned_messages", map[string]interface{}{"jid": data.JID, "messages": pins})
+	acc.sendEvent(conn, "pinned_messages", map[string]interface{}{"jid": data.JID, "messages": pins, "bar": data.Bar})
 }
 
 func (acc *Account) handleKeepMessage(raw json.RawMessage) {
