@@ -124,7 +124,7 @@ func (acc *Account) runConnectionSupervisor() {
 		}
 
 		c := acc.wa()
-		if c == nil || c.Store.ID == nil || acc.appLocked() {
+		if c == nil || c.Store.ID == nil {
 			continue
 		}
 		if !force && c.IsConnected() {

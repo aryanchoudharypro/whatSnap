@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -65,15 +67,21 @@ func openAccounts() []*Account {
 	return list
 }
 
-func openSQLite(dbPath string) (*sql.DB, error) {
+// openSQLite opens an account database. With a key it is read and written
+// through the "adiantum" VFS, which encrypts the whole file (and its WAL and
+// journals); see db_key.go.
+func openSQLite(dbPath string, key []byte) (*sql.DB, error) {
 	sqlitePath := dbPath
 	if !strings.HasPrefix(sqlitePath, "file:") {
 		sqlitePath = "file:" + sqlitePath
 	}
 	if !strings.Contains(sqlitePath, "?") {
-		sqlitePath += "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)&_pragma=cache_size(-1000)&_txlock=immediate"
+		sqlitePath += "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)&_pragma=cache_size(-1000)&_pragma=temp_store(memory)&_txlock=immediate"
+		if key != nil {
+			sqlitePath += "&vfs=adiantum&hexkey=" + hex.EncodeToString(key)
+		}
 	}
-	db, err := sql.Open("sqlite", sqlitePath)
+	db, err := sql.Open("sqlite3", sqlitePath)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +96,7 @@ func openSQLite(dbPath string) (*sql.DB, error) {
 
 // openAccount opens the account's database and client and starts connecting
 // if it's linked. Opening an account that is already open does nothing.
-func openAccount(id, dbPath string) (*Account, error) {
+func openAccount(id, dbPath string, key []byte) (*Account, error) {
 	if !validAccountID(id) {
 		return nil, fmt.Errorf("invalid account id %q", id)
 	}
@@ -113,7 +121,7 @@ func openAccount(id, dbPath string) (*Account, error) {
 	}
 
 	acc := newAccount(id, dbPath)
-	db, err := openSQLite(dbPath)
+	db, err := openSQLite(dbPath, key)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +146,6 @@ func openAccount(id, dbPath string) (*Account, error) {
 	}
 	acc.waClient.Store(acc.buildClient(deviceStore))
 	acc.initCallClient()
-	acc.loadAppLock()
 	accountsMu.Lock()
 	accounts[id] = acc
 	accountsMu.Unlock()
@@ -151,7 +158,7 @@ func openAccount(id, dbPath string) (*Account, error) {
 	go acc.runDisappearingSweep()
 	go acc.fixupLegacyStickerTexts()
 	go acc.mergeAllKnownLIDRows()
-	if acc.wa().Store.ID != nil && !acc.appLocked() {
+	if acc.wa().Store.ID != nil {
 		acc.resetHistorySyncProgress()
 		acc.requestConnect(0)
 	}
@@ -224,7 +231,22 @@ func handleOpenAccount(conn net.Conn, id string, raw json.RawMessage) {
 		DB string `json:"db"`
 	}
 	json.Unmarshal(raw, &data)
-	acc, err := openAccount(id, data.DB)
+	if !validAccountID(id) || !filepath.IsAbs(data.DB) {
+		sendAccountEvent(conn, id, "account_error", map[string]string{"message": "invalid account"})
+		return
+	}
+	key, err := accountDBKey(data.DB)
+	if errors.Is(err, errAppLocked) {
+		appLockPend(id, data.DB)
+		sendAccountEvent(conn, id, "app_locked", appLockStatus())
+		return
+	}
+	if err != nil {
+		log.Printf("Couldn't read the database key of account %s: %v", id, err)
+		sendAccountEvent(conn, id, "account_error", map[string]string{"message": err.Error()})
+		return
+	}
+	acc, err := openAccount(id, data.DB, key)
 	if err != nil {
 		log.Printf("Couldn't open account %s: %v", id, err)
 		sendAccountEvent(conn, id, "account_error", map[string]string{"message": err.Error()})

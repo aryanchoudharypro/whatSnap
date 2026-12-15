@@ -310,7 +310,7 @@ fn purge_files_in(base: &Path, id: &str) -> bool {
 		return gone(std::fs::remove_dir_all(&dir));
 	}
 	let mut complete = true;
-	for name in ["session.db", "session.db-wal", "session.db-shm"] {
+	for name in ["session.db", "session.db-wal", "session.db-shm", "session.db.key"] {
 		complete &= gone(std::fs::remove_file(dir.join(name)));
 	}
 	complete & gone(std::fs::remove_dir_all(dir.join("media_cache")))

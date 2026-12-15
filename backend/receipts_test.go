@@ -4,12 +4,12 @@ import (
 	"database/sql"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/ncruces/go-sqlite3/driver"
 )
 
 func TestRecordParticipantReceiptKeepsEachStateTime(t *testing.T) {
 	var err error
-	acc.db, err = sql.Open("sqlite", "file::memory:")
+	acc.db, err = sql.Open("sqlite3", "file::memory:")
 	if err != nil {
 		t.Fatal(err)
 	}

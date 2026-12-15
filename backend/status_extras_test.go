@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"testing"
 
+	_ "github.com/ncruces/go-sqlite3/driver"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waAdv"
 	"go.mau.fi/whatsmeow/proto/waSyncAction"
@@ -12,12 +13,11 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/proto"
-	_ "modernc.org/sqlite"
 )
 
 func setupTestAccount(t *testing.T) (*Account, func()) {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:?_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite3", ":memory:?_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatalf("failed to open in-memory sqlite: %v", err)
 	}

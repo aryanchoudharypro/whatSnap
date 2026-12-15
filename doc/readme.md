@@ -171,7 +171,7 @@ App lock locks all of whatSnap with a password, like App lock in WhatsApp Web. T
 
 `Account -> Lock App` (`Ctrl+Shift+L`) locks it at once. While whatSnap is locked it is disconnected from WhatsApp: no messages, calls or notifications come in, and the window shows only the lock screen. Type your password and press `Unlock`. whatSnap also starts locked.
 
-The password encrypts the key whatSnap uses to sign in to WhatsApp, and the lock is kept in each account's own data, not in the settings file. So without the password the only way back in is to log out: press `Forgot password?` on the lock screen. That deletes your chats on this computer and turns app lock off; link whatSnap again from your phone. After 10 wrong passwords whatSnap logs out the same way, as WhatsApp Web does. To turn app lock off, or change when it locks, use `Account -> App Lock...` again; turning it off asks for the password.
+whatSnap keeps each account's chats in an encrypted database. Its key is protected by Windows for your user account, and when app lock is on, also by your password. While locked, whatSnap doesn't even open the database. So without the password the only way back in is to log out: press `Forgot password?` on the lock screen. That deletes your chats on this computer and turns app lock off; link whatSnap again from your phone. After 10 wrong passwords whatSnap logs out the same way, as WhatsApp Web does. To turn app lock off, or change when it locks, use `Account -> App Lock...` again; turning it off asks for the password.
 
 ### Locked Chats
 A locked chat doesn't show in the chat list. When you have locked chats, a `Locked Chats` button shows below `New Chat`. Press it and type your secret code to show them.

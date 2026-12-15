@@ -32,7 +32,7 @@ func openBlocklistTestAccount(t *testing.T) (*Account, *whatsmeow.Client) {
 	t.Helper()
 	a := newAccount("default", filepath.Join(t.TempDir(), "blocklist.db"))
 	var err error
-	a.db, err = openSQLite(a.dbPath)
+	a.db, err = openSQLite(a.dbPath, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

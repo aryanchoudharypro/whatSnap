@@ -157,12 +157,6 @@ func (acc *Account) dispatchCommand(conn net.Conn, cmd Command) {
 	case "send", "send_attachment", "send_sticker", "send_contacts", "send_poll", "send_event", "send_voice_message":
 		acc.markReadOnSend(cmd.Data)
 	}
-	if acc.appLocked() {
-		if cmd.Action == "hello" {
-			acc.sendEvent(conn, "app_locked", appLockStatus())
-		}
-		return
-	}
 	switch cmd.Action {
 	case "hello":
 		acc.sendGreeting(conn)

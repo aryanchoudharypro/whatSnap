@@ -249,6 +249,7 @@ begin
         DeleteOwnFile(DataDir + '\session.db-wal');
         DeleteOwnFile(DataDir + '\session.db-shm');
         DeleteOwnFile(DataDir + '\session.db-journal');
+        DeleteOwnFile(DataDir + '\session.db.key');
         DeleteOwnFile(DataDir + '\settings.json');
         DeleteOwnFile(DataDir + '\.migrated-from-whaNTV');
         DeleteOwnFolder(DataDir + '\logs');

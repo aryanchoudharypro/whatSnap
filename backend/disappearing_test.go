@@ -5,16 +5,16 @@ import (
 	"testing"
 	"time"
 
+	_ "github.com/ncruces/go-sqlite3/driver"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"google.golang.org/protobuf/proto"
-	_ "modernc.org/sqlite"
 )
 
 func openDisappearingTestDB(t *testing.T) {
 	t.Helper()
 	var err error
-	acc.db, err = sql.Open("sqlite", "file::memory:")
+	acc.db, err = sql.Open("sqlite3", "file::memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
