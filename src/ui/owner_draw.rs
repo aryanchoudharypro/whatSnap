@@ -181,6 +181,8 @@ fn button_glyph(label: &str) -> Option<char> {
 		glyph::SEND
 	} else if is("Record voice message") {
 		glyph::MIC
+	} else if is("Record with computer sound") {
+		glyph::VOLUME
 	} else if is("Cancel edit") || is("Remove quote") || is("Close search") {
 		glyph::CLOSE
 	} else if is("Discard voice message") {

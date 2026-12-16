@@ -18,7 +18,8 @@ use windows::{
 			AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS,
 			ActivateAudioInterfaceAsync, IActivateAudioInterfaceAsyncOperation,
 			IActivateAudioInterfaceCompletionHandler, IActivateAudioInterfaceCompletionHandler_Impl,
-			IAudioCaptureClient, IAudioClient, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+			IAudioCaptureClient, IAudioClient, PROCESS_LOOPBACK_MODE,
+			PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE, PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
 			VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, WAVE_FORMAT_PCM, WAVEFORMATEX,
 		},
 		System::{
@@ -97,22 +98,22 @@ impl SystemMix {
 		self.level += (loud - self.level) * if loud > self.level { LEVEL_ATTACK } else { LEVEL_RELEASE };
 		let target = if duck && self.level > DUCK_THRESHOLD { DUCKED } else { 1.0 };
 		self.duck += (target - self.duck) * if target < self.duck { DUCK_DOWN } else { DUCK_UP };
+		let gain = MIX_GAIN * self.duck;
+		self.pop().map(|sample| sample * gain)
+	}
+
+	/// The next sample as captured, or silence until enough has queued up.
+	pub(crate) fn pop(&mut self) -> [f32; 2] {
 		if !self.primed {
 			if self.queue.len() < MIX_PRIME {
 				return [0.0; 2];
 			}
 			self.primed = true;
 		}
-		match self.queue.pop_front() {
-			Some([left, right]) => {
-				let gain = MIX_GAIN * self.duck;
-				[left * gain, right * gain]
-			}
-			None => {
-				self.primed = false;
-				[0.0; 2]
-			}
-		}
+		self.queue.pop_front().unwrap_or_else(|| {
+			self.primed = false;
+			[0.0; 2]
+		})
 	}
 
 	pub(crate) fn clear(&mut self) {
@@ -131,16 +132,67 @@ impl Drop for SystemAudioCapture {
 	}
 }
 
+/// Whose sound a capture takes: a process and everything it started, or
+/// everything else.
+#[derive(Clone, Copy)]
+pub(crate) enum Loopback {
+	Only(u32),
+	AllBut(u32),
+}
+
+/// A call's share: everything but whatSnap, at the call's 16 kHz.
 pub(crate) fn start(mix: Arc<Mutex<SystemMix>>, ui_tx: UiCommandSender) -> SystemAudioCapture {
+	// Left and right each to 16 kHz, so a stereo call can send them apart.
+	let mut downsamplers = [Downsampler::new(CAPTURE_RATE, 1), Downsampler::new(CAPTURE_RATE, 1)];
+	let mut channel: Vec<f32> = Vec::new();
+	let mut resampled: [Vec<f32>; 2] = [Vec::new(), Vec::new()];
+	let mut interleaved: Vec<f32> = Vec::new();
+	let on_samples = move |scratch: &[f32], mix: &Mutex<SystemMix>| {
+		for (side, downsampler) in downsamplers.iter_mut().enumerate() {
+			channel.clear();
+			channel.extend(scratch.iter().skip(side).step_by(CAPTURE_CHANNELS as usize));
+			resampled[side].clear();
+			downsampler.process(&channel, &mut resampled[side]);
+		}
+		interleaved.clear();
+		for (&left, &right) in resampled[0].iter().zip(&resampled[1]) {
+			interleaved.extend([left, right]);
+		}
+		mix.lock().unwrap().push(&interleaved);
+	};
+	let own = unsafe { GetCurrentProcessId() };
+	spawn(Loopback::AllBut(own), mix, on_samples, move |e| {
+		let _ = ui_tx.send(UiCommand::SystemAudioFailed(e));
+	})
+}
+
+/// A capture at 48 kHz stereo, the rate voice messages are recorded at.
+pub(crate) fn start_raw(
+	target: Loopback,
+	mix: Arc<Mutex<SystemMix>>,
+	on_fail: impl FnOnce(String) + Send + 'static,
+) -> SystemAudioCapture {
+	spawn(target, mix, |scratch: &[f32], mix: &Mutex<SystemMix>| mix.lock().unwrap().push(scratch), on_fail)
+}
+
+fn spawn(
+	target: Loopback,
+	mix: Arc<Mutex<SystemMix>>,
+	mut on_samples: impl FnMut(&[f32], &Mutex<SystemMix>) + Send + 'static,
+	on_fail: impl FnOnce(String) + Send + 'static,
+) -> SystemAudioCapture {
 	let stop = Arc::new(AtomicBool::new(false));
 	let thread_stop = Arc::clone(&stop);
 	let spawned = std::thread::Builder::new().name("system audio".into()).spawn(move || {
 		let mut first = true;
+		let mut on_fail = Some(on_fail);
 		while !thread_stop.load(Ordering::Relaxed) {
-			if let Err(e) = run_session(&thread_stop, &mix, &mut first) {
+			if let Err(e) = run_session(&thread_stop, target, &mut first, &mut |scratch| on_samples(scratch, &mix)) {
 				log_line(&format!("system audio: session ended with error: {:?}", e));
 				if first {
-					let _ = ui_tx.send(UiCommand::SystemAudioFailed(e.to_string()));
+					if let Some(on_fail) = on_fail.take() {
+						on_fail(e.to_string());
+					}
 					break;
 				}
 				std::thread::sleep(Duration::from_millis(500));
@@ -167,14 +219,18 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for Activated_Impl {
 	}
 }
 
-unsafe fn activate_loopback() -> crate::error::Result<IAudioClient> {
+unsafe fn activate_loopback(target: Loopback) -> crate::error::Result<IAudioClient> {
+	let (pid, mode): (u32, PROCESS_LOOPBACK_MODE) = match target {
+		Loopback::Only(pid) => (pid, PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE),
+		Loopback::AllBut(pid) => (pid, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE),
+	};
 	unsafe {
 		let mut params = AUDIOCLIENT_ACTIVATION_PARAMS {
 			ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
 			Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
 				ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
-					TargetProcessId: GetCurrentProcessId(),
-					ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+					TargetProcessId: pid,
+					ProcessLoopbackMode: mode,
 				},
 			},
 		};
@@ -223,14 +279,19 @@ unsafe fn activate_loopback() -> crate::error::Result<IAudioClient> {
 	}
 }
 
-fn run_session(stop: &AtomicBool, mix: &Mutex<SystemMix>, first: &mut bool) -> crate::error::Result<()> {
+fn run_session(
+	stop: &AtomicBool,
+	target: Loopback,
+	first: &mut bool,
+	on_samples: &mut dyn FnMut(&[f32]),
+) -> crate::error::Result<()> {
 	unsafe {
 		CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
 		let _com_guard = ComGuard;
 
 		// Each step is logged: a crash in here leaves nothing else behind.
 		log_line("system audio: opening process loopback");
-		let client = activate_loopback()?;
+		let client = activate_loopback(target)?;
 		log_line("system audio: loopback opened");
 		let block_align = CAPTURE_CHANNELS * 2;
 		let format = WAVEFORMATEX {
@@ -262,12 +323,7 @@ fn run_session(stop: &AtomicBool, mix: &Mutex<SystemMix>, first: &mut bool) -> c
 		*first = false;
 		log_line("system audio: capture started");
 
-		// Left and right each to 16 kHz, so a stereo call can send them apart.
-		let mut downsamplers = [Downsampler::new(CAPTURE_RATE, 1), Downsampler::new(CAPTURE_RATE, 1)];
 		let mut scratch: Vec<f32> = Vec::new();
-		let mut channel: Vec<f32> = Vec::new();
-		let mut resampled: [Vec<f32>; 2] = [Vec::new(), Vec::new()];
-		let mut interleaved: Vec<f32> = Vec::new();
 		while !stop.load(Ordering::Relaxed) {
 			if WaitForSingleObject(event, 200) != WAIT_OBJECT_0 {
 				continue;
@@ -289,18 +345,7 @@ fn run_session(stop: &AtomicBool, mix: &Mutex<SystemMix>, first: &mut bool) -> c
 					scratch.extend(src.iter().map(|&s| s as f32 / 32768.0));
 				}
 				capture_client.ReleaseBuffer(num_frames)?;
-
-				for (side, downsampler) in downsamplers.iter_mut().enumerate() {
-					channel.clear();
-					channel.extend(scratch.iter().skip(side).step_by(CAPTURE_CHANNELS as usize));
-					resampled[side].clear();
-					downsampler.process(&channel, &mut resampled[side]);
-				}
-				interleaved.clear();
-				for (&left, &right) in resampled[0].iter().zip(&resampled[1]) {
-					interleaved.extend([left, right]);
-				}
-				mix.lock().unwrap().push(&interleaved);
+				on_samples(&scratch);
 			}
 		}
 		client.Stop()?;

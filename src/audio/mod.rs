@@ -1,6 +1,7 @@
 pub mod aec;
 pub mod alert_tones;
 pub mod call_voice;
+pub mod computer_sound;
 pub mod denoise;
 pub mod device_watch;
 pub mod devices;
@@ -216,6 +217,9 @@ pub(crate) fn preview_ringtone(ringtone: &str, output_device_name: Option<String
 }
 
 fn play_once(output_device_name: Option<String>, fill: impl FnOnce(&Player) + Send + 'static) {
+	if computer_sound::RECORDING_COMPUTER_SOUND.load(Ordering::Relaxed) {
+		return;
+	}
 	let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
 	let last = LAST_SOUND_TIME.swap(now, Ordering::Relaxed);
 	if now - last < 500 {
@@ -877,6 +881,9 @@ mod sound_tests {
 			NotificationSound::MessageBackground,
 			NotificationSound::MessageSent,
 			NotificationSound::VoiceMessageSent,
+			NotificationSound::VoiceRecordingStarted,
+			NotificationSound::VoiceRecordingDiscarded,
+			NotificationSound::VoiceRecordingPaused,
 			NotificationSound::VoiceSequenceNext,
 			NotificationSound::VoiceSequenceEnd,
 		] {

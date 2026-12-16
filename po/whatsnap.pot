@@ -2132,6 +2132,9 @@ msgstr ""
 msgid "Computer not connected"
 msgstr ""
 
+msgid "Computer sound volume"
+msgstr ""
+
 msgid "Confirm Clear Chat"
 msgstr ""
 
@@ -2544,6 +2547,9 @@ msgid "Couldn't read the group's settings: {}"
 msgstr ""
 
 msgid "Couldn't receive video from"
+msgstr ""
+
+msgid "Couldn't record your computer's sound: {}"
 msgstr ""
 
 msgid "Couldn't recover this message's text to send it now."
@@ -4502,6 +4508,9 @@ msgstr ""
 msgid "Microphone unmuted."
 msgstr ""
 
+msgid "Microphone volume"
+msgstr ""
+
 msgid "Minute"
 msgstr ""
 
@@ -4641,6 +4650,9 @@ msgid "Myanmar (Burma)"
 msgstr ""
 
 msgid "N&otifications..."
+msgstr ""
+
+msgid "NVDA volume"
 msgstr ""
 
 msgid "Name"
@@ -5795,6 +5807,9 @@ msgstr ""
 msgid "Reconnecting..."
 msgstr ""
 
+msgid "Record Microphone and Computer Sound"
+msgstr ""
+
 msgid "Record a voice note to post as status"
 msgstr ""
 
@@ -5802,6 +5817,9 @@ msgid "Record something first."
 msgstr ""
 
 msgid "Record voice message"
+msgstr ""
+
+msgid "Record with computer sound"
 msgstr ""
 
 msgid "Recorded {}."

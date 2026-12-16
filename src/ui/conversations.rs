@@ -90,12 +90,20 @@ pub struct ConversationsPanelParts {
 	pub link_preview_btn: Button,
 	pub send_message_btn: Button,
 	pub record_voice_btn: Button,
+	/// Records the computer's sound with the microphone; follows the record button.
+	pub record_with_sound_btn: Button,
 
 	pub discard_voice_btn: Button,
 	pub pause_resume_btn: Button,
 	pub preview_voice_btn: Button,
 	pub view_once_voice_check: CheckBox,
 	pub send_voice_btn: Button,
+	/// The volumes of a recording that takes the computer's sound too: shown
+	/// only then, after Send in Tab order.
+	pub computer_sound_panel: Panel,
+	pub mic_volume_slider: Slider,
+	pub computer_volume_slider: Slider,
+	pub nvda_volume_slider: Slider,
 
 	pub attachment_panel: Panel,
 	pub caption_label: StaticText,
@@ -119,6 +127,19 @@ pub struct ConversationsPanelParts {
 	pub link_ctrls: [Button; MAX_LINK_CTRLS],
 	/// Opens the selected message's reactions.
 	pub view_reactions_btn: Button,
+}
+
+impl ConversationsPanelParts {
+	/// The two record buttons show and hide together.
+	pub fn show_record_buttons(&self, show: bool) {
+		self.record_voice_btn.show(show);
+		self.record_with_sound_btn.show(show);
+	}
+
+	pub fn enable_record_buttons(&self, enable: bool) {
+		self.record_voice_btn.enable(enable);
+		self.record_with_sound_btn.enable(enable);
+	}
 }
 
 /// A link button reads as a link. A native link control would add "1 of 1"
@@ -1104,6 +1125,11 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	record_voice_btn.set_font(&theme::Fonts::body());
 	crate::ui::owner_draw::install_icon_button(&record_voice_btn, composer_bg);
 	message_row.add(&record_voice_btn, 0, SizerFlag::AlignCenterVertical, 0);
+	let record_with_sound_btn =
+		Button::builder(&conversation_panel).with_label(crate::i18n::tr("Record with computer sound")).build();
+	record_with_sound_btn.set_font(&theme::Fonts::body());
+	crate::ui::owner_draw::install_icon_button(&record_with_sound_btn, composer_bg);
+	message_row.add(&record_with_sound_btn, 0, SizerFlag::Left | SizerFlag::AlignCenterVertical, 2);
 	conv_sizer.add_sizer(&message_row, 0, SizerFlag::Expand | SizerFlag::All, 10);
 	let attachment_panel = Panel::builder(&conversation_panel).build();
 	theme::style_content(&attachment_panel);
@@ -1169,6 +1195,34 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	send_voice_btn.show(false);
 
 	conv_sizer.add_sizer(&voice_toolbar_sizer, 0, SizerFlag::Expand | SizerFlag::All, 10);
+
+	let computer_sound_panel = Panel::builder(&conversation_panel).build();
+	if theme::use_custom_colours() {
+		computer_sound_panel.set_background_color(composer_bg);
+	}
+	let computer_sound_sizer = BoxSizer::builder(Orientation::Horizontal).build();
+	let volume_slider = |label: &str| {
+		// A slider is named after the text just before it.
+		let text = StaticText::builder(&computer_sound_panel).with_label(label).build();
+		theme::style_muted_label(&text);
+		let slider =
+			Slider::builder(&computer_sound_panel).with_min_value(0).with_max_value(100).with_value(100).build();
+		slider.set_min_size(Size::new(120, -1));
+		computer_sound_sizer.add(&text, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, 5);
+		computer_sound_sizer.add(&slider, 1, SizerFlag::AlignCenterVertical | SizerFlag::Right, 10);
+		slider
+	};
+	let mic_volume_slider = volume_slider(crate::i18n::tr("Microphone volume"));
+	let computer_volume_slider = volume_slider(crate::i18n::tr("Computer sound volume"));
+	let nvda_volume_slider = volume_slider(crate::i18n::tr("NVDA volume"));
+	computer_sound_panel.set_sizer(computer_sound_sizer, true);
+	conv_sizer.add(
+		&computer_sound_panel,
+		0,
+		SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Bottom,
+		10,
+	);
+	computer_sound_panel.show(false);
 	paint_composer(
 		&conversation_panel,
 		ComposerParts {
@@ -1262,12 +1316,17 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 		conn_banner,
 		send_message_btn,
 		record_voice_btn,
+		record_with_sound_btn,
 
 		discard_voice_btn,
 		pause_resume_btn,
 		preview_voice_btn,
 		view_once_voice_check,
 		send_voice_btn,
+		computer_sound_panel,
+		mic_volume_slider,
+		computer_volume_slider,
+		nvda_volume_slider,
 		attachment_panel,
 		caption_label,
 		caption_field,
