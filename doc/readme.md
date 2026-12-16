@@ -245,6 +245,12 @@ The newest message is at the bottom. When you go up, whatSnap loads older messag
 | `S` | Star or unstar. |
 | `F` | Forward. |
 | `V` | Vote in a poll, or answer an event. |
+| `I` | Message info: who got and read your message, or a poll's votes. |
+| `P` | Reply privately to a group message. |
+| `D` | Download the file of the message. |
+| `Ctrl+S` | Save the file or the voice message as a file you choose. If it isn't downloaded yet, download it. |
+| `Ctrl+R` | Retry sending your message that is pending or failed. |
+| `Ctrl+Shift+C` | Copy a link in the message. When it has several, choose one. |
 | `X` | Transcribe a voice message. |
 | `Delete` | Delete. |
 | `Alt+Shift+R` | React, or see who reacted. |
@@ -256,7 +262,7 @@ The newest message is at the bottom. When you go up, whatSnap loads older messag
 
 Anywhere in an open chat, `Alt+Shift+1` reads the newest message, `Alt+Shift+2` the one before it, and so on up to `Alt+Shift+0` for the 10th newest, without moving the cursor in the message list. Press the same key twice quickly to open that message in the `View Message Text` dialog. If the newest messages aren't loaded because you jumped back in the chat, press `End` in the message list first.
 
-If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, `Alt+X` transcribes, and `Alt+J` goes back. `Alt+E`, `Alt+L` and `Alt+T` stay `Jump to Message Field` and `Read New Messages Aloud`, so to edit, go forward or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
+If `Typing a letter in the message list starts a message` is on in the settings, typing a letter, a digit, or a punctuation mark in the list moves you to the message box with that character. The letter keys of the list then need `Alt`: `Alt+R` replies, `Alt+F` forwards, `Alt+S` stars, `Alt+V` votes, `Alt+X` transcribes, and `Alt+J` goes back. `Alt+E`, `Alt+I`, `Alt+L` and `Alt+T` stay `Jump to Message Field`, `Chat Info` and `Read New Messages Aloud`, so to edit, see a message's info, go forward or hear the status from the list, give those actions other keys in `Keyboard Shortcuts...`.
 
 While a voice message plays, `Left Arrow` and `J` go back 5 seconds, and `Right Arrow` and `L` go forward 5 seconds. To go back and forward by another amount, from 2 seconds to 1 minute, use `Go back and forward in voice messages by` on the Chats tab of the settings. When it is paused, these keys do nothing to it, so it stays paused. To change the speed, press `[` for slower or `]` for faster, or use the speed button. Its name is the current speed, for example `1.0x`. Like WA Web, the speed you pick is kept for every voice message.
 
@@ -749,6 +755,12 @@ You can't change these keys:
 | Voice message: slower | Messages | `[` |
 | Voice message: faster | Messages | `]` |
 | Voice message: transcribe | Messages | `X` |
+| Message info | Messages | `I` |
+| Save the file as | Messages | `Ctrl+S` |
+| Download the file | Messages | `D` |
+| Reply privately | Messages | `P` |
+| Retry sending | Messages | `Ctrl+R` |
+| Copy a link | Messages | `Ctrl+Shift+C` |
 | Selection mode on or off | Messages | `Ctrl+Space` |
 | View Message Text | Messages | `Shift+Enter` |
 | Read newest message to Read 10th newest message | Conversation | `Alt+Shift+1` to `Alt+Shift+9`, and `Alt+Shift+0` for the 10th |

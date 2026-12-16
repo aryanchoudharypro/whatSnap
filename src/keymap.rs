@@ -23,6 +23,12 @@ pub mod message_list {
 	pub const SPEED_UP: &str = "message_speed_up";
 	pub const STATUS: &str = "message_status";
 	pub const TRANSCRIBE: &str = "message_transcribe";
+	pub const INFO: &str = "message_info";
+	pub const SAVE: &str = "message_save";
+	pub const DOWNLOAD: &str = "message_download";
+	pub const REPLY_PRIVATELY: &str = "message_reply_privately";
+	pub const RETRY: &str = "message_retry";
+	pub const COPY_LINK: &str = "message_copy_link";
 }
 
 pub mod voice {
@@ -306,6 +312,12 @@ pub const ACTIONS: &[ActionDef] = &[
 	ActionDef { id: message_list::SPEED_DOWN, menu_id: None, tab: 6, label: "Voice message: slower", default: "[" },
 	ActionDef { id: message_list::SPEED_UP, menu_id: None, tab: 6, label: "Voice message: faster", default: "]" },
 	ActionDef { id: message_list::TRANSCRIBE, menu_id: None, tab: 6, label: "Voice message: transcribe", default: "X" },
+	ActionDef { id: message_list::INFO, menu_id: None, tab: 6, label: "Message info", default: "I" },
+	ActionDef { id: message_list::SAVE, menu_id: None, tab: 6, label: "Save the file as", default: "Ctrl+S" },
+	ActionDef { id: message_list::DOWNLOAD, menu_id: None, tab: 6, label: "Download the file", default: "D" },
+	ActionDef { id: message_list::REPLY_PRIVATELY, menu_id: None, tab: 6, label: "Reply privately", default: "P" },
+	ActionDef { id: message_list::RETRY, menu_id: None, tab: 6, label: "Retry sending", default: "Ctrl+R" },
+	ActionDef { id: message_list::COPY_LINK, menu_id: None, tab: 6, label: "Copy a link", default: "Ctrl+Shift+C" },
 	ActionDef {
 		id: message_list::SELECTION_MODE,
 		menu_id: None,

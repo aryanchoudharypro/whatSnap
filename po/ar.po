@@ -10615,3 +10615,20 @@ msgstr ""
 msgid "Show the Play voice message button after the messages"
 msgstr ""
 
+msgid "Copy a link"
+msgstr ""
+
+msgid "Download the file"
+msgstr ""
+
+msgid "Message info"
+msgstr ""
+
+msgid "Reply privately"
+msgstr ""
+
+msgid "Retry sending"
+msgstr ""
+
+msgid "Save the file as"
+msgstr ""

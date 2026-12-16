@@ -586,9 +586,11 @@ fn show_attach_menu(button: Button, tx: &UiCommandSender) {
 /// The buttons that have a shortcut. Like a menu item's accelerator, the
 /// key is the button's keyboard shortcut property, so a screen reader says
 /// it after the role ("Call button Alt+Shift+A") while the name stays the
-/// plain label. The tooltip shows it too, like WA Web's.
+/// plain label. The tooltip shows it too, like WA Web's. A button with no
+/// label here changes its own label (Pause/Resume, the chat's name), so only
+/// its shortcut is set.
 #[derive(Clone, Copy)]
-pub(crate) struct ShortcutButtons([(Button, &'static str, &'static str); 6]);
+pub(crate) struct ShortcutButtons([(Button, Option<&'static str>, &'static str); 15]);
 
 /// Answers only the keyboard shortcut; everything else falls back to the
 /// button's own accessible object.
@@ -606,29 +608,116 @@ impl wxdragon::accessible::AccessibleImpl for ShortcutAccessible {
 }
 
 impl ShortcutButtons {
-	pub(crate) fn new(c: &crate::ui::conversations::ConversationsPanelParts) -> Self {
+	pub(crate) fn new(parts: &WindowParts) -> Self {
+		let c = &parts.conversations_parts;
+		let call = &parts.call_parts;
 		Self([
-			(c.search_in_conv_btn, "Search in conversation", "search_in_chat"),
-			(c.place_call_btn, "Call", "voice_call"),
-			(c.place_video_call_btn, "Video call", "video_call"),
-			(c.emoji_btn, "Emoji and stickers", "emoji_panel"),
-			(c.add_attachment_btn, "Add attachment", crate::keymap::ATTACH),
-			(c.record_voice_btn, "Record voice message", voice::START_RECORDING),
+			(c.search_in_conv_btn, Some("Search in conversation"), "search_in_chat"),
+			(c.place_call_btn, Some("Call"), "voice_call"),
+			(c.place_video_call_btn, Some("Video call"), "video_call"),
+			(c.emoji_btn, Some("Emoji and stickers"), "emoji_panel"),
+			(c.add_attachment_btn, Some("Add attachment"), crate::keymap::ATTACH),
+			(c.record_voice_btn, Some("Record voice message"), voice::START_RECORDING),
+			(c.conv_data_btn, None, "chat_info"),
+			(c.pause_resume_btn, None, voice::PAUSE_RECORDING),
+			(c.preview_voice_btn, None, voice::TOGGLE_PREVIEW),
+			(c.discard_voice_btn, None, voice::DISCARD),
+			(c.send_voice_btn, None, voice::SEND),
+			(call.mute_btn, None, "call_mute"),
+			(call.leave_btn, None, "call_end"),
+			(call.accept_btn, None, crate::keymap::incoming_call::ANSWER),
+			(call.reject_btn, None, crate::keymap::incoming_call::REJECT),
 		])
 	}
 
 	pub(crate) fn apply(&self, keymap: &crate::keymap::Keymap) {
 		for (button, label, id) in self.0 {
-			let label = crate::i18n::tr(label);
 			let key = keymap.shortcut_text(id);
-			button.set_label(label);
-			button.set_tooltip(&match &key {
-				Some(key) => format!("{label} ({key})"),
-				None => label.to_string(),
-			});
-			#[cfg(target_os = "windows")]
-			button.set_accessible(wxdragon::Accessible::new(&button, ShortcutAccessible(key.unwrap_or_default())));
+			if let Some(label) = label {
+				let label = crate::i18n::tr(label);
+				button.set_label(label);
+				button.set_tooltip(&match &key {
+					Some(key) => format!("{label} ({key})"),
+					None => label.to_string(),
+				});
+			}
+			set_shortcut(&button, key.unwrap_or_default());
 		}
+	}
+}
+
+/// Makes a screen reader say `key` after the button's role, as for a menu
+/// item's accelerator. Empty says none.
+pub(crate) fn set_shortcut(button: &Button, key: String) {
+	#[cfg(target_os = "windows")]
+	button.set_accessible(wxdragon::Accessible::new(button, ShortcutAccessible(key)));
+	#[cfg(not(target_os = "windows"))]
+	let _ = (button, key);
+}
+
+/// The call window's own keys, fixed in its key handler rather than the keymap.
+fn set_call_window_shortcuts(c: &crate::ui::call_window::CallWindowParts) {
+	for (button, key) in
+		[(c.camera_btn, "Ctrl+Shift+V"), (c.screen_btn, "Ctrl+Shift+S"), (c.device_settings_btn, "Ctrl+Shift+D")]
+	{
+		set_shortcut(&button, key.to_string());
+	}
+}
+
+/// The message list keys for what is otherwise only in a message's actions
+/// menu. Each does what its menu item does, and nothing where the menu
+/// wouldn't show it.
+fn message_key_action(
+	action: &str,
+	m: &whatsnap::ChatMessage,
+	state: &Rc<std::cell::RefCell<crate::AppState>>,
+	tx: &UiCommandSender,
+	frame: &Frame,
+	announcer: StaticText,
+) {
+	let id = m.id.clone();
+	let media = crate::ui::message_art::media_action_for(m).is_some();
+	let cmd = match action {
+		message_list::INFO if m.from_me || m.is_poll() => Some(UiCommand::GetMessageInfo { message_id: id }),
+		message_list::SAVE if m.is_voice() => Some(UiCommand::SaveMediaAs),
+		message_list::SAVE if media && m.is_media_downloaded() => Some(UiCommand::SaveMediaMessageAs(id)),
+		message_list::SAVE | message_list::DOWNLOAD if media && !m.is_media_downloaded() => {
+			Some(UiCommand::DownloadMediaMessage(id))
+		}
+		message_list::REPLY_PRIVATELY => {
+			let s = state.borrow();
+			let chat = s.selected_chat.clone().unwrap_or_default();
+			crate::ui_commands::messaging::can_reply_privately(&s, &chat, m).then_some(UiCommand::ReplyPrivately(id))
+		}
+		message_list::RETRY if m.from_me && (m.status == "pending" || m.status == "failed") => {
+			Some(UiCommand::RetryMessage { message_id: id })
+		}
+		message_list::COPY_LINK => {
+			let links = m.links();
+			let link = if links.len() <= 1 {
+				links.first().cloned()
+			} else {
+				let choices: Vec<&str> = links.iter().map(String::as_str).collect();
+				let dialog = SingleChoiceDialog::builder(
+					frame,
+					crate::i18n::tr("Select a link to copy:"),
+					crate::i18n::tr("Copy Link"),
+					&choices,
+				)
+				.build();
+				if dialog.show_modal() == wxdragon::id::ID_OK { dialog.get_string_selection() } else { None }
+			};
+			if let Some(link) = link
+				&& crate::copy_text(&link)
+			{
+				crate::platform::announce::announce(announcer, crate::i18n::tr("Link copied."));
+			}
+			None
+		}
+		_ => None,
+	};
+	if let Some(cmd) = cmd {
+		let _ = tx.send(cmd);
 	}
 }
 
@@ -2761,7 +2850,8 @@ pub fn bind_input_handlers(
 
 	let keymap = Rc::new(crate::keymap::Keymap::from_saved(&state.borrow().settings.shortcuts));
 	keymap.apply(&parts.frame);
-	ShortcutButtons::new(&parts.conversations_parts).apply(&keymap);
+	ShortcutButtons::new(parts).apply(&keymap);
+	set_call_window_shortcuts(&parts.call_parts);
 	state.borrow_mut().keymap = keymap;
 	let pending_shortcuts: Rc<std::cell::RefCell<Option<crate::keymap::Keymap>>> = Rc::default();
 
@@ -3571,7 +3661,7 @@ pub fn bind_input_handlers(
 	let nav_list_restore = parts.nav_list;
 	let conv_parts_restore = parts.conversations_parts;
 	let apply_tray_restore = apply_tray_setting.clone();
-	let shortcut_buttons_restore = ShortcutButtons::new(&parts.conversations_parts);
+	let shortcut_buttons_restore = ShortcutButtons::new(parts);
 	let tx_settings_restore = ui_tx.clone();
 	parts.settings_dialog.restore_btn.on_click(move |_| {
 		let chooser = FileDialog::builder(&settings_dialog_restore)
@@ -3957,7 +4047,7 @@ pub fn bind_input_handlers(
 		let frame_shortcuts_save = parts.frame;
 		let nav_list_save = parts.nav_list;
 		let conv_parts_save = parts.conversations_parts;
-		let shortcut_buttons_save = ShortcutButtons::new(&parts.conversations_parts);
+		let shortcut_buttons_save = ShortcutButtons::new(parts);
 		let tx_settings_save = ui_tx.clone();
 		let apply_tray_save = apply_tray_setting.clone();
 		Rc::new(move |close_after: bool| {
@@ -7096,6 +7186,27 @@ pub fn bind_input_handlers(
 				} else {
 					event.skip(true);
 				}
+			} else if let Some(action) = [
+				message_list::INFO,
+				message_list::SAVE,
+				message_list::DOWNLOAD,
+				message_list::REPLY_PRIVATELY,
+				message_list::RETRY,
+				message_list::COPY_LINK,
+			]
+			.into_iter()
+			.find(|id| pressed(id))
+			{
+				let msg = msgs_list_play.get_selection().and_then(|idx| {
+					match state_play.borrow().display_items.get(idx as usize)? {
+						whatsnap::DisplayItem::Single(m) => Some(m.clone()),
+						whatsnap::DisplayItem::Album { messages, .. } => messages.first().cloned(),
+					}
+				});
+				if let Some(m) = msg.filter(|m| !m.is_deleted && !m.is_date_divider && !m.is_unread_divider) {
+					message_key_action(action, &m, &state_play, &tx_close_list, &parent_frame, msgs_announcer);
+				}
+				event.skip(false);
 			} else if pressed(message_list::TRANSCRIBE) {
 				let voice_id = msgs_list_play.get_selection().and_then(|idx| {
 					let s = state_play.borrow();
