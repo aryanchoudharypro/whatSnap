@@ -145,11 +145,7 @@ fn mentions_summary(state: &AppState, jids: &[String]) -> String {
 	let names: Vec<String> = jids
 		.iter()
 		.map(|jid| {
-			state
-				.contacts
-				.get(jid)
-				.cloned()
-				.unwrap_or_else(|| crate::ui::contact_picker::display_name_for_jid(jid))
+			state.contacts.get(jid).cloned().unwrap_or_else(|| crate::ui::contact_picker::display_name_for_jid(jid))
 		})
 		.collect();
 	crate::i18n::tr_fmt("Mentioning privately: {}", &[&names.join(", ")])
@@ -166,8 +162,7 @@ pub(super) fn add_mentions_row(
 ) -> Rc<std::cell::RefCell<Vec<String>>> {
 	let selected = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
 	let row = BoxSizer::builder(Orientation::Horizontal).build();
-	let summary =
-		StaticText::builder(panel).with_label(crate::i18n::tr("No contacts or groups mentioned.")).build();
+	let summary = StaticText::builder(panel).with_label(crate::i18n::tr("No contacts or groups mentioned.")).build();
 	theme::style_muted_label(&summary);
 	row.add(&summary, 1, SizerFlag::AlignCenterVertical, 0);
 	let mention_btn = Button::builder(panel).with_label(crate::i18n::tr("&Mention...")).build();
