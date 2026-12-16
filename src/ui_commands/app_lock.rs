@@ -26,10 +26,6 @@ const ID_LOCK_EXIT: i32 = 7103;
 const MIN_PASSWORD: usize = 6;
 const MAX_PASSWORD: usize = 128;
 
-/// WA Web's auto-lock choices, in seconds.
-const DURATIONS: [(u32, &str); 4] =
-	[(60, "After 1 minute"), (15 * 60, "After 15 minutes"), (60 * 60, "After 1 hour"), (8 * 60 * 60, "After 8 hours")];
-
 #[derive(Clone, Copy, Default)]
 struct Status {
 	enabled: bool,
@@ -96,13 +92,21 @@ pub(crate) fn on_event(t: &str, data: &serde_json::Value, state: &Rc<RefCell<App
 	}
 }
 
-/// Lock App: locks now, when the lock is on.
+/// Lock App: locks now, or opens Settings to set a password when the lock
+/// is off.
 pub(crate) fn lock_app(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
 	if !STATUS.get().enabled {
-		crate::platform::announce::announce(
-			parts.conversations_parts.messages_announcer,
-			crate::i18n::tr("App lock is off. Turn it on with App Lock in the Account menu."),
-		);
+		// Nothing to lock with yet: open Settings at the password field.
+		state.borrow_mut().open_settings_at = Some((
+			crate::ui::dialogs::settings_dialog::CATEGORY_PRIVACY,
+			Some(crate::ui::dialogs::settings_dialog::FOCUS_APP_LOCK.to_string()),
+		));
+		unsafe {
+			wxdragon::ffi::wxd_Window_PostMenuCommand(
+				parts.frame.handle_ptr() as *mut wxdragon::ffi::wxd_Window_t,
+				crate::ui::window::MENU_ID_SETTINGS,
+			);
+		}
 		return;
 	}
 	send(state, "app_lock_lock", serde_json::json!({}));
@@ -252,60 +256,75 @@ fn unlock_result(ok: bool, logged_out: bool, empty: bool, status: Status) {
 	say(&screen, message);
 }
 
-/// Account, App Lock: turn the lock on (set a password and the auto-lock
-/// time), change the auto-lock time, or turn it off (with the password).
-pub(crate) fn open_settings(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
-	let frame = parts.frame;
-	let status = STATUS.get();
-	if !status.enabled {
-		let intro = MessageDialog::builder(
-			&frame,
-			crate::i18n::tr(
-				"When enabled, you'll need to enter your password to unlock whatSnap. Notifications will not appear when your app is locked. If you forget the password, you have to log out and link again.",
-			),
-			crate::i18n::tr("App lock"),
-		)
-		.with_style(MessageDialogStyle::YesNo | MessageDialogStyle::IconInformation)
-		.build();
-		intro.set_yes_no_labels(crate::i18n::tr("Enable app lock"), crate::i18n::tr("Cancel"));
-		if intro.show_modal() != ID_YES {
+/// Settings, Privacy, App Lock: the button turns the lock on with the new
+/// password, or off with the current one; the auto-lock time applies at once
+/// while the lock is on.
+pub(crate) fn bind_settings(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let settings = &parts.settings_dialog;
+	let dialog = settings.dialog;
+	let password_field = settings.app_lock_password_field;
+	let confirm_field = settings.app_lock_confirm_field;
+	let duration_combo = settings.app_lock_duration_combo;
+	let parts_btn = parts.clone();
+	let state_btn = state.clone();
+	let apply = Rc::new(move || {
+		if PENDING.get().is_some() {
 			return;
 		}
-		let Some(password) = ask_new_password(&frame) else { return };
-		let Some(duration) = ask_duration(&frame, 15 * 60) else { return };
-		PENDING.set(Some("app_lock_enable"));
-		send(state, "app_lock_enable", serde_json::json!({ "password": password, "duration": duration }));
-		return;
-	}
-	let choices = [crate::i18n::tr("Change when it locks"), crate::i18n::tr("Turn off app lock")];
-	let current = DURATIONS.iter().find(|(s, _)| *s == status.duration).map_or("", |(_, l)| crate::i18n::tr(l));
-	let message = crate::i18n::tr_fmt("App lock is on. It locks {} without use.", &[&current.to_lowercase()]);
-	let dialog = SingleChoiceDialog::builder(&frame, &message, crate::i18n::tr("App lock"), &choices).build();
-	if dialog.show_modal() != ID_OK {
-		return;
-	}
-	match dialog.get_selection() {
-		0 => {
-			let Some(duration) = ask_duration(&frame, status.duration) else { return };
-			send(state, "app_lock_duration", serde_json::json!({ "duration": duration }));
-		}
-		1 => {
-			let ask = TextEntryDialog::builder(
-				&frame,
-				crate::i18n::tr("To turn off App lock, enter your existing password."),
-				crate::i18n::tr("App lock"),
-			)
-			.password()
-			.build();
-			if ask.show_modal() != ID_OK {
+		let password = password_field.get_value();
+		if STATUS.get().enabled {
+			if password.is_empty() {
+				notice(&dialog, crate::i18n::tr("To turn off App lock, enter your existing password."));
+				password_field.set_focus();
 				return;
 			}
-			let Some(password) = ask.get_value() else { return };
 			PENDING.set(Some("app_lock_disable"));
-			send(state, "app_lock_disable", serde_json::json!({ "password": password }));
+			send(&state_btn, "app_lock_disable", serde_json::json!({ "password": password }));
+			return;
 		}
-		_ => {}
-	}
+		if let Some(problem) = password_problem(&password) {
+			notice(&dialog, &problem);
+			password_field.set_focus();
+			return;
+		}
+		if password != confirm_field.get_value() {
+			notice(&dialog, crate::i18n::tr("Passwords must match."));
+			confirm_field.set_focus();
+			return;
+		}
+		let duration = parts_btn.settings_dialog.app_lock_duration();
+		PENDING.set(Some("app_lock_enable"));
+		send(&state_btn, "app_lock_enable", serde_json::json!({ "password": password, "duration": duration }));
+	});
+	let apply_click = apply.clone();
+	settings.app_lock_btn.on_click(move |_| apply_click());
+	// Enter in either password field presses the button instead of Save.
+	dialog.bind_internal(EventType::CHAR_HOOK, move |event| {
+		if let WindowEventData::Keyboard(ref key) = WindowEventData::new(event)
+			&& crate::ui::keys::is_enter(key.get_key_code())
+			&& (password_field.has_focus() || confirm_field.has_focus())
+		{
+			apply();
+			event.skip(false);
+			return;
+		}
+		event.skip(true);
+	});
+	let parts_combo = parts.clone();
+	let state_combo = state.clone();
+	duration_combo.on_selection_changed(move |_| {
+		if !STATUS.get().enabled {
+			return;
+		}
+		let duration = parts_combo.settings_dialog.app_lock_duration();
+		send(&state_combo, "app_lock_duration", serde_json::json!({ "duration": duration }));
+	});
+}
+
+/// Fills the App Lock section of Settings, when it opens and after a change.
+pub(crate) fn show_in_settings(settings: &crate::ui::dialogs::settings_dialog::SettingsDialogParts) {
+	let status = STATUS.get();
+	settings.show_app_lock(status.enabled, status.duration);
 }
 
 fn notice(parent: &impl WxWidget, text: &str) {
@@ -329,61 +348,24 @@ fn password_problem(password: &str) -> Option<String> {
 	None
 }
 
-fn ask_new_password(parent: &impl WxWidget) -> Option<String> {
-	let ask = |message: &str| -> Option<String> {
-		let dlg = TextEntryDialog::builder(parent, message, crate::i18n::tr("Set password")).password().build();
-		let answer = (dlg.show_modal() == ID_OK).then(|| dlg.get_value()).flatten();
-		dlg.destroy();
-		answer
-	};
-	let rule = crate::i18n::tr_fmt(
-		"Password must be {}-{} characters and can only contain letters, numbers and common punctuation.",
-		&[&MIN_PASSWORD.to_string(), &MAX_PASSWORD.to_string()],
-	);
-	loop {
-		let first = ask(&format!("{}\n\n{}", rule, crate::i18n::tr("Password")))?;
-		if let Some(problem) = password_problem(&first) {
-			notice(parent, &problem);
-			continue;
-		}
-		let second = ask(crate::i18n::tr("Re-enter password"))?;
-		if first != second {
-			notice(parent, crate::i18n::tr("Passwords must match."));
-			continue;
-		}
-		return Some(first);
-	}
-}
-
-fn ask_duration(parent: &impl WxWidget, current: u32) -> Option<u32> {
-	let labels: Vec<&str> = DURATIONS.iter().map(|(_, l)| crate::i18n::tr(l)).collect();
-	let dialog =
-		SingleChoiceDialog::builder(parent, crate::i18n::tr("Auto-lock:"), crate::i18n::tr("App lock"), &labels)
-			.build();
-	if let Some(i) = DURATIONS.iter().position(|(s, _)| *s == current) {
-		dialog.set_selection(i as i32);
-	}
-	if dialog.show_modal() != ID_OK {
-		return None;
-	}
-	usize::try_from(dialog.get_selection()).ok().and_then(|i| DURATIONS.get(i)).map(|(s, _)| *s)
-}
-
 fn settings_result(parts: &Rc<WindowParts>, action: &str, ok: bool) {
 	if PENDING.get() != Some(action) {
 		return;
 	}
 	PENDING.set(None);
-	let text = match (action, ok) {
-		("app_lock_enable", true) => {
-			crate::i18n::tr("App lock is on. You can lock whatSnap with Lock App in the Account menu.")
-		}
-		("app_lock_enable", false) => crate::i18n::tr("App lock couldn't be turned on."),
-		("app_lock_disable", true) => crate::i18n::tr("App lock is off."),
-		("app_lock_disable", false) => crate::i18n::tr("Incorrect password. App lock is still on."),
-		_ => return,
+	let settings = &parts.settings_dialog;
+	if ok {
+		show_in_settings(settings);
+		settings.app_lock_btn.set_focus();
+		return;
+	}
+	let text = match action {
+		"app_lock_enable" => crate::i18n::tr("App lock couldn't be turned on."),
+		_ => crate::i18n::tr("Incorrect password. App lock is still on."),
 	};
-	notice(&parts.frame, text);
+	notice(&settings.dialog, text);
+	settings.app_lock_password_field.set_value("");
+	settings.app_lock_password_field.set_focus();
 }
 
 /// Starts the auto-lock check: the app locks after the chosen time without

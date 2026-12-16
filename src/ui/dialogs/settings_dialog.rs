@@ -18,6 +18,11 @@ pub const CATEGORY_CHATS: usize = 3;
 /// `AppState::open_settings_at`'s focus for the voice message transcription
 /// switch on the Chats page.
 pub const FOCUS_TRANSCRIPTION: &str = "transcription";
+/// `AppState::open_settings_at`'s focus for the App Lock password field.
+pub const FOCUS_APP_LOCK: &str = "app_lock";
+/// WA Web's auto-lock choices; the values are seconds.
+pub const APP_LOCK_DURATION_CHOICES: &[(&str, &str)] =
+	&[("After 1 minute", "60"), ("After 15 minutes", "900"), ("After 1 hour", "3600"), ("After 8 hours", "28800")];
 pub const CATEGORY_PERSONALIZATION: usize = 5;
 pub const CATEGORY_STORAGE: usize = 8;
 
@@ -242,6 +247,13 @@ pub struct SettingsDialogParts {
 	pub chat_lock_hello_check: CheckBox,
 	pub chat_lock_always_show_sidebar_check: CheckBox,
 	pub chat_lock_auto_lock_combo: ComboBox,
+	pub app_lock_note: StaticText,
+	pub app_lock_password_label: StaticText,
+	pub app_lock_password_field: TextCtrl,
+	pub app_lock_confirm_label: StaticText,
+	pub app_lock_confirm_field: TextCtrl,
+	pub app_lock_duration_combo: ComboBox,
+	pub app_lock_btn: Button,
 	pub chat_lock_on_minimize_check: CheckBox,
 	pub chat_lock_notify_check: CheckBox,
 
@@ -788,6 +800,33 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		&privacy_sizer,
 		"Protect IP address in calls: calls always go through WhatsApp's servers, on all your devices",
 	);
+
+	section_divider(&privacy_panel, &privacy_sizer);
+	section_header(&privacy_panel, &privacy_sizer, "App Lock");
+	let app_lock_note = StaticText::builder(&privacy_panel).with_label("").build();
+	theme::style_muted_label(&app_lock_note);
+	privacy_sizer.add(&app_lock_note, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 6);
+	let app_lock_field = |label: &str| {
+		let text = StaticText::builder(&privacy_panel).with_label(label).build();
+		text.set_font(&theme::Fonts::body());
+		privacy_sizer.add(&text, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
+		let field =
+			TextCtrl::builder(&privacy_panel).with_style(dialog_look::field_style(TextCtrlStyle::Password)).build();
+		field.set_name(label);
+		dialog_look::add_field(&privacy_sizer, &field, Field::Line, 0);
+		(text, field)
+	};
+	let (app_lock_password_label, app_lock_password_field) = app_lock_field(crate::i18n::tr("New password"));
+	let (app_lock_confirm_label, app_lock_confirm_field) = app_lock_field(crate::i18n::tr("Re-enter password"));
+	dialog_look::paint_fields(
+		&privacy_panel,
+		&[(app_lock_password_field, Field::Line), (app_lock_confirm_field, Field::Line)],
+	);
+	let app_lock_duration_combo =
+		visibility_combo(&privacy_panel, &privacy_sizer, "Lock Automatically", APP_LOCK_DURATION_CHOICES);
+	app_lock_duration_combo.set_selection(1);
+	let app_lock_btn = setting_button(&privacy_panel, "Turn On App Lock");
+	privacy_sizer.add(&app_lock_btn, 0, SizerFlag::Left | SizerFlag::Top | SizerFlag::Bottom, 10);
 
 	section_divider(&privacy_panel, &privacy_sizer);
 	section_header(&privacy_panel, &privacy_sizer, "Chat Lock");
@@ -1434,6 +1473,13 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		chat_lock_hello_check,
 		chat_lock_always_show_sidebar_check,
 		chat_lock_auto_lock_combo,
+		app_lock_note,
+		app_lock_password_label,
+		app_lock_password_field,
+		app_lock_confirm_label,
+		app_lock_confirm_field,
+		app_lock_duration_combo,
+		app_lock_btn,
 		chat_lock_on_minimize_check,
 		chat_lock_notify_check,
 		backup_btn,
@@ -1618,6 +1664,48 @@ impl SettingsDialogParts {
 		}
 		self.read_receipts_check.enable(settings.is_some());
 		self.show_phone_protections(settings);
+	}
+
+	/// Shows where the app lock stands: off (set a password to turn it on)
+	/// or on (the password turns it off; the auto-lock time applies now).
+	pub fn show_app_lock(&self, enabled: bool, duration: u32) {
+		let note = if enabled {
+			crate::i18n::tr(
+				"App lock is on. whatSnap asks for your password when it opens, when you choose Lock App in the Account menu, and after the time below without use. To turn it off, enter your password.",
+			)
+		} else {
+			crate::i18n::tr(
+				"App lock is off. Set a password to need it whenever whatSnap opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again.",
+			)
+		};
+		self.app_lock_note.set_label(note);
+		self.app_lock_note.wrap(480);
+		let label = if enabled { crate::i18n::tr("Password") } else { crate::i18n::tr("New password") };
+		self.app_lock_password_label.set_label(label);
+		self.app_lock_password_field.set_name(label);
+		self.app_lock_password_field.set_value("");
+		self.app_lock_confirm_field.set_value("");
+		self.app_lock_confirm_label.show(!enabled);
+		self.app_lock_confirm_field.show(!enabled);
+		if enabled {
+			set_combo_from_value(&self.app_lock_duration_combo, APP_LOCK_DURATION_CHOICES, &duration.to_string());
+		}
+		self.app_lock_btn.set_label(if enabled {
+			crate::i18n::tr("Turn Off App Lock")
+		} else {
+			crate::i18n::tr("Turn On App Lock")
+		});
+		self.page_panels[CATEGORY_PRIVACY].layout();
+		self.pages[CATEGORY_PRIVACY].layout();
+	}
+
+	/// The auto-lock time chosen, in seconds.
+	pub fn app_lock_duration(&self) -> u32 {
+		self.app_lock_duration_combo
+			.get_selection()
+			.and_then(|i| APP_LOCK_DURATION_CHOICES.get(i as usize))
+			.and_then(|(_, v)| v.parse().ok())
+			.unwrap_or(900)
 	}
 
 	pub fn show_blocked_count(&self, count: usize) {

@@ -787,7 +787,6 @@ pub const MENU_ID_SETTINGS: i32 = 6001;
 pub const MENU_ID_LOGOUT: i32 = 6002;
 pub const MENU_ID_ACCOUNTS: i32 = 6063;
 pub const MENU_ID_LOCK_APP: i32 = 6099;
-pub const MENU_ID_APP_LOCK: i32 = 6100;
 pub const MENU_ID_CHECK_UPDATES: i32 = 6061;
 pub const MENU_ID_RECONNECT: i32 = 6003;
 pub const MENU_ID_NAV_CONVERSATIONS: i32 = 6010;
@@ -1349,11 +1348,6 @@ fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
 			MENU_ID_LOCK_APP,
 			&default_menu_label(MENU_ID_LOCK_APP),
 			crate::i18n::tr("Lock whatSnap until the app lock password is entered"),
-		)
-		.append_item(
-			MENU_ID_APP_LOCK,
-			crate::i18n::tr("App Loc&k..."),
-			crate::i18n::tr("Turn the app lock on or off, or change when it locks"),
 		)
 		.append_item(MENU_ID_SETTINGS, &default_menu_label(MENU_ID_SETTINGS), crate::i18n::tr("Open settings"))
 		.append_item(
@@ -2929,6 +2923,7 @@ pub fn bind_input_handlers(
 		settings_parts_open.show_own_username(&s.own_username, s.conn_online);
 		s.app_prefs = None;
 		settings_parts_open.show_app_prefs(None);
+		crate::ui_commands::app_lock::show_in_settings(&settings_parts_open);
 		settings_parts_open.select_category(open_category);
 		settings_parts_open.match_theme();
 
@@ -2956,6 +2951,8 @@ pub fn bind_input_handlers(
 			settings_parts_open.accounts_list.set_focus();
 		} else if open_focus.as_deref() == Some(crate::ui::dialogs::settings_dialog::FOCUS_TRANSCRIPTION) {
 			settings_parts_open.transcription_check.set_focus();
+		} else if open_focus.as_deref() == Some(crate::ui::dialogs::settings_dialog::FOCUS_APP_LOCK) {
+			settings_parts_open.app_lock_password_field.set_focus();
 		}
 		autostart_check.set_value(crate::platform::autostart::is_enabled());
 		crate::ui::show_modal_again(&settings_dialog);
@@ -5341,13 +5338,11 @@ pub fn bind_input_handlers(
 	});
 	crate::ui_commands::message_extras::bind_pin_bar(state, parts);
 	crate::ui_commands::app_lock::start_auto_lock(state, parts);
+	crate::ui_commands::app_lock::bind_settings(state, parts);
 	let tx_app_lock = ui_tx.clone();
 	parts.frame.on_menu_selected(move |evt| match evt.get_id() {
 		MENU_ID_LOCK_APP => {
 			let _ = tx_app_lock.send(UiCommand::LockApp);
-		}
-		MENU_ID_APP_LOCK => {
-			let _ = tx_app_lock.send(UiCommand::AppLockSettings);
 		}
 		_ => {}
 	});

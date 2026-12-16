@@ -159,8 +159,6 @@ pub enum UiCommand {
 	CloseLockedChats,
 	/// Lock the whole app now (Account, Lock App).
 	LockApp,
-	/// Account, App Lock: turn the app lock on or off.
-	AppLockSettings,
 	SearchInConversation(String),
 	ToggleSearchPanel,
 	CloseSearch,

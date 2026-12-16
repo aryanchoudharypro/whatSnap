@@ -1380,7 +1380,6 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::ChatLockHello { outcome } => ui_commands::chat_list::finish_chat_lock_hello(state, parts, outcome),
 		UiCommand::CloseLockedChats => ui_commands::chat_list::close_locked_chats(state, parts),
 		UiCommand::LockApp => ui_commands::app_lock::lock_app(state, parts),
-		UiCommand::AppLockSettings => ui_commands::app_lock::open_settings(state, parts),
 		UiCommand::CloseSearch => ui_commands::chat_list::close_search(state, parts),
 		UiCommand::JumpToSearchResult { message_id, message_text } => {
 			ui_commands::chat_list::jump_to_search_result(state, parts, message_id, message_text)
