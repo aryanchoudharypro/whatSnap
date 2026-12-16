@@ -946,9 +946,9 @@ impl Viewer {
 			);
 		} else {
 			self.start_timer(&entry);
+			self.mark_viewed(&entry);
 		}
 		crate::platform::announce::announce(self.announcer, &spoken);
-		self.mark_viewed(&entry);
 	}
 
 	fn refresh_bar(&self) {
@@ -1339,7 +1339,10 @@ impl Viewer {
 		let Some(entry) = self.current() else { return };
 		*self.media_path.borrow_mut() = Some(path.clone());
 		self.save_btn.enable(true);
+		// Seen only once there is something to see: a status whose media
+		// didn't load stays unseen, and showing it again tries again.
 		if entry.media_type == "video" || entry.media_type == "audio" || entry.media_type == "voice" {
+			self.mark_viewed(&entry);
 			self.player.panel.show(true);
 			self.dialog.layout();
 			self.player.load(&path, !self.paused.get() && self.reply_hold.get().is_none());
@@ -1351,6 +1354,7 @@ impl Viewer {
 					self.photo.set_bitmap(&bitmap);
 					self.photo.show(true);
 					self.dialog.layout();
+					self.mark_viewed(&entry);
 				}
 			}
 			Err(err) => {
