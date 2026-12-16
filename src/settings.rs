@@ -55,6 +55,9 @@ pub struct Settings {
 	pub up_arrow_edits_last: bool,
 	/// Automatically play consecutive voice messages one after another.
 	pub voice_autoplay_next: bool,
+	/// The Play voice message button after the Messages list. Off, Enter on
+	/// the message still plays it.
+	pub show_voice_play_button: bool,
 	/// How far the voice message keys go back and forward, in seconds.
 	pub voice_seek_seconds: u32,
 	/// How many items Page Up and Page Down move in the chat list and the
@@ -228,6 +231,7 @@ impl Default for Settings {
 			open_chat_in_message_box: false,
 			up_arrow_edits_last: true,
 			voice_autoplay_next: true,
+			show_voice_play_button: true,
 			voice_seek_seconds: 5,
 			page_step: 0,
 			window_title_template: crate::template::DEFAULT_WINDOW_TITLE_TEMPLATE.to_string(),

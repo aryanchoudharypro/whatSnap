@@ -5036,6 +5036,9 @@ msgstr ""
 msgid "Off on this computer"
 msgstr ""
 
+msgid "Off, Tab from the messages skips it; Enter on a voice message still plays it. Other buttons, such as Download, stay."
+msgstr ""
+
 msgid "Oman"
 msgstr ""
 
@@ -6741,6 +6744,9 @@ msgid "Show previews: message text in notifications"
 msgstr ""
 
 msgid "Show security notifications: say in a chat when a contact's security code changes"
+msgstr ""
+
+msgid "Show the Play voice message button after the messages"
 msgstr ""
 
 msgid "Show the main window"
