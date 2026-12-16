@@ -123,6 +123,16 @@ def collect_code_strings():
     ):
         found.add(unescape_rust(s))
 
+    # App lock's auto-lock times: (seconds, label) pairs.
+    durations = re.search(
+        r"const\s+DURATIONS\s*:[^=]*=\s*\[(.*?)\];",
+        open("src/ui_commands/app_lock.rs", encoding="utf-8").read(),
+        re.DOTALL,
+    )
+    if durations:
+        for m in re.finditer(LIT, durations.group(1)):
+            found.add(unescape_rust(m.group(0)))
+
     sd = open("src/ui/dialogs/settings_dialog.rs", encoding="utf-8").read()
     for pat in (
         r"notify_switch\(\s*(" + LIT + r")\s*,?\s*\)",

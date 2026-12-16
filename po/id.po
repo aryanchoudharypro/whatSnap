@@ -10370,3 +10370,175 @@ msgstr ""
 
 msgid "Save the file as"
 msgstr ""
+
+msgid "App Loc&k..."
+msgstr ""
+
+msgid "App lock"
+msgstr ""
+
+msgid "App lock couldn't be turned on."
+msgstr ""
+
+msgid "App lock is off."
+msgstr ""
+
+msgid "App lock is off. Turn it on with App Lock in the Account menu."
+msgstr ""
+
+msgid "App lock is on. Enter your password to use whatSnap."
+msgstr ""
+
+msgid "App lock is on. It locks {} without use."
+msgstr ""
+
+msgid "App lock is on. You can lock whatSnap with Lock App in the Account menu."
+msgstr ""
+
+msgid "Auto-lock:"
+msgstr ""
+
+msgid "Change when it locks"
+msgstr ""
+
+msgid "Empty password. Try again."
+msgstr ""
+
+msgid "Empty password. You will be logged out if your next attempt fails."
+msgstr ""
+
+msgid "Enable app lock"
+msgstr ""
+
+msgid "Exit"
+msgstr ""
+
+msgid "Forgot password?"
+msgstr ""
+
+msgid "Incorrect password entered too many times. You have been logged out."
+msgstr ""
+
+msgid "Incorrect password. App lock is still on."
+msgstr ""
+
+msgid "Incorrect password. Try again."
+msgstr ""
+
+msgid "Incorrect password. You will be logged out if your next attempt fails."
+msgstr ""
+
+msgid "Lock Ap&p"
+msgstr ""
+
+msgid "Lock whatSnap until the app lock password is entered"
+msgstr ""
+
+msgid "Log out"
+msgstr ""
+
+msgid "Log out and link again from your phone. Your chats on this computer are deleted, and app lock is turned off."
+msgstr ""
+
+msgid "Log out?"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Password can only contain letters, numbers and common punctuation."
+msgstr ""
+
+msgid "Password must be {}-{} characters and can only contain letters, numbers and common punctuation."
+msgstr ""
+
+msgid "Password must be {}-{} characters."
+msgstr ""
+
+msgid "Passwords must match."
+msgstr ""
+
+msgid "Pinned message"
+msgstr ""
+
+msgid "Pinned messages"
+msgstr ""
+
+msgid "Re-enter password"
+msgstr ""
+
+msgid "Set password"
+msgstr ""
+
+msgid "Show this message in the chat"
+msgstr ""
+
+msgid "To turn off App lock, enter your existing password."
+msgstr ""
+
+msgid "Turn off app lock"
+msgstr ""
+
+msgid "Turn the app lock on or off, or change when it locks"
+msgstr ""
+
+msgid "Unlock"
+msgstr ""
+
+msgid "When enabled, you'll need to enter your password to unlock whatSnap. Notifications will not appear when your app is locked. If you forget the password, you have to log out and link again."
+msgstr ""
+
+msgid "whatSnap Locked"
+msgstr ""
+
+msgid "{} pinned messages"
+msgstr ""
+
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 1 minute"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 8 hours"
+msgstr ""
+
+msgid "Couldn't reach the transcription server: {}"
+msgstr ""
+
+msgid "Couldn't read the voice message: {}"
+msgstr ""
+
+msgid "Couldn't start the voice chat: {}"
+msgstr ""
+
+msgid "No transcription server is set. Enter one in Settings, Chats."
+msgstr ""
+
+msgid "The transcription server address isn't valid: {}"
+msgstr ""
+
+msgid "The transcription server refused the API key {}"
+msgstr ""
+
+msgid "The transcription server returned HTTP error {}"
+msgstr ""
+
+msgid "The transcription server returned an error {}"
+msgstr ""
+
+msgid "The transcription server took too long to answer."
+msgstr ""
+
+msgid "The transcription server's answer had no transcript in it."
+msgstr ""
+
+msgid "The transcription service found no speech in this voice message."
+msgstr ""
+
+msgid "View once voice messages can't be transcribed."
+msgstr ""
+

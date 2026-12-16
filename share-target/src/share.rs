@@ -26,7 +26,7 @@ use windows::{
 	core::{BSTR, HSTRING, Interface},
 };
 
-use crate::package::{app_dir, is_french, is_indonesian, log};
+use crate::package::{app_dir, is_french, is_indonesian, is_italian, log};
 
 enum Shared {
 	Files(Vec<PathBuf>),
@@ -64,6 +64,8 @@ pub fn handle_share_activation() -> i32 {
 				"whatSnap tidak dapat mengirim item ini."
 			} else if is_french() {
 				"whatSnap ne peut pas envoyer cet élément."
+			} else if is_italian() {
+				"whatSnap non può inviare questo elemento."
 			} else {
 				"whatSnap can't send this."
 			};
@@ -76,6 +78,8 @@ pub fn handle_share_activation() -> i32 {
 				format!("whatSnap tidak dapat membaca item yang dibagikan: {e}")
 			} else if is_french() {
 				format!("whatSnap n'a pas pu lire l'élément partagé : {e}")
+			} else if is_italian() {
+				format!("Impossibile leggere l'elemento condiviso: {e}")
 			} else {
 				format!("whatSnap couldn't read what was shared: {e}")
 			};
@@ -178,6 +182,8 @@ fn save_bitmap(data: &DataPackageView, folder: &Path) -> windows::core::Result<P
 		"Gambar dibagikan"
 	} else if is_french() {
 		"Image partagée"
+	} else if is_italian() {
+		"Immagine condivisa"
 	} else {
 		"Shared picture"
 	};
