@@ -67,6 +67,7 @@ pub fn build_new_conversation_dialog(parent: &impl WxWidget) -> NewConversationD
 
 	let results_list =
 		ListBox::builder(&panel).with_style(ListBoxStyle::from_bits_retain(crate::ui::chat_rows::OWNER_DRAW)).build();
+	crate::ui::type_ahead::attach(results_list);
 	results_list.set_font(&theme::Fonts::body());
 	sizer.add(&results_list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 

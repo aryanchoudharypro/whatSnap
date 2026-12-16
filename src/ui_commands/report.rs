@@ -194,6 +194,7 @@ pub(crate) fn show_reported_messages(state: &Rc<RefCell<AppState>>, parts: &Rc<W
 		StaticText::builder(&panel).with_label(crate::i18n::tr("Messages members reported to the admins")).build();
 	sizer.add(&label, 0, SizerFlag::All, 8);
 	let list = ListBox::builder(&panel).with_choices(lines).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_selection(0_u32, true);
 	sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 8);
 	let btn_sizer = BoxSizer::builder(Orientation::Horizontal).build();

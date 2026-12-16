@@ -127,6 +127,7 @@ pub fn pick_with(
 	list_label.wrap(400);
 	sizer.add(&list_label, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 	let list = CheckListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 

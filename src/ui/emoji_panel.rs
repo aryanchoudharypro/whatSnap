@@ -384,6 +384,7 @@ pub fn show_emoji_panel(
 	group_row.add(&emoji_group, 1, SizerFlag::empty(), 0);
 	emoji_sizer.add_sizer(&group_row, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 	let emoji_list = ListBox::builder(&emoji_page).build();
+	crate::ui::type_ahead::attach(emoji_list);
 	emoji_list.set_font(&theme::Fonts::body());
 	emoji_sizer.add(&emoji_list, 1, SizerFlag::Expand | SizerFlag::All, 10);
 	let insert_btn = Button::builder(&emoji_page).with_label(crate::i18n::tr("&Insert emoji")).build();
@@ -405,6 +406,7 @@ pub fn show_emoji_panel(
 	set_row.add(&sticker_set, 1, SizerFlag::empty(), 0);
 	sticker_sizer.add_sizer(&set_row, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);
 	let sticker_list = ListBox::builder(&sticker_page).build();
+	crate::ui::type_ahead::attach(sticker_list);
 	sticker_list.set_font(&theme::Fonts::body());
 	sticker_sizer.add(&sticker_list, 1, SizerFlag::Expand | SizerFlag::All, 10);
 	let sticker_buttons = BoxSizer::builder(Orientation::Horizontal).build();

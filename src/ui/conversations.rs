@@ -715,6 +715,7 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	// still reads each row's text, as before (see ui::chat_rows).
 	let conversations_list =
 		ListBox::builder(&panel).with_style(ListBoxStyle::from_bits_retain(crate::ui::chat_rows::OWNER_DRAW)).build();
+	crate::ui::type_ahead::attach(conversations_list);
 	conversations_list.set_font(&theme::Fonts::body());
 	skip_best_size(&conversations_list);
 	left_sizer.add(&conversations_list, 1, SizerFlag::Expand | SizerFlag::All, 10);
@@ -1040,6 +1041,7 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	blocked_banner_btn.show(false);
 	// Created after the field, so it's never ahead of it in tab order.
 	let mention_list = ListBox::builder(&conversation_panel).build();
+	crate::ui::type_ahead::attach(mention_list);
 	mention_list.set_font(&theme::Fonts::body());
 	mention_list.set_min_size(Size::new(-1, 120));
 	conv_sizer.add(&mention_list, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 10);

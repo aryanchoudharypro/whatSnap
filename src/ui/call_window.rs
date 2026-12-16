@@ -305,6 +305,7 @@ pub fn build_call_window() -> CallWindowParts {
 	let people_label = StaticText::builder(&people_panel).with_label(crate::i18n::tr("People")).build();
 	people_sizer.add(&people_label, 0, SizerFlag::Left | SizerFlag::Top, 4);
 	let people_list = ListBox::builder(&people_panel).build();
+	crate::ui::type_ahead::attach(people_list);
 	people_sizer.add(&people_list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 4);
 	let person_sizer = BoxSizer::builder(Orientation::Horizontal).build();
 	let mute_person_btn = Button::builder(&people_panel).with_label(crate::i18n::tr("Mute")).build();

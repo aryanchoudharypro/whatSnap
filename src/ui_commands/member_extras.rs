@@ -194,6 +194,7 @@ pub(crate) fn show_member_changes(_state: &Rc<RefCell<AppState>>, parts: &Rc<Win
 	let label = StaticText::builder(&panel).with_label(crate::i18n::tr("Member changes, newest first")).build();
 	sizer.add(&label, 0, SizerFlag::All, 8);
 	let list = ListBox::builder(&panel).with_choices(lines).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_selection(0_u32, true);
 	sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 8);
 	let close_btn = Button::builder(&panel).with_id(ID_CANCEL).with_label(crate::i18n::tr("Close")).build();

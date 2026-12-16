@@ -92,6 +92,7 @@ pub(crate) fn show_poll_vote_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 	let option_refs: Vec<&str> = options.iter().map(String::as_str).collect();
 	let checks = multiple.then(|| {
 		let list = CheckListBox::builder(&panel).build();
+		crate::ui::type_ahead::attach(list);
 		list.set_font(&theme::Fonts::body());
 		for (i, opt) in options.iter().enumerate() {
 			list.append(opt);

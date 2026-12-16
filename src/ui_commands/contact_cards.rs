@@ -336,6 +336,7 @@ fn show_contact_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, e
 	theme::style_muted_label(&list_label);
 	sizer.add(&list_label, 0, SizerFlag::Left | SizerFlag::Top, 10);
 	let list = ListBox::builder(&panel).build();
+	crate::ui::type_ahead::attach(list);
 	list.set_font(&theme::Fonts::body());
 	let row_texts: Vec<&str> = rows.iter().map(|r| r.text.as_str()).collect();
 	list.set_items(&row_texts);

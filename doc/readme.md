@@ -110,6 +110,8 @@ The main window has three parts:
 
 Use `Tab` and `Shift+Tab` to move between the controls. Use `Alt+1` through `Alt+7` to go to a section from anywhere. You can see these shortcuts in the Go menu.
 
+In any list, type the first letters of a name quickly to go to it: `a`, `l`, `i` goes to the first row that starts with "Ali". Type the same letter again to go to the next row that starts with it. Wait a second to start a new search.
+
 To change the order of the sections, select a section in the Main Navigation list and press `Ctrl+Shift+Left Arrow` or `Ctrl+Shift+Right Arrow`. The Go menu follows the same order. The `Alt` shortcuts stay with their sections.
 
 ## Sections

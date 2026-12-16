@@ -1405,6 +1405,7 @@ pub fn build_main_window() -> WindowParts {
 		.with_choices(tab_order.iter().map(|&t| crate::i18n::tr(crate::settings::TAB_NAMES[t]).to_string()).collect())
 		.with_style(ListBoxStyle::from_bits_retain(crate::ui::chat_rows::OWNER_DRAW))
 		.build();
+	crate::ui::type_ahead::attach(nav_list);
 	nav_list.set_font(&theme::Fonts::body());
 	theme::style_sidebar(&nav_list);
 	crate::ui::owner_draw::install_nav(&nav_list);
