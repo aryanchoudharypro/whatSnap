@@ -161,6 +161,8 @@ struct AppState {
 	is_voice_paused: bool,
 	voice_recording_path: Option<String>,
 	voice_recording_session: Option<audio::voice_recorder::RecordingSession>,
+	/// Where voice messages left for another one stopped, by message id.
+	voice_positions: std::collections::HashMap<String, f32>,
 	voice_recording_segments: Vec<String>,
 	voice_recording_start: Option<std::time::Instant>,
 	voice_paused_duration: std::time::Duration,
@@ -1276,6 +1278,7 @@ pub(crate) fn new_app_state(
 		is_voice_paused: false,
 		voice_recording_path: None,
 		voice_recording_session: None,
+		voice_positions: std::collections::HashMap::new(),
 		voice_recording_segments: Vec::new(),
 		voice_recording_start: None,
 		voice_paused_duration: std::time::Duration::ZERO,
