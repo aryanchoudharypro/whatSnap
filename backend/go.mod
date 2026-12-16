@@ -51,7 +51,7 @@ require (
 	lukechampine.com/adiantum v1.1.1 // indirect
 )
 
-replace go.mau.fi/whatsmeow => github.com/aryanchoudharypro/whatsmeow v0.0.0-20261212221747-614fc4a0622b
+replace go.mau.fi/whatsmeow => github.com/aryanchoudharypro/whatsmeow v0.0.0-20261216084946-1d6b1b106f48
 
 replace github.com/purpshell/meowcaller => github.com/aryanchoudharypro/meowcaller v0.0.0-20261213030354-db9a1e1ec0cd
 
