@@ -1,8 +1,22 @@
 use std::path::PathBuf;
 
+/// A message to be reminded of, from "Remind me" in the message list.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Reminder {
+	pub jid: String,
+	pub message_id: String,
+	/// The chat's name and the message's first line, as set, for the notification.
+	pub chat_name: String,
+	pub text: String,
+	/// When to remind, in Unix seconds.
+	pub due: i64,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Settings {
+	/// Reminders not shown yet, kept so they come after a restart too.
+	pub reminders: Vec<Reminder>,
 	pub sounds_enabled: bool,
 	pub notifications_enabled: bool,
 	/// Whether the background message sound stays quiet while Windows is
@@ -199,6 +213,7 @@ pub fn move_tab(order: &mut [usize], pos: usize, delta: isize) -> Option<usize> 
 impl Default for Settings {
 	fn default() -> Self {
 		Self {
+			reminders: Vec::new(),
 			sounds_enabled: true,
 			notifications_enabled: true,
 			follow_windows_do_not_disturb: true,

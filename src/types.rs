@@ -510,6 +510,8 @@ pub enum UiCommand {
 		message_id: String,
 		again: bool,
 	},
+	/// Set a reminder for a message of the open chat, or take it back.
+	RemindAboutMessage(String),
 	OpenMediaMessage(String),
 	SaveMediaMessageAs(String),
 	OpenChatByPhone(String),

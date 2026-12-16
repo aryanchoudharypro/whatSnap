@@ -878,6 +878,9 @@ msgstr ""
 msgid "< Back"
 msgstr ""
 
+msgid "A message in a locked chat"
+msgstr ""
+
 msgid "A message that isn't on this computer"
 msgstr ""
 
@@ -1659,6 +1662,9 @@ msgid "Cancel invite"
 msgstr ""
 
 msgid "Cancel invite..."
+msgstr ""
+
+msgid "Cancel re&minder"
 msgstr ""
 
 msgid "Cancel the invite for {} to be an admin of this channel?"
@@ -2993,6 +2999,9 @@ msgstr ""
 msgid "Don't let in"
 msgstr ""
 
+msgid "Don't remind you of this message"
+msgstr ""
+
 msgid "Done"
 msgstr ""
 
@@ -3453,6 +3462,9 @@ msgid "Georgia"
 msgstr ""
 
 msgid "Germany"
+msgstr ""
+
+msgid "Get a notification about this message later"
 msgstr ""
 
 msgid "Getting a fresh copy from the poster's phone. It will show when it arrives."
@@ -5645,6 +5657,9 @@ msgstr ""
 msgid "Re&act..."
 msgstr ""
 
+msgid "Re&mind me..."
+msgstr ""
+
 msgid "Re&name..."
 msgstr ""
 
@@ -5832,6 +5847,18 @@ msgid "Rejected {}."
 msgstr ""
 
 msgid "Reload QR Code"
+msgstr ""
+
+msgid "Remind Me"
+msgstr ""
+
+msgid "Remind me of the message"
+msgstr ""
+
+msgid "Reminder cancelled."
+msgstr ""
+
+msgid "Reminder: {}"
 msgstr ""
 
 msgid "Remove"
@@ -8162,6 +8189,9 @@ msgstr ""
 msgid "When a message comes in"
 msgstr ""
 
+msgid "When should whatSnap remind you of this message?"
+msgstr ""
+
 msgid "When someone calls"
 msgstr ""
 
@@ -9006,6 +9036,9 @@ msgid "whatSnap was logged out of WhatsApp: {}"
 msgstr ""
 
 msgid "whatSnap wasn't added to the Share menu, because that needs an administrator to approve it once. You can still send files with Send to in Explorer's menu."
+msgstr ""
+
+msgid "whatSnap will remind you at {}."
 msgstr ""
 
 msgid "yes"
