@@ -121,15 +121,23 @@ impl PipeStream {
 		Some(pid)
 	}
 
-	fn wait(&self, start: impl FnOnce(*mut OVERLAPPED) -> windows::core::Result<()>) -> windows::core::Result<u32> {
+	/// Runs one overlapped operation to completion, and gives back how many
+	/// bytes it moved along with the result. The count is wanted on failure
+	/// too: a pipe read that stops with "more data" has still taken what
+	/// fitted in the buffer.
+	fn wait(
+		&self,
+		start: impl FnOnce(*mut OVERLAPPED) -> windows::core::Result<()>,
+	) -> (windows::core::Result<()>, u32) {
 		let mut ov = OVERLAPPED { hEvent: self.event.0, ..Default::default() };
 		match start(&mut ov) {
 			Ok(()) => {}
 			Err(e) if is(&e, ERROR_IO_PENDING) => {}
-			Err(e) => return Err(e),
+			Err(e) => return (Err(e), 0),
 		}
 		let mut n = 0;
-		unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut n, true) }.map(|()| n)
+		let result = unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut n, true) };
+		(result, n)
 	}
 }
 
@@ -140,10 +148,14 @@ impl Read for PipeStream {
 		}
 		let len = buf.len().min(u32::MAX as usize);
 		let pipe = self.pipe.0;
-		match self.wait(|ov| unsafe { ReadFile(pipe, Some(&mut buf[..len]), None, Some(ov)) }) {
-			Ok(n) => Ok(n as usize),
+		let (result, n) = self.wait(|ov| unsafe { ReadFile(pipe, Some(&mut buf[..len]), None, Some(ov)) });
+		match result {
+			Ok(()) => Ok(n as usize),
 			Err(e) if is(&e, ERROR_BROKEN_PIPE) => Ok(0),
-			Err(e) if is(&e, ERROR_MORE_DATA) => Ok(len),
+			// The message went on past the buffer. The read still says how
+			// much of it landed here, so return that rather than the whole
+			// buffer, which would hand the line reader bytes nobody wrote.
+			Err(e) if is(&e, ERROR_MORE_DATA) => Ok(n as usize),
 			Err(e) => Err(io_error(e)),
 		}
 	}
@@ -153,9 +165,8 @@ impl Write for PipeStream {
 	fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
 		let len = buf.len().min(u32::MAX as usize);
 		let pipe = self.pipe.0;
-		self.wait(|ov| unsafe { WriteFile(pipe, Some(&buf[..len]), None, Some(ov)) })
-			.map(|n| n as usize)
-			.map_err(io_error)
+		let (result, n) = self.wait(|ov| unsafe { WriteFile(pipe, Some(&buf[..len]), None, Some(ov)) });
+		result.map(|()| n as usize).map_err(io_error)
 	}
 
 	fn flush(&mut self) -> io::Result<()> {
