@@ -112,6 +112,7 @@ pub(crate) fn show_security_code(_state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 	});
 	let close = dialog;
 	close_btn.on_click(move |_| close.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 	code_field.set_focus();
 	dialog.show_modal();
 	dialog.destroy();
@@ -204,6 +205,8 @@ pub(crate) fn show_member_changes(_state: &Rc<RefCell<AppState>>, parts: &Rc<Win
 	outer.add(&panel, 1, SizerFlag::Expand, 0);
 	dialog.set_sizer(outer, true);
 	dialog.center();
+	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 	list.set_focus();
 	dialog.show_modal();
 	dialog.destroy();

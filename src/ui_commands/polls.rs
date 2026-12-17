@@ -137,6 +137,7 @@ pub(crate) fn show_poll_vote_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Wi
 	vote_btn.on_click(move |_| dlg_ok.end_modal(ID_OK));
 	let dlg_cancel = dialog;
 	cancel_btn.on_click(move |_| dlg_cancel.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 
 	if let Some(ref list) = checks {
 		list.set_focus();
@@ -267,6 +268,7 @@ pub(crate) fn show_event_rsvp_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<W
 	ok_btn.on_click(move |_| dlg_ok.end_modal(ID_OK));
 	let dlg_cancel = dialog;
 	cancel_btn.on_click(move |_| dlg_cancel.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 	radio.set_focus();
 
 	let answered = dialog.show_modal() == ID_OK;

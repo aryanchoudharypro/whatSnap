@@ -216,6 +216,7 @@ pub(crate) fn show_reported_messages(state: &Rc<RefCell<AppState>>, parts: &Rc<W
 	list.on_item_double_clicked(move |_| dlg_enter.end_modal(ID_OK));
 	let dlg_close = dialog;
 	close_btn.on_click(move |_| dlg_close.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 	list.set_focus();
 
 	let go = dialog.show_modal() == ID_OK;
