@@ -351,6 +351,13 @@ impl OpusJitter {
 		self.next.is_some()
 	}
 
+	/// Whether packets are waiting behind a gap the decode thread can't
+	/// decode past (it only decodes what is next in line): only `produce`
+	/// bridges it.
+	pub(crate) fn waiting(&self) -> bool {
+		!self.packets.is_empty()
+	}
+
 	/// The playout has nothing to play: fill in now. Adds at least one
 	/// sample to `out` once started.
 	pub(crate) fn produce(&mut self, out: &mut VecDeque<f32>) {

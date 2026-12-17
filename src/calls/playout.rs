@@ -165,12 +165,16 @@ impl Playout {
 	/// The next sample to play. `backlog`: the queue is above where it should
 	/// sit, so a pitch cycle may be cut.
 	pub(crate) fn next(&mut self, backlog: bool) -> f32 {
-		if self.queue.is_empty()
-			&& let Some(opus) = self.opus.clone()
-		{
+		// Refilling with too little queued, the decoder is asked too, but only
+		// for packets waiting behind a gap: the decode thread never decodes
+		// past one, so waiting for the queue to fill up (or run dry, which
+		// it never does while refilling) would wait for good. WA's NetEQ
+		// looks at its packet buffer on every 10 ms pull the same way.
+		let short = self.queue.is_empty() || (self.refilling && self.queue.len() < self.refill_level);
+		if short && let Some(opus) = self.opus.clone() {
 			match opus.try_lock() {
 				Ok(mut opus) => {
-					if opus.started() {
+					if opus.started() && (self.queue.is_empty() || opus.waiting()) {
 						// The decoder fills in: decodes what's due, rebuilds a
 						// lost packet, or conceals while a late one is on its way.
 						opus.produce(&mut self.queue);
@@ -305,6 +309,52 @@ mod tests {
 		p.next(false);
 		assert_eq!(p.concealed, concealed + 1, "the moment wasn't covered");
 		assert!(!p.refilling, "a busy decoder made playback wait for a refill");
+	}
+
+	/// The peer's stream at the start of a call that stayed silent
+	/// (2026-12-17): a 60 ms packet, a 10 ms one, a 120 ms one stamped like
+	/// the 10 ms one (dropped, its start was played), then 60 ms packets
+	/// after a gap. The decode thread queued 70 ms and stopped at the gap;
+	/// refilling with 70 ms of the 120 needed, the playout made up sound and
+	/// never asked the decoder to bridge it, so nothing ever played.
+	#[test]
+	fn a_gap_while_refilling_is_bridged_not_waited_on_for_good() {
+		use crate::audio::libopus::{Application, Bitrate, Channels, Encoder};
+		let mut encoder = Encoder::new(16000, Channels::Mono, Application::Voip).unwrap();
+		encoder.set_bitrate(Bitrate::Bits(24000)).unwrap();
+		let mut encode = |from: usize, samples: usize| {
+			let pcm: Vec<f32> = (from..from + samples).map(voice).collect();
+			let mut out = vec![0u8; 1275];
+			let len = encoder.encode_float(&pcm, &mut out).unwrap();
+			out.truncate(len);
+			out
+		};
+		let stream = [
+			(1u16, 0u32, encode(0, 960)),
+			(2, 960, encode(960, 160)),
+			(3, 960, encode(1120, 1920)),
+			(4, 2880, encode(2880, 960)),
+			(5, 3840, encode(3840, 960)),
+		];
+		let refill = 2 * 2880;
+		let mut p = Playout::new(refill, 48000);
+		let jitter = std::sync::Arc::new(std::sync::Mutex::new(
+			crate::calls::opus_jitter::OpusJitter::new(48000).expect("libopus decoder"),
+		));
+		p.opus = Some(jitter.clone());
+		// What the decode thread does with each packet as it comes.
+		for (sequence, timestamp, packet) in stream {
+			let mut out = VecDeque::new();
+			let mut j = jitter.lock().unwrap();
+			j.push(sequence, timestamp, packet);
+			j.drain_ready(&mut out);
+			j.side.clear();
+			p.queue.extend(out);
+		}
+		assert_eq!(p.queue.len(), 3360, "not the call's 70 ms");
+		let out: Vec<f32> = (0..48000).map(|_| p.next(false)).collect();
+		assert!(!jitter.lock().unwrap().waiting(), "the packets after the gap were never decoded");
+		assert!(rms(&out[..9600]) > 0.05, "silent: {}", rms(&out[..9600]));
 	}
 
 	fn voice(at: usize) -> f32 {
