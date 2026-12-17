@@ -372,10 +372,14 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 	})
 	var peerMuted atomic.Bool
 	call.OnMuteState(func(muted bool) { peerMuted.Store(muted) })
+	// Set once a warning went out, so the stats loop below can say when
+	// sound gets through again.
+	var audioAlarmed atomic.Bool
 	call.OnAudioHealth(func(health meowcaller.AudioHealth) {
 		if peerMuted.Load() {
 			return
 		}
+		audioAlarmed.Store(true)
 		acc.broadcastEvent("call_audio_health", map[string]interface{}{
 			"call_id":    call.ID(),
 			"stalled":    health.Stalled,
@@ -409,6 +413,7 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 		last := uint32(0)
 		var lastVideoLoss uint32
 		var lastRelayBitrate, lastPeerDownlink uint64
+		var lastDecoded uint32
 		ticks := 0
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
@@ -422,6 +427,16 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 				return
 			}
 			stats := call.MediaStats()
+			// Half a second of decoded sound within one tick after a warning
+			// means the audio is back.
+			decoded := stats.AudioFramesDecoded - lastDecoded
+			lastDecoded = stats.AudioFramesDecoded
+			if decoded >= 25 && audioAlarmed.CompareAndSwap(true, false) {
+				acc.broadcastEvent("call_audio_health", map[string]interface{}{
+					"call_id":   call.ID(),
+					"recovered": true,
+				})
+			}
 			if loss := stats.PeerReportedLossPercent; loss != last {
 				last = loss
 				acc.broadcastEvent("call_loss", map[string]interface{}{"call_id": call.ID(), "percent": loss})

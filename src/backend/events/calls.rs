@@ -9,7 +9,8 @@ const AUDIO_HEALTH_GRACE: std::time::Duration = std::time::Duration::from_secs(5
 const AUDIO_HEALTH_QUIET: std::time::Duration = std::time::Duration::from_secs(60);
 
 thread_local! {
-	static AUDIO_HEALTH_SAID: std::cell::Cell<Option<(bool, std::time::Instant)>> = const { std::cell::Cell::new(None) };
+	/// The last audio warning said: its call, whether it was a stall, and when.
+	static AUDIO_HEALTH_SAID: std::cell::RefCell<Option<(String, bool, std::time::Instant)>> = const { std::cell::RefCell::new(None) };
 }
 
 pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) -> bool {
@@ -201,6 +202,16 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				if state.borrow().active_call_id.as_deref() != Some(call_id) {
 					return true;
 				}
+				// Sound is getting through again: said only after a warning
+				// was said in this call.
+				if data.get("recovered").and_then(|r| r.as_bool()).unwrap_or(false) {
+					let warned = AUDIO_HEALTH_SAID
+						.with(|said| said.borrow_mut().take_if(|(id, _, _)| *id == call_id).is_some());
+					if warned {
+						announce_call(parts, crate::i18n::tr("Sound from the call is getting through again."), Priority::High);
+					}
+					return true;
+				}
 				if state.borrow().call_reconnect_sink.is_some() {
 					return true;
 				}
@@ -218,12 +229,12 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				let stalled = data.get("stalled").and_then(|s| s.as_bool()).unwrap_or(false);
 				let now = std::time::Instant::now();
 				let repeat = AUDIO_HEALTH_SAID.with(|said| {
-					let last = said.get();
-					let repeat = last.is_some_and(|(was_stalled, at)| {
-						was_stalled == stalled && now.duration_since(at) < AUDIO_HEALTH_QUIET
+					let mut said = said.borrow_mut();
+					let repeat = said.as_ref().is_some_and(|(id, was_stalled, at)| {
+						id == call_id && *was_stalled == stalled && now.duration_since(*at) < AUDIO_HEALTH_QUIET
 					});
 					if !repeat {
-						said.set(Some((stalled, now)));
+						*said = Some((call_id.to_string(), stalled, now));
 					}
 					repeat
 				});
