@@ -179,7 +179,7 @@ func (acc *Account) runPairingCode(ctx context.Context, phone string) (expired b
 	handlerID := c.AddEventHandler(func(evt any) {
 		if r, ok := evt.(*events.PairCodeRefresh); ok {
 			select {
-			case refresh <- r.ForceManual:
+			case refresh <- r.ForceManualRefresh:
 			default:
 			}
 		}
