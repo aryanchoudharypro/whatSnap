@@ -1052,6 +1052,18 @@ msgstr ""
 msgid "Afghanistan"
 msgstr ""
 
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 1 minute"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 8 hours"
+msgstr ""
+
 msgid "Albania"
 msgstr ""
 
@@ -1190,6 +1202,30 @@ msgstr ""
 msgid "App Language"
 msgstr ""
 
+msgid "App Loc&k..."
+msgstr ""
+
+msgid "App lock"
+msgstr ""
+
+msgid "App lock couldn't be turned on."
+msgstr ""
+
+msgid "App lock is off."
+msgstr ""
+
+msgid "App lock is off. Turn it on with App Lock in the Account menu."
+msgstr ""
+
+msgid "App lock is on. Enter your password to use whatSnap."
+msgstr ""
+
+msgid "App lock is on. It locks {} without use."
+msgstr ""
+
+msgid "App lock is on. You can lock whatSnap with Lock App in the Account menu."
+msgstr ""
+
 msgid "Approve"
 msgstr ""
 
@@ -1290,6 +1326,9 @@ msgid "Australia"
 msgstr ""
 
 msgid "Austria"
+msgstr ""
+
+msgid "Auto-lock:"
 msgstr ""
 
 msgid "Automatically check unsaved phone numbers on WhatsApp while typing"
@@ -1746,6 +1785,9 @@ msgid "Change the tag shown next to your name in this group"
 msgstr ""
 
 msgid "Change this poll's question for everyone"
+msgstr ""
+
+msgid "Change when it locks"
 msgstr ""
 
 msgid "Changing the channel picture..."
@@ -2537,6 +2579,9 @@ msgstr ""
 msgid "Couldn't play the sticker's sound."
 msgstr ""
 
+msgid "Couldn't reach the transcription server: {}"
+msgstr ""
+
 msgid "Couldn't react to the status: {}"
 msgstr ""
 
@@ -2544,6 +2589,9 @@ msgid "Couldn't react: {}"
 msgstr ""
 
 msgid "Couldn't read the group's settings: {}"
+msgstr ""
+
+msgid "Couldn't read the voice message: {}"
 msgstr ""
 
 msgid "Couldn't receive video from"
@@ -2601,6 +2649,9 @@ msgid "Couldn't share your computer's sound: {}"
 msgstr ""
 
 msgid "Couldn't start the camera: {}"
+msgstr ""
+
+msgid "Couldn't start the voice chat: {}"
 msgstr ""
 
 msgid "Couldn't transcribe the voice message: {}"
@@ -3152,6 +3203,15 @@ msgstr ""
 msgid "Empty"
 msgstr ""
 
+msgid "Empty password. Try again."
+msgstr ""
+
+msgid "Empty password. You will be logged out if your next attempt fails."
+msgstr ""
+
+msgid "Enable app lock"
+msgstr ""
+
 msgid "Enabling this will keep the Locked Chats button permanently visible in the sidebar on this PC, even when hidden on your phone.\n\nAnyone who can see this screen will know you have locked chats (though opening them will still require your Secret Code or Windows Hello).\n\nDo you want to show the button on this PC?"
 msgstr ""
 
@@ -3225,6 +3285,9 @@ msgid "Everyone"
 msgstr ""
 
 msgid "Everyone (@all)"
+msgstr ""
+
+msgid "Exit"
 msgstr ""
 
 msgid "Exit fullscreen"
@@ -3396,6 +3459,9 @@ msgid "Font style: {}"
 msgstr ""
 
 msgid "Font:"
+msgstr ""
+
+msgid "Forgot password?"
 msgstr ""
 
 msgid "Format selected text as bold with *"
@@ -3770,6 +3836,18 @@ msgstr ""
 msgid "Incorrect Secret Code.\n\nPlease check your secret code and try again."
 msgstr ""
 
+msgid "Incorrect password entered too many times. You have been logged out."
+msgstr ""
+
+msgid "Incorrect password. App lock is still on."
+msgstr ""
+
+msgid "Incorrect password. Try again."
+msgstr ""
+
+msgid "Incorrect password. You will be logged out if your next attempt fails."
+msgstr ""
+
 msgid "India"
 msgstr ""
 
@@ -4130,6 +4208,9 @@ msgstr ""
 msgid "Location (optional)"
 msgstr ""
 
+msgid "Lock Ap&p"
+msgstr ""
+
 msgid "Lock Chats Again When Idle For"
 msgstr ""
 
@@ -4140,6 +4221,9 @@ msgid "Lock or unlock chat"
 msgstr ""
 
 msgid "Lock this chat"
+msgstr ""
+
+msgid "Lock whatSnap until the app lock password is entered"
 msgstr ""
 
 msgid "Locked"
@@ -4166,10 +4250,19 @@ msgstr ""
 msgid "Log Out Active Account..."
 msgstr ""
 
+msgid "Log out"
+msgstr ""
+
+msgid "Log out and link again from your phone. Your chats on this computer are deleted, and app lock is turned off."
+msgstr ""
+
 msgid "Log out of WhatsApp on this computer? You'll need to scan a QR code or re-enter your phone number to use whatSnap again."
 msgstr ""
 
 msgid "Log out of WhatsApp on this device"
+msgstr ""
+
+msgid "Log out?"
 msgstr ""
 
 msgid "Log {} out of WhatsApp on this computer? You'll need to scan a QR code or enter its phone number to use it in whatSnap again."
@@ -4928,6 +5021,9 @@ msgstr ""
 msgid "No text to copy."
 msgstr ""
 
+msgid "No transcription server is set. Enter one in Settings, Chats."
+msgstr ""
+
 msgid "No unread chats"
 msgstr ""
 
@@ -5267,6 +5363,21 @@ msgstr ""
 msgid "Participant {} is not on WhatsApp"
 msgstr ""
 
+msgid "Password"
+msgstr ""
+
+msgid "Password can only contain letters, numbers and common punctuation."
+msgstr ""
+
+msgid "Password must be {}-{} characters and can only contain letters, numbers and common punctuation."
+msgstr ""
+
+msgid "Password must be {}-{} characters."
+msgstr ""
+
+msgid "Passwords must match."
+msgstr ""
+
 msgid "Pasted files"
 msgstr ""
 
@@ -5397,6 +5508,12 @@ msgid "Pinned"
 msgstr ""
 
 msgid "Pinned Messages"
+msgstr ""
+
+msgid "Pinned message"
+msgstr ""
+
+msgid "Pinned messages"
 msgstr ""
 
 msgid "Place a video call"
@@ -5664,6 +5781,9 @@ msgid "Re&port..."
 msgstr ""
 
 msgid "Re&quest again"
+msgstr ""
+
+msgid "Re-enter password"
 msgstr ""
 
 msgid "Rea&ct..."
@@ -6695,6 +6815,9 @@ msgstr ""
 msgid "Set Profile Photo (No photo set)..."
 msgstr ""
 
+msgid "Set password"
+msgstr ""
+
 msgid "Set tag"
 msgstr ""
 
@@ -6768,6 +6891,9 @@ msgid "Show the Play voice message button after the messages"
 msgstr ""
 
 msgid "Show the main window"
+msgstr ""
+
+msgid "Show this message in the chat"
 msgstr ""
 
 msgid "Sierra Leone"
@@ -7295,7 +7421,28 @@ msgstr ""
 msgid "The time has to be at least {} minutes from now and no more than {} days ahead."
 msgstr ""
 
+msgid "The transcription server address isn't valid: {}"
+msgstr ""
+
 msgid "The transcription server address must start with https:// or http://."
+msgstr ""
+
+msgid "The transcription server refused the API key {}"
+msgstr ""
+
+msgid "The transcription server returned HTTP error {}"
+msgstr ""
+
+msgid "The transcription server returned an error {}"
+msgstr ""
+
+msgid "The transcription server took too long to answer."
+msgstr ""
+
+msgid "The transcription server's answer had no transcript in it."
+msgstr ""
+
+msgid "The transcription service found no speech in this voice message."
 msgstr ""
 
 msgid "The video couldn't be decoded. The file may be damaged."
@@ -7496,6 +7643,9 @@ msgstr ""
 msgid "To send and receive new messages in this chat, use your primary phone."
 msgstr ""
 
+msgid "To turn off App lock, enter your existing password."
+msgstr ""
+
 msgid "Today"
 msgstr ""
 
@@ -7574,10 +7724,16 @@ msgstr ""
 msgid "Turn off all sound processing in calls"
 msgstr ""
 
+msgid "Turn off app lock"
+msgstr ""
+
 msgid "Turn off link previews: links you send go without a preview, on all your devices"
 msgstr ""
 
 msgid "Turn on"
+msgstr ""
+
+msgid "Turn the app lock on or off, or change when it locks"
 msgstr ""
 
 msgid "Turn this voice message into text"
@@ -7704,6 +7860,9 @@ msgid "Unknown error"
 msgstr ""
 
 msgid "Unknown member"
+msgstr ""
+
+msgid "Unlock"
 msgstr ""
 
 msgid "Unlock Failed"
@@ -7938,6 +8097,9 @@ msgid "View once messages can't be forwarded."
 msgstr ""
 
 msgid "View once voice message sent."
+msgstr ""
+
+msgid "View once voice messages can't be transcribed."
 msgstr ""
 
 msgid "View reactions"
@@ -8184,6 +8346,9 @@ msgid "WhatsApp sends these at the time shown, even when this computer is off."
 msgstr ""
 
 msgid "When a message comes in"
+msgstr ""
+
+msgid "When enabled, you'll need to enter your password to unlock whatSnap. Notifications will not appear when your app is locked. If you forget the password, you have to log out and link again."
 msgstr ""
 
 msgid "When someone calls"
@@ -9002,6 +9167,9 @@ msgstr ""
 msgid "whatSnap &User Manual"
 msgstr ""
 
+msgid "whatSnap Locked"
+msgstr ""
+
 msgid "whatSnap couldn't be added to the Share menu.\n\nSigning failed: {}"
 msgstr ""
 
@@ -9356,6 +9524,9 @@ msgstr ""
 msgid "{} pinned a message"
 msgstr ""
 
+msgid "{} pinned messages"
+msgstr ""
+
 msgid "{} raised their hand."
 msgstr ""
 
@@ -9652,3 +9823,4 @@ msgstr ""
 
 msgid "Åland Islands"
 msgstr ""
+
