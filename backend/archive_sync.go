@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"go.mau.fi/whatsmeow/appstate"
 	"go.mau.fi/whatsmeow/proto/waCommon"
@@ -124,13 +125,49 @@ func (acc *Account) noteArchiveAction(jid string, archived bool, msgRange *waSyn
 // each chat: an archived chat stays archived while "Keep chats archived" is
 // on or nothing newer than its archive range has come in. Chats with no
 // mutation keep what history sync said.
+//
+// What has to change is worked out first, by reading only: this runs for every
+// chat list, which then doesn't wait for other writes or hold them up.
 func (acc *Account) refreshArchivedChats() {
-	acc.db.Exec(`UPDATE chats SET archived = CASE
-			WHEN a.archived = 1 AND (? = 1 OR COALESCE((SELECT MAX(m.timestamp) FROM messages m
-				WHERE m.jid = chats.jid AND COALESCE(m.media_type, '') NOT IN ('system', 'call')
-					AND m.id NOT LIKE 'system\_%' ESCAPE '\' AND m.id NOT LIKE 'call:%'), 0) <= a.range_ts) THEN 1
-			ELSE 0 END
-		FROM archive_actions a WHERE a.jid = chats.jid`, boolToInt(acc.keepChatsArchived()))
+	rows, err := acc.db.Query(`SELECT jid, archived, acted, changed_at FROM (
+			SELECT c.jid, c.archived AS was, a.archived AS acted, a.changed_at, CASE
+				WHEN a.archived = 1 AND (? = 1 OR NOT EXISTS (SELECT 1 FROM messages m
+					WHERE m.jid = c.jid AND m.timestamp > a.range_ts AND COALESCE(m.media_type, '') NOT IN ('system', 'call')
+						AND m.id NOT LIKE 'system\_%' ESCAPE '\' AND m.id NOT LIKE 'call:%')) THEN 1
+				ELSE 0 END AS archived
+			FROM archive_actions a JOIN chats c ON c.jid = a.jid)
+		WHERE was IS NOT archived`, boolToInt(acc.keepChatsArchived()))
+	if err != nil {
+		log.Println("Error reading archived chats:", err)
+		return
+	}
+	var writes []func(tx sqlExecer)
+	for rows.Next() {
+		var jid string
+		var archived, acted int
+		var changedAt int64
+		if rows.Scan(&jid, &archived, &acted, &changedAt) == nil {
+			writes = append(writes, func(tx sqlExecer) {
+				// Not if the chat was archived or unarchived meanwhile.
+				tx.Exec(`UPDATE chats SET archived = ? WHERE jid = ?
+					AND EXISTS (SELECT 1 FROM archive_actions WHERE jid = ? AND archived = ? AND changed_at = ?)`,
+					archived, jid, jid, acted, changedAt)
+			})
+		}
+	}
+	rows.Close()
+	if len(writes) == 0 {
+		return
+	}
+	// Not patiently: the chat list waits for this, and the next one tries again.
+	tx, err := acc.beginStmtTx()
+	if err != nil {
+		return
+	}
+	for _, w := range writes {
+		w(tx)
+	}
+	tx.tx.Commit()
 }
 
 // chatMessageRange builds the message range of a chat-wide mutation (archive,
