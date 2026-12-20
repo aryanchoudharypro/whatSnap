@@ -249,7 +249,7 @@ pub(crate) fn blocklist_received(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 		d.info_field.set_value(&text);
 		let callable = crate::ui_commands::calls::can_call(&s, jid);
 		d.voice_call_btn.show(callable);
-		d.video_call_btn.show(callable);
+		d.video_call_btn.show(crate::ui_commands::calls::can_video_call(&s, jid));
 		d.info_panel.layout();
 	}
 }

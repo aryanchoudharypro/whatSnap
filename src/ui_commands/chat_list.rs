@@ -1036,7 +1036,7 @@ pub(crate) fn show_contact_info(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 	dlg.info_field.set_value(&initial_text);
 	let callable = crate::ui_commands::calls::can_call(&s, &jid);
 	dlg.voice_call_btn.show(callable);
-	dlg.video_call_btn.show(callable);
+	dlg.video_call_btn.show(crate::ui_commands::calls::can_video_call(&s, &jid));
 
 	let payload = serde_json::json!({
 		"action": "get_user_info",

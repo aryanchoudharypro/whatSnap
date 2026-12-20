@@ -361,6 +361,7 @@ func (acc *Account) migrateDB() error {
 		return err
 	}
 	acc.addColumnIfMissing(colCache, "blocked_contacts", "pn", "TEXT DEFAULT ''")
+	acc.addColumnIfMissing(colCache, "contacts_cache", "biz_cloud_api", "INTEGER")
 	acc.ensureTranscriptTable()
 
 	acc.purgeExpiredStatuses()

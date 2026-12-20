@@ -1059,7 +1059,8 @@ fn conversation_item_applies(s: &crate::AppState, jid: &str, id: i32) -> bool {
 		}
 		MENU_ID_BUSINESS_CATALOG => is_person && s.business_jids.contains(jid),
 		MENU_ID_BLOCK_CHAT => is_person,
-		MENU_ID_VOICE_CALL | MENU_ID_VIDEO_CALL => crate::ui_commands::calls::can_call(s, jid),
+		MENU_ID_VOICE_CALL => crate::ui_commands::calls::can_call(s, jid),
+		MENU_ID_VIDEO_CALL => crate::ui_commands::calls::can_video_call(s, jid),
 		MENU_ID_PINNED_MESSAGES => !is_broadcast,
 		MENU_ID_DISAPPEARING | MENU_ID_STAR_MESSAGE | MENU_ID_LOCK_CHAT | MENU_ID_ARCHIVE_CHAT => !is_channel,
 		MENU_ID_REPORT_CHAT | MENU_ID_CHAT_PRIVACY | MENU_ID_ANNOUNCE_STATUS => !is_channel && !is_broadcast,
@@ -1268,11 +1269,13 @@ fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 			label_with_shortcut(s, voice, "voice_call"),
 			tr("Start a voice call with this conversation"),
 		));
-		entries.push(item(
-			MENU_ID_VIDEO_CALL,
-			label_with_shortcut(s, video, "video_call"),
-			tr("Start a video call with this conversation"),
-		));
+		if crate::ui_commands::calls::can_video_call(s, jid) {
+			entries.push(item(
+				MENU_ID_VIDEO_CALL,
+				label_with_shortcut(s, video, "video_call"),
+				tr("Start a video call with this conversation"),
+			));
+		}
 		entries.push(MenuEntry::Line);
 	}
 	entries.push(item(
@@ -3464,7 +3467,12 @@ pub fn bind_input_handlers(
 		} else if id == MENU_ID_VOICE_CALL || id == MENU_ID_VIDEO_CALL {
 			let s = state_call_menu.borrow();
 			let Some(jid) = s.selected_chat.as_deref() else { return };
-			if !crate::ui_commands::calls::can_call(&s, jid) {
+			let callable = if id == MENU_ID_VIDEO_CALL {
+				crate::ui_commands::calls::can_video_call(&s, jid)
+			} else {
+				crate::ui_commands::calls::can_call(&s, jid)
+			};
+			if !callable {
 				return;
 			}
 			let command = if crate::ui_commands::calls::joinable_call_for_chat(&s, jid).is_some() {

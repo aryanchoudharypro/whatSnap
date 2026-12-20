@@ -15,11 +15,39 @@ use crate::{
 	ui::window::WindowParts,
 };
 
+/// Whether the chat takes calls, as WA Web decides it: not yourself, bots,
+/// WhatsApp's own announcements, blocked people, channels, broadcasts or
+/// communities, and not a Cloud API business that doesn't take calls.
 pub(crate) fn can_call(s: &AppState, jid: &str) -> bool {
 	!s.blocked_jids.contains(jid)
+		&& !s.no_call_jids.contains(jid)
 		&& !jid.ends_with("@newsletter")
 		&& !jid.ends_with("@broadcast")
+		&& !jid.ends_with("@bot")
+		&& jid != "0@s.whatsapp.net"
 		&& !s.community_jids.contains(jid)
+		&& !is_own_chat(jid)
+}
+
+/// `can_call`, and the chat isn't a business that takes voice calls only.
+pub(crate) fn can_video_call(s: &AppState, jid: &str) -> bool {
+	can_call(s, jid) && !s.no_video_call_jids.contains(jid)
+}
+
+fn is_own_chat(jid: &str) -> bool {
+	let own = crate::ui::owner_draw::own_jid();
+	!own.is_empty() && own == jid
+}
+
+/// A business can limit its calls to some countries (ISO codes); the user's
+/// own number has to be from one of them. No list means no limit.
+pub(crate) fn calls_allowed_in(own_phone: &str, countries: &[String]) -> bool {
+	countries.is_empty()
+		|| whatsnap::countries::COUNTRIES.iter().any(|(_, iso, code)| {
+			countries.iter().any(|c| c.eq_ignore_ascii_case(iso))
+				&& !own_phone.is_empty()
+				&& own_phone.starts_with(code)
+		})
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -103,7 +131,7 @@ pub(crate) fn apply_call_buttons(s: &AppState, parts: &WindowParts, jid: &str) {
 	let joinable = can_call && joinable_call_for_chat(s, jid).is_some();
 	let c = &parts.conversations_parts;
 	c.place_call_btn.show(can_call && !joinable);
-	c.place_video_call_btn.show(can_call && !joinable);
+	c.place_video_call_btn.show(can_video_call(s, jid) && !joinable);
 	c.join_call_btn.set_label(crate::i18n::tr(if joinable_call_for_chat(s, jid).is_some_and(|c| c.voice_chat) {
 		"Join voice chat"
 	} else {
@@ -353,12 +381,20 @@ fn place_call_impl(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, video
 		join_group_call(state, parts, join);
 		return;
 	}
+	let callable = if video { can_video_call(&state.borrow(), &jid) } else { can_call(&state.borrow(), &jid) };
+	if !callable {
+		return;
+	}
 	state.borrow_mut().selected_chat = Some(jid.clone());
 	dial(state, parts, jid, video);
 }
 
 pub(crate) fn call_contact(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, jid: String, video: bool) {
-	if crate::ui_commands::blocking::stop_if_blocked_jid(state, parts, &jid) || !can_call(&state.borrow(), &jid) {
+	if crate::ui_commands::blocking::stop_if_blocked_jid(state, parts, &jid) {
+		return;
+	}
+	let callable = if video { can_video_call(&state.borrow(), &jid) } else { can_call(&state.borrow(), &jid) };
+	if !callable {
 		return;
 	}
 	dial(state, parts, jid, video);
