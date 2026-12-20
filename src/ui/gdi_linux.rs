@@ -1,6 +1,31 @@
 //! The pixel helpers from `gdi` that don't need a Windows device context.
 //! The drawing itself is left to GTK on Linux.
 
+/// An RGBA picture, as in `gdi` on Windows. There it wraps an HBITMAP for
+/// GDI drawing; the Linux drawing paths (owner-drawn rows are no-ops, the
+/// GTK lists draw themselves) never draw one, so this only has to hold
+/// the picture avatars build: a wx bitmap made from the same pixels.
+pub(crate) struct Bitmap {
+	#[allow(dead_code)]
+	inner: wxdragon::bitmap::Bitmap,
+	pub width: i32,
+	pub height: i32,
+}
+
+impl Bitmap {
+	pub(crate) fn from_rgba(width: i32, height: i32, rgba: &[u8]) -> Option<Self> {
+		if width <= 0 || height <= 0 || rgba.len() < (width * height * 4) as usize {
+			return None;
+		}
+		let inner = wxdragon::bitmap::Bitmap::from_rgba(rgba, width as u32, height as u32)?;
+		Some(Self { inner, width, height })
+	}
+}
+
+pub(crate) fn round_rect(w: i32, h: i32, radius: f32, colour: (u8, u8, u8)) -> Option<Bitmap> {
+	Bitmap::from_rgba(w, h, &round_rect_rgba(w, h, radius, colour, 255))
+}
+
 pub(crate) fn round_rect_coverage(x: i32, y: i32, w: i32, h: i32, radius: f32) -> f32 {
 	let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
 	let cx = px.clamp(radius, w as f32 - radius);

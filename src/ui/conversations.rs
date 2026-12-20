@@ -157,6 +157,7 @@ const BORDER_NONE: i64 = 0x0020_0000;
 
 fn paint_conn_banner(banner: &Panel) {
 	let banner_c = *banner;
+	#[cfg(target_os = "windows")]
 	unsafe {
 		use windows::Win32::{
 			Foundation::HWND,

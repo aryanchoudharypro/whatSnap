@@ -570,15 +570,21 @@ fn main() {
 		.and_then(|p| p.parent().map(|d| d.to_path_buf()))
 		.unwrap_or_else(|| std::env::current_dir().unwrap());
 
-	let candidate_paths = [
-		exe_dir.join("backend").join("backend.exe"),
-		exe_dir.join("backend.exe"),
-		exe_dir.join("backend/backend.exe"),
-		std::path::PathBuf::from("backend").join("backend.exe"),
-		std::path::PathBuf::from("backend/backend.exe"),
+	let backend_name = if cfg!(target_os = "windows") { "backend.exe" } else { "backend" };
+	let mut candidate_paths = vec![
+		exe_dir.join("backend").join(backend_name),
+		exe_dir.join(backend_name),
+		exe_dir.join("backend").join(backend_name),
+		std::path::PathBuf::from("backend").join(backend_name),
+		std::path::PathBuf::from("backend").join(backend_name),
 		std::path::PathBuf::from("backend").join("whantv_backend.exe"),
 		std::path::PathBuf::from("backend/whantv_backend.exe"),
 	];
+	// Installed layout: the app in /usr/lib/whatsnap with its backend
+	// beside it is already covered by the exe_dir entries; this covers
+	// a launcher run from elsewhere with the backend installed there.
+	#[cfg(not(target_os = "windows"))]
+	candidate_paths.push(std::path::PathBuf::from("/usr/lib/whatsnap").join(backend_name));
 
 	let mut backend_exe = None;
 	for candidate in &candidate_paths {

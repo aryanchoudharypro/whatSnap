@@ -65,7 +65,9 @@ impl MessageList {
 		let checks = CheckListBox::builder(parent).build();
 		type_ahead::attach(checks);
 		// SAFETY: wxCheckListBox is a wxListBox.
-		let list = unsafe { ListBox::from_ptr(checks.handle_ptr()) };
+		let list = unsafe {
+			< ListBox as wxdragon::window::FromWindowWithClassName>::from_ptr(checks.handle_ptr())
+		};
 		Self::wrap(list, Some(checks), label)
 	}
 
@@ -173,8 +175,11 @@ impl MessageList {
 			return;
 		}
 		// Once the caller is done, since callers often hold app state that
-		// the callback reads.
+		// the callback reads. call_after needs a Send closure, so the
+		// shared state is looked up again inside it, not captured.
+		let this = *self;
 		wxdragon::call_after(Box::new(move || {
+			let shared = this.shared();
 			shared.cursor_placed_pending.set(false);
 			let callback = shared.on_cursor_placed.borrow().clone();
 			if let Some(callback) = callback {

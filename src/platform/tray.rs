@@ -57,12 +57,19 @@ pub(crate) fn enter_release_guard() -> std::rc::Rc<std::cell::Cell<bool>> {
 }
 
 pub(crate) fn restore_main_window(frame: &wxdragon::prelude::Frame) {
-	use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_RETURN};
 	use wxdragon::prelude::*;
 	if crate::platform::quit::is_quitting() {
 		return;
 	}
-	if unsafe { GetAsyncKeyState(VK_RETURN.0 as i32) } as u16 & 0x8000 != 0 {
+	#[cfg(target_os = "windows")]
+	{
+		use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_RETURN};
+		if unsafe { GetAsyncKeyState(VK_RETURN.0 as i32) } as u16 & 0x8000 != 0 {
+			enter_release_guard().set(true);
+		}
+	}
+	#[cfg(not(target_os = "windows"))]
+	if wxdragon::utils::get_key_state(WXK_RETURN) {
 		enter_release_guard().set(true);
 	}
 	HIDDEN_TO_TRAY.set(false);
@@ -132,23 +139,29 @@ pub(crate) fn is_hidden_to_tray() -> bool {
 /// foreground is given up to the desktop here, and while hidden the window
 /// refuses every attempt to show it that didn't come from us.
 pub(crate) fn hide_main_window(frame: &wxdragon::prelude::Frame) {
-	use windows::Win32::{
-		Foundation::HWND,
-		UI::{
-			Shell::SetWindowSubclass,
-			WindowsAndMessaging::{SW_HIDE, ShowWindow},
-		},
-	};
 	use wxdragon::prelude::*;
 	frame.iconize(true);
 	frame.show(false);
 	HIDDEN_TO_TRAY.set(true);
-	let hwnd = HWND(frame.get_handle());
-	unsafe {
-		let _ = SetWindowSubclass(hwnd, Some(hidden_frame_subclass_proc), FRAME_SUBCLASS_ID, 0);
-		let _ = ShowWindow(hwnd, SW_HIDE);
+	// Windows only: subclass the frame so nothing else can show it while
+	// hidden, and hand the foreground to the desktop. wxGTK has no
+	// equivalent re-show path to guard against, so hiding is all it needs.
+	#[cfg(target_os = "windows")]
+	{
+		use windows::Win32::{
+			Foundation::HWND,
+			UI::{
+				Shell::SetWindowSubclass,
+				WindowsAndMessaging::{SW_HIDE, ShowWindow},
+			},
+		};
+		let hwnd = HWND(frame.get_handle());
+		unsafe {
+			let _ = SetWindowSubclass(hwnd, Some(hidden_frame_subclass_proc), FRAME_SUBCLASS_ID, 0);
+			let _ = ShowWindow(hwnd, SW_HIDE);
+		}
+		release_foreground(hwnd);
 	}
-	release_foreground(hwnd);
 }
 
 #[cfg(target_os = "windows")]
@@ -305,6 +318,24 @@ pub(crate) fn enable_keyboard_select() {
 		}
 	}
 }
+
+/// Linux: no-ops. Keyboard select and the TaskbarCreated re-install are
+/// Shell_NotifyIcon behaviours with no wxGTK counterpart behind these
+/// signatures: `set_on_select`/`set_on_taskbar_created` receive no
+/// TaskBarIcon to bind a wx handler to, so the closures are dropped.
+/// The tray popup menu itself still works: window.rs binds it through
+/// TaskBarIcon::on_menu + set_popup_menu, which are cross-platform.
+/// Behaviour lost on Linux: click/Enter on the tray icon does not
+/// restore the window, and the icon is not re-installed if the tray
+/// host restarts. Restoring still works from the popup menu's Open item.
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn enable_keyboard_select() {}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn set_on_select(_f: impl Fn() + 'static) {}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn set_on_taskbar_created(_f: impl Fn() -> bool + 'static) {}
 
 #[cfg(target_os = "windows")]
 thread_local! {

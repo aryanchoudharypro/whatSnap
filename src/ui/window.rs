@@ -19,9 +19,14 @@ use crate::{
 /// where it picked the first emoji. GetKeyState follows the queue, so it says
 /// "held" until that release has been read.
 pub(crate) fn enter_key_held() -> bool {
-	use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_RETURN};
-	let state = unsafe { GetKeyState(i32::from(VK_RETURN.0)) };
-	state as u16 & 0x8000 != 0
+	#[cfg(target_os = "windows")]
+	{
+		use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_RETURN};
+		let state = unsafe { GetKeyState(i32::from(VK_RETURN.0)) };
+		state as u16 & 0x8000 != 0
+	}
+	#[cfg(not(target_os = "windows"))]
+	false
 }
 
 /// "1 message selected", spoken and shown as the selection changes.
@@ -125,18 +130,23 @@ fn prompt_forward_item(
 }
 
 fn set_dialog_owner(dialog: &impl WxWidget, owner: &impl WxWidget) {
-	let dialog_handle = dialog.get_handle();
-	let owner_handle = owner.get_handle();
-	if dialog_handle.is_null() || owner_handle.is_null() {
-		return;
+	#[cfg(target_os = "windows")]
+	{
+		let dialog_handle = dialog.get_handle();
+		let owner_handle = owner.get_handle();
+		if dialog_handle.is_null() || owner_handle.is_null() {
+			return;
+		}
+		unsafe {
+			windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(
+				windows::Win32::Foundation::HWND(dialog_handle),
+				windows::Win32::UI::WindowsAndMessaging::GWLP_HWNDPARENT,
+				owner_handle as isize,
+			);
+		}
 	}
-	unsafe {
-		windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(
-			windows::Win32::Foundation::HWND(dialog_handle),
-			windows::Win32::UI::WindowsAndMessaging::GWLP_HWNDPARENT,
-			owner_handle as isize,
-		);
-	}
+	#[cfg(not(target_os = "windows"))]
+	let _ = (dialog, owner);
 }
 
 fn wire_media_list(
@@ -883,10 +893,20 @@ enum ReturnSpot {
 }
 
 fn restore_focus(handle: usize) -> bool {
-	let hwnd = windows::Win32::Foundation::HWND(handle as *mut std::ffi::c_void);
-	unsafe {
-		windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(hwnd)).as_bool()
-			&& windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(Some(hwnd)).is_ok()
+	#[cfg(target_os = "windows")]
+	{
+		let hwnd = windows::Win32::Foundation::HWND(handle as *mut std::ffi::c_void);
+		unsafe {
+			windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(hwnd)).as_bool()
+				&& windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(Some(hwnd)).is_ok()
+		}
+	}
+	// No widget object can be rebuilt from a raw handle here; the caller
+	// falls back to restoring the pane that had focus.
+	#[cfg(not(target_os = "windows"))]
+	{
+		let _ = handle;
+		false
 	}
 }
 
@@ -3155,7 +3175,7 @@ pub fn bind_input_handlers(
 				}
 			} else {
 				let chat = state_chat_menu.borrow().selected_chat.clone();
-				let focused = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetFocus() }.0 as usize;
+				let focused = crate::ui::media_player::focused_window() as usize;
 				let panes: [(ReturnPane, &dyn CursorList); 3] = [
 					(ReturnPane::Nav, &nav_list_for_focus_menu),
 					(ReturnPane::Chats, &conv_list_for_focus_menu),

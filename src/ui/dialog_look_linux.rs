@@ -51,6 +51,21 @@ pub(crate) fn button_row(sizer: &BoxSizer, buttons: &[&Button]) {
 	sizer.add_sizer(&row, 0, SizerFlag::Expand | SizerFlag::All, 14);
 }
 
+fn strip_mnemonic(label: &str) -> String {
+	let mut out = String::with_capacity(label.len());
+	let mut chars = label.chars();
+	while let Some(c) = chars.next() {
+		if c == '&' {
+			if let Some(next) = chars.next() {
+				out.push(next);
+			}
+		} else {
+			out.push(c);
+		}
+	}
+	out
+}
+
 pub(crate) fn size_pill_button(button: &Button) {
 	let text = button.get_text_extent(&strip_mnemonic(&button.get_label()));
 	let line = button.get_char_height();

@@ -44,7 +44,7 @@ impl Rows for CheckListBox {
 		self.get_selection()
 	}
 	fn select_row(&self, index: u32) {
-		self.set_selection(index as i32);
+		self.set_selection(index, true);
 	}
 	const SPACE_CHECKS: bool = true;
 }

@@ -207,10 +207,20 @@ pub(crate) fn window_hidden(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 	apply_presence(&mut s);
 }
 
+#[cfg(target_os = "windows")]
 fn last_input_tick() -> u32 {
 	use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 	let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
 	if unsafe { GetLastInputInfo(&mut info) }.as_bool() { info.dwTime } else { 0 }
+}
+
+/// No cross-desktop "last input" clock on Linux, so the tick always
+/// advances: presence never goes unavailable for idleness there, only
+/// for the window losing focus or being hidden.
+#[cfg(not(target_os = "windows"))]
+fn last_input_tick() -> u32 {
+	static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+	START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u32
 }
 
 pub(crate) fn presence_tick(s: &mut AppState) {

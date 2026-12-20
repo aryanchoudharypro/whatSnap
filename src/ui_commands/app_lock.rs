@@ -398,6 +398,7 @@ pub(crate) fn start_auto_lock(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 	AUTO_LOCK_TIMER.with_borrow_mut(|t| *t = Some(timer));
 }
 
+#[cfg(target_os = "windows")]
 fn system_idle() -> Duration {
 	use windows::Win32::{
 		System::SystemInformation::GetTickCount,
@@ -409,4 +410,11 @@ fn system_idle() -> Duration {
 	}
 	let now = unsafe { GetTickCount() };
 	Duration::from_millis(now.wrapping_sub(info.dwTime) as u64)
+}
+
+/// No system idle clock on Linux; inactivity is counted from when the
+/// window stopped being active instead (see INACTIVE_SINCE).
+#[cfg(not(target_os = "windows"))]
+fn system_idle() -> Duration {
+	Duration::ZERO
 }
