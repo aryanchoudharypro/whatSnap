@@ -9,8 +9,6 @@ import (
 	"go.mau.fi/whatsmeow/proto/waCompanionReg"
 	"go.mau.fi/whatsmeow/proto/waWa6"
 	"go.mau.fi/whatsmeow/store"
-	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -20,8 +18,6 @@ const webClientRevision = 1059995317
 const windowsAppBuild = 264801
 
 const webViewFallbackMajor = 155
-
-const webView2ClientKey = `Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
 
 func applyClientIdentity() {
 	store.SetWAVersion(store.WAVersionContainer{2, 3000, webClientRevision})
@@ -33,8 +29,8 @@ func applyClientIdentity() {
 		agent.Mnc = proto.String(build[3:])
 	}
 
-	if languages, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME); err == nil && len(languages) > 0 {
-		if language, country := parseLocale(languages[0]); language != "" {
+	if preferred := preferredLanguage(); preferred != "" {
+		if language, country := parseLocale(preferred); language != "" {
 			agent.LocaleLanguageIso6391 = proto.String(language)
 			if country != "" {
 				agent.LocaleCountryIso31661Alpha2 = proto.String(country)
@@ -97,8 +93,8 @@ func isDigits(text string, length int) bool {
 // chat websocket upgrade and Go leaves out.
 func webSocketHeaders() http.Header {
 	language := "en-US"
-	if languages, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME); err == nil && len(languages) > 0 {
-		language = languages[0]
+	if preferred := preferredLanguage(); preferred != "" {
+		language = preferred
 	}
 	acceptLanguage := language
 	if base, _, found := strings.Cut(language, "-"); found {
@@ -112,33 +108,10 @@ func webSocketHeaders() http.Header {
 
 func webViewUserAgent() string {
 	major := webViewFallbackMajor
-	for _, root := range []struct {
-		key  registry.Key
-		path string
-	}{
-		{registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\` + webView2ClientKey},
-		{registry.LOCAL_MACHINE, `SOFTWARE\` + webView2ClientKey},
-		{registry.CURRENT_USER, `Software\` + webView2ClientKey},
-	} {
-		if found := webViewMajorFrom(root.key, root.path); found > 0 {
-			major = found
-			break
-		}
+	if found := installedWebViewMajor(); found > 0 {
+		major = found
 	}
 	return fmt.Sprintf("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%d.0.0.0 Safari/537.36 Edg/%d.0.0.0", major, major)
-}
-
-func webViewMajorFrom(root registry.Key, path string) int {
-	key, err := registry.OpenKey(root, path, registry.QUERY_VALUE)
-	if err != nil {
-		return 0
-	}
-	defer key.Close()
-	version, _, err := key.GetStringValue("pv")
-	if err != nil {
-		return 0
-	}
-	return parseWebViewMajor(version)
 }
 
 func parseWebViewMajor(version string) int {

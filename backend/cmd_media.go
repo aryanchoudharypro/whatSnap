@@ -13,7 +13,6 @@ import (
 	"mime"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -27,7 +26,6 @@ import (
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
-	"golang.org/x/sys/windows"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -501,18 +499,6 @@ func (acc *Account) handleCancelDownload(conn net.Conn, raw json.RawMessage) {
 			"jid":        data.JID,
 		})
 	}
-}
-
-func openFileInOS(path string) error {
-	verb, err := windows.UTF16PtrFromString("open")
-	if err != nil {
-		return err
-	}
-	file, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return err
-	}
-	return windows.ShellExecute(0, verb, file, nil, nil, windows.SW_SHOWNORMAL)
 }
 
 func copyFileStreaming(src, dst string) error {
@@ -1845,15 +1831,7 @@ func (acc *Account) handleCopyAlbumToClipboard(conn net.Conn, raw json.RawMessag
 			})
 			return
 		}
-		var psPaths []string
-		for _, p := range paths {
-			psPaths = append(psPaths, fmt.Sprintf("'%s'", strings.ReplaceAll(p, "'", "''")))
-		}
-		psPathsStr := strings.Join(psPaths, ",")
-		script := fmt.Sprintf("Add-Type -AssemblyName System.Windows.Forms; $files = @(%s); $sc = New-Object System.Collections.Specialized.StringCollection; foreach ($f in $files) { $sc.Add($f) | Out-Null }; [System.Windows.Forms.Clipboard]::SetFileDropList($sc)", psPathsStr)
-
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
-		if err := cmd.Run(); err == nil {
+		if err := copyFilesToClipboard(paths); err == nil {
 			acc.sendEvent(conn, "copied_album_to_clipboard", map[string]interface{}{
 				"message_ids": data.MessageIDs,
 				"count":       len(paths),
