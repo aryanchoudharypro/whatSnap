@@ -89,8 +89,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create linux-v0.2.2 whatSnap-linux-x86_64.tar.gz \
+          gh release create linux-v0.2.3 whatSnap-linux-x86_64.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --title "whatSnap for Linux (port preview)" \
-            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.2 fixes three crash and hang risks in the chat view: appended message pages now keep their row keys in step (a later reload could panic after loading a newer page), the selection-mode message list uses the same event borrow guard as the main list (a page landing mid-selection could panic the same way), and the markdown and rich-response walks are capped so a very long or heavily formatted reply cannot hang the render." \
-          || gh release upload linux-v0.2.2 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.3 syncs the port with upstream master: comfort noise during silent pauses in calls, call waiting showing who is waiting, channel statuses and own-status view counts, calls hidden for businesses that do not take them, a simpler app lock setup, a fix for the Locked Chats secret-code crash, Delete for me returning a chat to its newest message, and an updated whatsmeow for group notifications without a participant." \
+          || gh release upload linux-v0.2.3 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
