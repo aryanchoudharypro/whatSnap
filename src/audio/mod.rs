@@ -2,9 +2,12 @@ pub mod aec;
 pub mod alert_tones;
 pub mod call_voice;
 pub mod denoise;
+#[cfg_attr(not(target_os = "windows"), path = "device_watch_linux.rs")]
 pub mod device_watch;
+#[cfg_attr(not(target_os = "windows"), path = "devices_linux.rs")]
 pub mod devices;
 pub mod fft;
+#[cfg_attr(not(target_os = "windows"), path = "file_linux.rs")]
 pub mod file;
 pub mod libopus;
 pub mod limiter;
@@ -12,8 +15,10 @@ pub mod ogg;
 pub mod opus_file;
 pub mod ringback;
 pub mod sound_file;
+#[cfg_attr(not(target_os = "windows"), path = "system_audio_linux.rs")]
 pub mod system_audio;
 pub mod voice_dsp;
+#[cfg_attr(not(target_os = "windows"), path = "voice_recorder_linux.rs")]
 pub mod voice_recorder;
 pub mod wav;
 
@@ -240,8 +245,13 @@ fn play_on_own_stream(
 	fill: impl FnOnce(&Player) + Send + 'static,
 ) {
 	crate::util::spawn_named("sound player", move || {
+		// COM apartment for the rodio stream's sake on Windows; Linux has
+		// no equivalent to initialise before opening the stream.
+		#[cfg(target_os = "windows")]
 		use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+		#[cfg(target_os = "windows")]
 		struct ComGuard(bool);
+		#[cfg(target_os = "windows")]
 		impl Drop for ComGuard {
 			fn drop(&mut self) {
 				if self.0 {
@@ -249,6 +259,7 @@ fn play_on_own_stream(
 				}
 			}
 		}
+		#[cfg(target_os = "windows")]
 		let _com_guard = ComGuard(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok());
 		let stream_result = match devices::resolve_output_device(output_device_name.as_deref()) {
 			Some(device) => DeviceSinkBuilder::from_device(device).and_then(|b| b.open_stream()),
