@@ -263,12 +263,31 @@ func unifiedSources(screens []json.RawMessage) []unifiedSource {
 	return out
 }
 
+// Caps on the nested-response walk. A real reply nests a response
+// or two; a malformed one can nest responses thousands deep, or
+// carry thousands of them, and the walk recursed once per response
+// until the stack or the output gave out. Past the caps the extra
+// responses are skipped.
+const (
+	maxUnifiedDepth = 8
+	maxUnifiedNodes = 512
+)
+
 func unifiedLines(resp unifiedResponse, follow *[]string, sources *[]unifiedSource) []string {
+	nodes := 0
+	return unifiedLinesCapped(resp, follow, sources, 0, &nodes)
+}
+
+func unifiedLinesCapped(resp unifiedResponse, follow *[]string, sources *[]unifiedSource, depth int, nodes *int) []string {
+	*nodes += 1
+	if *nodes > maxUnifiedNodes || depth > maxUnifiedDepth {
+		return nil
+	}
 	lines := unifiedSectionLines(resp.Sections, follow)
 	lines = append(lines, unifiedSectionLines(resp.FooterSections, follow)...)
 	*sources = append(*sources, unifiedSources(resp.EmbeddedScreens)...)
 	for _, nested := range resp.NestedResponses {
-		lines = append(lines, unifiedLines(nested, follow, sources)...)
+		lines = append(lines, unifiedLinesCapped(nested, follow, sources, depth+1, nodes)...)
 	}
 	return lines
 }

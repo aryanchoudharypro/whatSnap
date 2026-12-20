@@ -48,10 +48,22 @@ pub struct StyledSpan {
 
 pub fn parse_markdown_spans(text: &str) -> Vec<StyledSpan> {
 	let chars: Vec<char> = text.chars().collect();
-	coalesce_spans(parse_chars(&chars, TextStyle::default()))
+	coalesce_spans(parse_chars(&chars, TextStyle::default(), 0))
 }
 
-fn parse_chars(chars: &[char], current_style: TextStyle) -> Vec<StyledSpan> {
+/// How deep emphasis may nest before its markers are read as plain
+/// text. Real messages nest two or three deep; a malformed line can
+/// nest thousands deep, and each level recursed until the stack
+/// gave out.
+const MAX_EMPHASIS_DEPTH: usize = 8;
+
+/// How far past an opening marker its closing marker may be, in
+/// characters. Every opener otherwise rescans to the end of the
+/// line, which is quadratic on lines dense with markers; past this
+/// the marker is read as plain text.
+const MAX_EMPHASIS_SPAN: usize = 4096;
+
+fn parse_chars(chars: &[char], current_style: TextStyle, depth: usize) -> Vec<StyledSpan> {
 	let mut spans: Vec<StyledSpan> = Vec::new();
 	let mut scan_start = 0;
 	let mut i = 0;
@@ -123,10 +135,11 @@ fn parse_chars(chars: &[char], current_style: TextStyle) -> Vec<StyledSpan> {
 			let next_ok = i + 1 < chars.len() && !chars[i + 1].is_whitespace() && chars[i + 1] != delim;
 			let prev_ok = i == 0 || opens_after(chars[i - 1]);
 
-			if next_ok && prev_ok {
+			if next_ok && prev_ok && depth < MAX_EMPHASIS_DEPTH {
 				let mut close_idx = None;
 				let mut j = i + 1;
-				while j < chars.len() {
+				let scan_end = (i + 1 + MAX_EMPHASIS_SPAN).min(chars.len());
+				while j < scan_end {
 					if chars[j] == delim {
 						let prev_j_ok = !chars[j - 1].is_whitespace();
 						let next_j_ok = j + 1 >= chars.len() || closes_before(chars[j + 1]);
@@ -152,7 +165,7 @@ fn parse_chars(chars: &[char], current_style: TextStyle) -> Vec<StyledSpan> {
 						'~' => current_style.with_strike(),
 						_ => current_style,
 					};
-					let mut inner_spans = parse_chars(inner, inner_style);
+					let mut inner_spans = parse_chars(inner, inner_style, depth + 1);
 					spans.append(&mut inner_spans);
 					i = j + 1;
 					scan_start = i;
@@ -353,5 +366,59 @@ mod tests {
 
 		let fenced = "intro\n```\nfunc foo() {}\n```\noutro";
 		assert_eq!(strip_markdown_for_speech(fenced), "intro\nfunc foo() {}\noutro");
+	}
+
+	#[test]
+	fn test_nesting_within_the_cap_still_styles() {
+		let spans = parse_markdown_spans("*a _b ~c~ b_ a*");
+		let inner = spans.iter().find(|s| s.text == "c").expect("innermost span");
+		assert_eq!(inner.style, TextStyle::bold().with_italic().with_strike());
+	}
+
+	#[test]
+	fn test_deeply_nested_emphasis_terminates() {
+		// Each cycle of this line nests its markers deeper in the old
+		// parser, hundreds of levels here. Past the depth cap the
+		// markers are read as plain text, so the line still renders,
+		// with its deeper markers literal.
+		let mut text = String::new();
+		for _ in 0..300 {
+			text.push_str("*a _b ~c ");
+		}
+		for _ in 0..300 {
+			text.push_str("c~ b_ a* ");
+		}
+		let spans = parse_markdown_spans(&text);
+		let joined: String = spans.iter().map(|s| s.text.as_str()).collect();
+		assert!(joined.contains("*a _b ~c"), "markers past the cap stay literal");
+		assert!(joined.len() <= text.len());
+	}
+
+	#[test]
+	fn test_marker_dense_line_terminates() {
+		// No opener on this line ever finds a closing marker (each is
+		// preceded by a space), so every one used to rescan the rest
+		// of the line: quadratic in its length. All of it stays
+		// literal, as before.
+		let text = "*a ".repeat(5000);
+		let spans = parse_markdown_spans(&text);
+		assert_eq!(spans.len(), 1);
+		assert_eq!(spans[0].text, text);
+		assert_eq!(spans[0].style, TextStyle::default());
+	}
+
+	#[test]
+	fn test_span_past_the_cap_is_literal() {
+		let text = format!("*{}*", "x".repeat(MAX_EMPHASIS_SPAN + 100));
+		let spans = parse_markdown_spans(&text);
+		assert_eq!(spans.len(), 1);
+		assert_eq!(spans[0].text, text);
+		assert_eq!(spans[0].style, TextStyle::default());
+
+		let text = format!("*{}*", "x".repeat(100));
+		let spans = parse_markdown_spans(&text);
+		assert_eq!(spans.len(), 1);
+		assert_eq!(spans[0].text, "x".repeat(100));
+		assert_eq!(spans[0].style, TextStyle::bold());
 	}
 }
