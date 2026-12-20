@@ -366,10 +366,7 @@ pub(crate) fn open_conversation(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 			let outcome = crate::ui::status_viewer::show(state, parts, &message_id);
 			crate::platform::tray::enter_release_guard().set(true);
 			apply_chat_filter(&mut state.borrow_mut(), parts);
-			if let crate::ui::status_viewer::ViewerOutcome::OpenChat(jid) = outcome {
-				nav_selected(state, parts, 0);
-				open_chat_for_jid(&jid, state, parts);
-			}
+			crate::ui_commands::status_extras::after_viewer(state, parts, outcome);
 		} else {
 			let is_me = state.borrow().filtered_chats.get(idx).is_some_and(|j| j == "me");
 			if is_me {

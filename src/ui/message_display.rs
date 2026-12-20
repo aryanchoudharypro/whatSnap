@@ -1314,20 +1314,29 @@ fn status_row_label(group: &crate::StatusGroup) -> String {
 		parts.push(time);
 	}
 	if group.from_me {
-		let views: i64 = if count == 1 { newest.viewers } else { 0 };
-		if views > 0 {
-			parts.push(crate::i18n::tr_fmt(if views == 1 { "{} view" } else { "{} views" }, &[&views]));
+		// Every update's own count, newest first like WA Web's list of your
+		// updates, so none of them goes missing once there are several.
+		if count == 1 {
+			parts.push(crate::ui::status_viewer::views_text(newest.viewers));
+		} else {
+			let mut newest_first: Vec<&crate::StatusItem> = group.items.iter().collect();
+			newest_first.sort_by_key(|it| std::cmp::Reverse(it.timestamp));
+			let counts: Vec<String> = newest_first.iter().map(|it| it.viewers.to_string()).collect();
+			parts.push(crate::i18n::tr_fmt("views, newest first: {}", &[&counts.join(", ")]));
 		}
 		return crate::i18n::tr_fmt("My status: {}", &[&parts.join(", ")]);
 	}
 	if count == 1 && !newest.my_reaction.is_empty() {
 		parts.push(crate::i18n::tr_fmt("you reacted {}", &[&newest.my_reaction]));
 	}
-	let viewed_tag = match (group.items.iter().all(|it| it.viewed), group.muted) {
-		(true, false) => crate::i18n::tr("Viewed"),
-		(false, false) => crate::i18n::tr("New"),
-		(true, true) => crate::i18n::tr("Viewed, muted"),
-		(false, true) => crate::i18n::tr("New, muted"),
+	let channel = group.poster_jid.ends_with("@newsletter");
+	let viewed_tag = match (group.items.iter().all(|it| it.viewed), group.muted, channel) {
+		(true, false, _) => crate::i18n::tr("Viewed"),
+		(false, false, _) => crate::i18n::tr("New"),
+		(true, true, false) => crate::i18n::tr("Viewed, muted"),
+		(false, true, false) => crate::i18n::tr("New, muted"),
+		(true, true, true) => crate::i18n::tr("Viewed, hidden"),
+		(false, true, true) => crate::i18n::tr("New, hidden"),
 	};
 	format!("{} [{}]: {}", group.poster_name, viewed_tag, parts.join(", "))
 }

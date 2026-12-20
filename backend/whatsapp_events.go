@@ -1638,6 +1638,10 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 		if acc.hideInRestrictedChat(v) {
 			return
 		}
+		if v.Info.Chat.Server == types.NewsletterServer && v.Info.StanzaTag == "status" {
+			acc.receiveChannelStatus(v)
+			return
+		}
 		if v.Info.Chat.Server == types.NewsletterServer {
 			switch v.Info.Edit {
 			case types.EditAttributeAdminRevoke:

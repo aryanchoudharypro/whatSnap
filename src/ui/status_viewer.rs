@@ -33,11 +33,17 @@ struct Entry {
 	text_color: u32,
 	font: i32,
 	mention_kind: String,
+	/// How many people have seen it (your own updates).
+	viewers: i64,
+	channel: bool,
+	can_like: bool,
 }
 
 pub(crate) enum ViewerOutcome {
 	Closed,
 	OpenChat(String),
+	/// Post another status update (WA Web's add status menu in the player).
+	AddStatus,
 }
 
 struct Viewer {
@@ -70,6 +76,7 @@ struct Viewer {
 	viewers_list: ListBox,
 	delete_btn: Button,
 	save_btn: Button,
+	add_btn: Button,
 	timer: Timer<Dialog>,
 	bar_timer: Timer<Dialog>,
 	run: Cell<Run>,
@@ -130,6 +137,9 @@ fn entries(s: &AppState, start_id: &str) -> Vec<Entry> {
 				text_color: it.text_color,
 				font: it.font,
 				mention_kind: it.mention_kind.clone(),
+				viewers: it.viewers,
+				channel: it.channel,
+				can_like: it.can_like,
 			})
 		})
 		.collect()
@@ -384,6 +394,8 @@ fn build(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, list: Vec<Entry
 	more_row.add_stretch_spacer(1);
 	let mute_btn = Button::builder(&panel).with_label(crate::i18n::tr("&Mute")).build();
 	more_row.add(&mute_btn, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, 8);
+	let add_btn = Button::builder(&panel).with_label(crate::i18n::tr("Ne&w status update...")).build();
+	more_row.add(&add_btn, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, 8);
 	let delete_btn = Button::builder(&panel).with_label(crate::i18n::tr("&Delete...")).build();
 	more_row.add(&delete_btn, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, 8);
 	let save_btn = Button::builder(&panel).with_label(crate::i18n::tr("&Save as...")).build();
@@ -428,6 +440,7 @@ fn build(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, list: Vec<Entry
 		viewers_list,
 		delete_btn,
 		save_btn,
+		add_btn,
 		timer: Timer::new(&dialog),
 		bar_timer: Timer::new(&dialog),
 		run: Cell::new(Run::default()),
@@ -646,6 +659,7 @@ fn bind(viewer: &Rc<Viewer>, close_btn: Button) {
 	viewer.mute_btn.on_click(handler(&weak, Viewer::toggle_mute));
 	viewer.delete_btn.on_click(handler(&weak, Viewer::delete));
 	viewer.save_btn.on_click(handler(&weak, Viewer::save_as));
+	viewer.add_btn.on_click(handler(&weak, Viewer::add_status));
 	viewer.viewers_list.on_item_double_clicked(handler(&weak, Viewer::open_viewer_chat));
 	let dialog = viewer.dialog;
 	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
@@ -733,10 +747,13 @@ fn bind(viewer: &Rc<Viewer>, close_btn: Button) {
 			} else if keys::is_letter(code, 'C') && !in_content {
 				v.content.set_focus();
 				true
-			} else if keys::is_letter(code, 'R') && v.reply_panel.is_shown() {
+			} else if keys::is_letter(code, 'R') && v.reply_panel.is_shown() && v.reply_field.is_shown() {
 				v.reply_field.set_focus();
 				true
-			} else if keys::is_letter(code, 'H') && v.reply_panel.is_shown() {
+			} else if keys::is_letter(code, 'W') && v.add_btn.is_shown() {
+				v.add_status();
+				true
+			} else if keys::is_letter(code, 'H') && v.reply_panel.is_shown() && v.like_btn.is_shown() {
 				v.toggle_like();
 				true
 			} else if keys::is_letter(code, 'M') && v.mute_btn.is_shown() {
@@ -766,6 +783,26 @@ fn bind(viewer: &Rc<Viewer>, close_btn: Button) {
 			};
 		data.skip(!handled);
 	});
+}
+
+fn is_channel(entry: &Entry) -> bool {
+	entry.channel || entry.poster_jid.ends_with("@newsletter")
+}
+
+/// "No views yet", "1 view", "5 views".
+pub(crate) fn views_text(count: i64) -> String {
+	match count {
+		0 => crate::i18n::tr("No views yet").to_string(),
+		1 => crate::i18n::tr("1 view").to_string(),
+		n => crate::i18n::tr_fmt("{} views", &[&n]),
+	}
+}
+
+/// The line over an update: who, which of theirs, when, and for your own
+/// update how many have seen it.
+fn header_text(entry: &Entry, who: &str, position: usize, count: usize, time: &str) -> String {
+	let header = crate::i18n::tr_fmt("{}, {} of {}, {}", &[&who, &position, &count, &time]);
+	if entry.from_me { format!("{header}, {}", views_text(entry.viewers)) } else { header }
 }
 
 fn mention_label(kind: &str) -> &'static str {
@@ -817,6 +854,7 @@ fn is_button_or_check(v: &Viewer, hwnd: *mut std::ffi::c_void) -> bool {
 		v.mute_btn.get_handle(),
 		v.delete_btn.get_handle(),
 		v.save_btn.get_handle(),
+		v.add_btn.get_handle(),
 	];
 	controls.extend(v.reaction_btns.iter().map(|b| b.get_handle()));
 	controls.contains(&hwnd) || window_class_is_button(hwnd)
@@ -853,7 +891,7 @@ impl Viewer {
 		let (position, count) = self.position_in_group(&entry);
 		let time = whatsnap::LocalTime::from_unix(entry.timestamp).map(whatsnap::time_or_day).unwrap_or_default();
 		let who = if entry.from_me { crate::i18n::tr("My status").to_string() } else { entry.poster_name.clone() };
-		let header = crate::i18n::tr_fmt("{}, {} of {}, {}", &[&who, &position, &count, &time]);
+		let header = header_text(&entry, &who, position, count, &time);
 		self.header.set_label(&header);
 		self.dialog.set_label(&format!("Status: {who}"));
 		self.show_mention(&entry);
@@ -906,14 +944,27 @@ impl Viewer {
 		self.save_btn.enable(false);
 		self.save_btn.show(!entry.media_type.is_empty());
 
-		// Channel statuses take no replies, reactions or muting.
-		let interactive = !entry.from_me && !entry.poster_jid.ends_with("@newsletter");
+		// A channel's status takes no reply or reactions, as in WA Web: only a
+		// like (when the server allows it), hiding the channel's statuses,
+		// and a way to the channel.
+		let channel = is_channel(&entry);
+		let interactive = !entry.from_me && !channel;
+		let can_like = interactive || (channel && entry.can_like);
 		self.reactions_panel.show(interactive);
-		self.reply_panel.show(interactive);
-		self.mute_btn.show(interactive);
+		self.reply_panel.show(!entry.from_me);
+		self.reply_label.show(interactive);
+		self.reply_field.show(interactive);
+		self.reply_send_btn.show(interactive);
+		self.like_btn.show(can_like);
+		self.mute_btn.show(!entry.from_me);
+		self.add_btn.show(entry.from_me);
 		self.viewers_panel.show(entry.from_me);
 		self.delete_btn.show(entry.from_me);
-		if entry.from_me {
+		if channel {
+			self.open_chat_btn.set_label(crate::i18n::tr("View &channel"));
+			self.show_mute(&entry);
+			self.show_reaction(&entry.my_reaction);
+		} else if entry.from_me {
 			self.viewers_list.clear();
 			self.viewers_label.set_label(crate::i18n::tr("&Viewed by"));
 			send(&self.state, "get_status_viewers", serde_json::json!({ "id": entry.id }));
@@ -1236,6 +1287,11 @@ impl Viewer {
 		};
 		let mut msg =
 			crate::i18n::tr_fmt("{}, status {} of {}, posted {}. {}", &[&who, &position, &count, &time, &body]);
+		if entry.from_me {
+			msg.push(' ');
+			msg.push_str(&views_text(entry.viewers));
+			msg.push('.');
+		}
 		let mention_text = mention_label(&entry.mention_kind);
 		if !entry.from_me && !mention_text.is_empty() {
 			msg.push(' ');
@@ -1274,7 +1330,7 @@ impl Viewer {
 	/// a green heart reaction, or an empty one to unlike.
 	fn toggle_like(&self) {
 		let Some(entry) = self.current() else { return };
-		if entry.from_me {
+		if entry.from_me || (is_channel(&entry) && !entry.can_like) {
 			return;
 		}
 		let liked = entry.my_reaction != STATUS_LIKE;
@@ -1288,6 +1344,12 @@ impl Viewer {
 	}
 
 	fn show_mute(&self, entry: &Entry) {
+		if is_channel(entry) {
+			// WA Web's channel status menu says Hide / Unhide.
+			let label = if entry.muted { crate::i18n::tr("Un&hide channel") } else { crate::i18n::tr("&Hide channel") };
+			self.mute_btn.set_label(label);
+			return;
+		}
 		let first = entry.poster_name.split_whitespace().next().unwrap_or(&entry.poster_name).to_string();
 		let label = if entry.muted {
 			crate::i18n::tr_fmt("Un&mute {}", &[&first])
@@ -1418,7 +1480,41 @@ impl Viewer {
 		};
 		*self.viewers_data.borrow_mut() = items;
 		self.viewers_list.set_selection(select as u32, true);
+		self.set_view_count(&text(data, "id"), count as i64);
 		self.dialog.layout();
+	}
+
+	/// Keeps an update's view count true everywhere: in the viewer's header
+	/// and in the Status tab's row, from the viewers list just fetched.
+	fn set_view_count(&self, id: &str, count: i64) {
+		let changed = {
+			let mut entries = self.entries.borrow_mut();
+			match entries.iter_mut().find(|e| e.id == id) {
+				Some(e) if e.viewers != count => {
+					e.viewers = count;
+					true
+				}
+				_ => false,
+			}
+		};
+		if let Some(item) =
+			self.state.borrow_mut().status_groups.iter_mut().flat_map(|g| g.items.iter_mut()).find(|it| it.id == id)
+		{
+			item.viewers = count;
+		}
+		if changed
+			&& let Some(entry) = self.current()
+			&& entry.id == id
+		{
+			let (position, total) = self.position_in_group(&entry);
+			let time = whatsnap::LocalTime::from_unix(entry.timestamp).map(whatsnap::time_or_day).unwrap_or_default();
+			self.header.set_label(&header_text(&entry, crate::i18n::tr("My status"), position, total, &time));
+		}
+	}
+
+	fn add_status(&self) {
+		*self.outcome.borrow_mut() = Some(ViewerOutcome::AddStatus);
+		self.dialog.end_modal(ID_OK);
 	}
 
 	/// A status update deleted while the viewer is up: by us (Delete), or
@@ -1486,6 +1582,11 @@ pub(crate) fn on_event(t: &str, data: &serde_json::Value) -> bool {
 		}
 		"status_viewed" if is_current("id") => {
 			send(&viewer.state, "get_status_viewers", serde_json::json!({ "id": text(data, "id") }));
+			let who = text(data, "viewer");
+			if !who.is_empty() {
+				let spoken = crate::i18n::tr_fmt("{} viewed this status update.", &[&who]);
+				crate::platform::announce::announce(viewer.announcer, &spoken);
+			}
 		}
 		"status_reacted" => {
 			let (id, emoji) = (text(data, "id"), text(data, "emoji"));
@@ -1517,10 +1618,17 @@ pub(crate) fn on_event(t: &str, data: &serde_json::Value) -> bool {
 				&& entry.poster_jid == jid
 			{
 				viewer.show_mute(&entry);
-				let spoken = crate::i18n::tr_fmt(
-					if muted { "{}'s status updates muted." } else { "{}'s status updates unmuted." },
-					&[&entry.poster_name],
-				);
+				let spoken = if is_channel(&entry) {
+					crate::i18n::tr_fmt(
+						if muted { "{}'s status updates hidden." } else { "{}'s status updates shown again." },
+						&[&entry.poster_name],
+					)
+				} else {
+					crate::i18n::tr_fmt(
+						if muted { "{}'s status updates muted." } else { "{}'s status updates unmuted." },
+						&[&entry.poster_name],
+					)
+				};
 				crate::platform::announce::announce(viewer.announcer, &spoken);
 			}
 		}
