@@ -41,9 +41,14 @@ const MAX_PACKET_SAMPLES: usize = RTP_RATE as usize * 120 / 1000;
 const CONCEAL_STEP: usize = 160;
 /// Opus frame sizes are multiples of 2.5 ms.
 const OPUS_GRAIN: usize = 40;
-/// After this much concealment with nothing arriving, play silence instead:
-/// the peer has stopped sending (muted, DTX), it isn't a late packet.
+/// After this much concealment with nothing arriving, play comfort noise
+/// instead: the peer has stopped sending (muted, DTX), it isn't a late packet.
 const MAX_CONCEALMENT: usize = 1600;
+/// A decoded packet quieter than this (RMS, about -30 dBFS) is background,
+/// not speech: it tells how loud the peer's background noise is.
+const QUIET_RMS: f32 = 0.03;
+/// Comfort noise is never louder than this (RMS, -40 dBFS).
+const MAX_COMFORT_RMS: f32 = 0.01;
 /// A jump in timestamps bigger than this is a discontinuity (the peer paused
 /// sending, or restarted), not loss: nothing is made up for it.
 const MAX_LOSS: u64 = 6400;
@@ -115,6 +120,15 @@ pub(crate) struct OpusJitter {
 	pub(crate) concealed: u64,
 	pub(crate) recovered: u64,
 	pub(crate) dropped_late: u64,
+	/// RTP samples of comfort noise played while the peer sent nothing,
+	/// counted apart from concealment as WA's jitter buffer does (jb_plc_cng).
+	pub(crate) comfort: u64,
+	/// The peer's background noise level (RMS), once a quiet packet came.
+	noise_floor: Option<f32>,
+	/// The RMS of the last decoded packet.
+	last_rms: f32,
+	noise_seed: u32,
+	noise_state: f32,
 }
 
 impl OpusJitter {
@@ -179,6 +193,11 @@ impl OpusJitter {
 			concealed: 0,
 			recovered: 0,
 			dropped_late: 0,
+			comfort: 0,
+			noise_floor: None,
+			last_rms: 0.0,
+			noise_seed: 0x9E37_79B9,
+			noise_state: 0.0,
 		})
 	}
 
@@ -307,6 +326,7 @@ impl OpusJitter {
 			Ok(n) => {
 				out.extend(&self.pcm[..n]);
 				self.decode_side(packet, n);
+				self.note_level(n);
 				n / self.scale
 			}
 			Err(_) => {
@@ -321,6 +341,55 @@ impl OpusJitter {
 		}
 		self.covered = 0;
 		self.next = Some(at + samples.max(1) as u64);
+	}
+
+	/// Follows the peer's background noise level from the `n` samples just
+	/// decoded into `self.pcm`.
+	fn note_level(&mut self, n: usize) {
+		if n == 0 {
+			return;
+		}
+		let rms = (self.pcm[..n].iter().map(|s| s * s).sum::<f32>() / n as f32).sqrt();
+		self.last_rms = rms;
+		if rms >= QUIET_RMS {
+			return;
+		}
+		let rms = rms.max(1e-5);
+		self.noise_floor = Some(match self.noise_floor {
+			// Down at once, up slowly: the quietest recent background.
+			Some(floor) if rms > floor => (floor * 1.02).min(rms),
+			_ => rms,
+		});
+	}
+
+	/// The last packet was background noise, not speech.
+	fn peer_was_quiet(&self) -> bool {
+		self.noise_floor.is_some_and(|floor| self.last_rms <= (floor * 2.0).max(floor + 0.002))
+	}
+
+	/// Plays `samples` (RTP samples) of noise at the peer's background level,
+	/// or silence while that isn't known.
+	fn comfort_noise_into(&mut self, samples: usize, out: &mut VecDeque<f32>) {
+		let n = samples * self.scale;
+		self.side.extend(std::iter::repeat_n(0.0, n));
+		self.comfort += samples as u64;
+		let Some(floor) = self.noise_floor else {
+			out.extend(std::iter::repeat_n(0.0, n));
+			return;
+		};
+		// Uniform white noise (variance 1/3) through a one-pole low-pass:
+		// y = A y + B w has variance B^2 / (1 - A^2) / 3.
+		const A: f32 = 0.7;
+		const B: f32 = 0.3;
+		let gain = floor.min(MAX_COMFORT_RMS) / (B * B / (1.0 - A * A) / 3.0).sqrt();
+		for _ in 0..n {
+			self.noise_seed ^= self.noise_seed << 13;
+			self.noise_seed ^= self.noise_seed >> 17;
+			self.noise_seed ^= self.noise_seed << 5;
+			let white = self.noise_seed as f32 / u32::MAX as f32 * 2.0 - 1.0;
+			self.noise_state = A * self.noise_state + B * white;
+			out.push_back(self.noise_state * gain);
+		}
 	}
 
 	/// Conceals `samples` (RTP samples) of audio into `out`.
@@ -400,12 +469,16 @@ impl OpusJitter {
 			}
 			Some(_) => self.drain_ready(out),
 			None => {
-				// Late: make up 10 ms and keep waiting for it.
-				if self.covered < MAX_CONCEALMENT {
+				// Nothing here. After speech it is a late packet: make up 10 ms
+				// with the decoder and keep waiting for it. After background
+				// noise, or once that has gone on too long, the peer has most
+				// likely stopped sending (DTX, muted): play their background
+				// noise, as WA's jitter buffer does, not made-up speech or
+				// dead silence.
+				if self.covered < MAX_CONCEALMENT && !self.peer_was_quiet() {
 					self.conceal_into(CONCEAL_STEP, out);
 				} else {
-					out.extend(std::iter::repeat_n(0.0, CONCEAL_STEP * self.scale));
-					self.side.extend(std::iter::repeat_n(0.0, CONCEAL_STEP * self.scale));
+					self.comfort_noise_into(CONCEAL_STEP, out);
 				}
 				self.covered += CONCEAL_STEP;
 			}
@@ -425,13 +498,18 @@ mod tests {
 
 	/// 60 ms packets the way the call encoder makes them, with FEC on.
 	fn packets(count: usize) -> Vec<(u32, Vec<u8>)> {
+		packets_at(count, 1.0)
+	}
+
+	/// `packets`, with the voice `level` times as loud.
+	fn packets_at(count: usize, level: f32) -> Vec<(u32, Vec<u8>)> {
 		let mut encoder = Encoder::new(RTP_RATE, Channels::Mono, Application::Voip).unwrap();
 		encoder.set_bitrate(Bitrate::Bits(24000)).unwrap();
 		encoder.set_inband_fec(true).unwrap();
 		encoder.set_packet_loss_perc(20).unwrap();
 		(0..count)
 			.map(|n| {
-				let pcm: Vec<f32> = (n * 960..(n + 1) * 960).map(voice).collect();
+				let pcm: Vec<f32> = (n * 960..(n + 1) * 960).map(|at| voice(at) * level).collect();
 				let mut out = vec![0u8; 1275];
 				let len = encoder.encode_float(&pcm, &mut out).unwrap();
 				out.truncate(len);
@@ -626,6 +704,45 @@ mod tests {
 		}
 		let tail: Vec<f32> = out.iter().skip(MAX_CONCEALMENT).copied().collect();
 		assert!(tail.iter().all(|&s| s == 0.0), "kept making up sound for {} ms", out.len() / 16);
+	}
+
+	#[test]
+	fn a_pause_after_background_noise_plays_comfort_noise_not_concealment() {
+		let mut j = OpusJitter::new(16000).unwrap();
+		let mut out = VecDeque::new();
+		for (n, (ts, packet)) in packets_at(10, 0.02).into_iter().enumerate() {
+			j.push(n as u16, ts, packet);
+			j.drain_ready(&mut out);
+		}
+		out.clear();
+		for _ in 0..40 {
+			j.produce(&mut out);
+		}
+		assert_eq!(j.concealed, 0, "made up speech for a pause after background noise");
+		assert_eq!(j.comfort, 40 * CONCEAL_STEP as u64);
+		let level = rms(&out.iter().copied().collect::<Vec<_>>());
+		assert!(level > 0.0005 && level <= MAX_COMFORT_RMS * 1.2, "comfort noise at {level}");
+	}
+
+	#[test]
+	fn a_gap_after_speech_is_still_concealed_first() {
+		let mut j = OpusJitter::new(16000).unwrap();
+		let mut out = VecDeque::new();
+		let quiet = packets_at(5, 0.02);
+		let loud = packets(3);
+		for (n, (ts, packet)) in quiet.into_iter().chain(loud.into_iter().map(|(ts, p)| (ts + 5 * 960, p))).enumerate()
+		{
+			j.push(n as u16, ts, packet);
+			j.drain_ready(&mut out);
+		}
+		out.clear();
+		for _ in 0..20 {
+			j.produce(&mut out);
+		}
+		assert_eq!(j.concealed, MAX_CONCEALMENT as u64);
+		assert_eq!(j.comfort, (20 * CONCEAL_STEP - MAX_CONCEALMENT) as u64);
+		let tail: Vec<f32> = out.iter().skip(MAX_CONCEALMENT).copied().collect();
+		assert!(tail.iter().any(|&s| s != 0.0), "went dead silent after the concealment");
 	}
 
 	/// Share of a 48 kHz signal's energy above 9 kHz, from 1024-point FFTs.
