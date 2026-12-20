@@ -717,11 +717,15 @@ pub(crate) fn prompt_locked_chats(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 		return;
 	}
 	if state.borrow().chat_lock_has_code == Some(false) {
-		let mut s = state.borrow_mut();
-		s.pending_locked_chat = None;
-		s.pending_forward = None;
-		s.pending_send_files = None;
-		s.pending_send_text = None;
+		{
+			let mut s = state.borrow_mut();
+			s.pending_locked_chat = None;
+			s.pending_forward = None;
+			s.pending_send_files = None;
+			s.pending_send_text = None;
+		}
+		// No borrow across the dialog: it takes focus from the window, which
+		// borrows state mutably (set_presence).
 		show_secret_code_required(parts);
 		return;
 	}
