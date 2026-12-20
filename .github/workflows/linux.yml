@@ -89,8 +89,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create linux-v0.2.1 whatSnap-linux-x86_64.tar.gz \
+          gh release create linux-v0.2.2 whatSnap-linux-x86_64.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --title "whatSnap for Linux (port preview)" \
-            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.1 fixes voice-message recording (and ALSA playback/capture generally) on Fedora and other non-Debian distros: the bundle no longer ships Debian's libasound, whose compiled-in plugin path cannot load the system pulse/pipewire plugin elsewhere; the system libasound is used instead." \
-          || gh release upload linux-v0.2.1 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.2 fixes three crash and hang risks in the chat view: appended message pages now keep their row keys in step (a later reload could panic after loading a newer page), the selection-mode message list uses the same event borrow guard as the main list (a page landing mid-selection could panic the same way), and the markdown and rich-response walks are capped so a very long or heavily formatted reply cannot hang the render." \
+          || gh release upload linux-v0.2.2 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
