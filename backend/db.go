@@ -777,9 +777,49 @@ func (acc *Account) deleteMessageForMe(id, jid string) error {
 		acc.emptyChatPreview(jid)
 	} else {
 		acc.UpdateChatSnippet(jid)
+		acc.updateChatSortTime(jid)
 	}
 	acc.broadcastChats()
 	return nil
+}
+
+// updateChatSortTime puts a chat back at the time of its newest message that
+// moves chats, after messages were removed from it. Like WA Web
+// (WAWebChatUpdates updateSortTime: chat.t = getLastTimestampMsg(chat).t when
+// a message leaves chat.msgs): a chat left with no such message keeps its time.
+func (acc *Account) updateChatSortTime(jid string) {
+	rows, err := acc.db.Query(`SELECT timestamp, from_me, raw FROM messages
+		WHERE jid = ? AND (text != '' OR media_type != '' OR (raw IS NOT NULL AND length(raw) > 0))
+			AND NOT (COALESCE(media_type, '') = 'system' AND id GLOB '*' || ?)
+		ORDER BY timestamp DESC LIMIT 50`, jid, quietSystemSuffix)
+	if err != nil {
+		return
+	}
+	type candidate struct {
+		ts     int64
+		fromMe bool
+		raw    []byte
+	}
+	var candidates []candidate
+	for rows.Next() {
+		var c candidate
+		if rows.Scan(&c.ts, &c.fromMe, &c.raw) == nil {
+			candidates = append(candidates, c)
+		}
+	}
+	rows.Close()
+	for _, c := range candidates {
+		if c.fromMe && len(c.raw) > 0 {
+			msg := &waE2E.Message{}
+			if proto.Unmarshal(c.raw, msg) == nil && !sentMessageMovesChat(msg) {
+				continue
+			}
+		}
+		if c.ts > 0 {
+			acc.db.Exec(`UPDATE chats SET timestamp = ? WHERE jid = ?`, c.ts, jid)
+		}
+		return
+	}
 }
 
 func (acc *Account) markMessageStarred(id, jid string, starred bool) error {

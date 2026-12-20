@@ -180,6 +180,7 @@ func (acc *Account) removeCallLocally(callID, jid string) {
 	acc.purgeMessages(`id = ?`, "call:"+callID)
 	if jid != "" {
 		acc.UpdateChatSnippet(jid)
+		acc.updateChatSortTime(jid)
 		acc.broadcastEvent("message_deleted", map[string]interface{}{
 			"jid": jid, "message_id": "call:" + callID, "by": "me", "for_everyone": false,
 		})
