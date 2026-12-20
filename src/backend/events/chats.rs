@@ -66,6 +66,12 @@ pub(super) struct ChatRow<'a> {
 	pub(super) not_member: bool,
 	#[serde(rename = "IsBusiness", default)]
 	pub(super) is_business: bool,
+	#[serde(rename = "NoCalls", default)]
+	pub(super) no_calls: bool,
+	#[serde(rename = "NoVideoCalls", default)]
+	pub(super) no_video_calls: bool,
+	#[serde(rename = "CallCountries", default)]
+	pub(super) call_countries: Vec<String>,
 	#[serde(rename = "SearchNames", default)]
 	pub(super) search_names: Vec<String>,
 	#[serde(rename = "Phone", borrow, default)]
@@ -127,6 +133,10 @@ pub(super) fn apply_chats(chats: Vec<ChatRow>, state: &Rc<RefCell<AppState>>, pa
 	let mut admins_only_jids = std::collections::HashSet::new();
 	let mut not_member_jids = std::collections::HashSet::new();
 	let mut business_jids = std::collections::HashSet::new();
+	let mut no_call_jids = std::collections::HashSet::new();
+	let mut no_video_call_jids = std::collections::HashSet::new();
+	let own_jid = crate::ui::owner_draw::own_jid();
+	let own_phone = own_jid.strip_suffix("@s.whatsapp.net").unwrap_or_default();
 	let mut locked_jids = std::collections::HashSet::new();
 	let mut jid_twins = std::collections::HashMap::new();
 	let mut unread_counts = std::collections::HashMap::new();
@@ -255,6 +265,11 @@ pub(super) fn apply_chats(chats: Vec<ChatRow>, state: &Rc<RefCell<AppState>>, pa
 			}
 			if chat.is_business {
 				business_jids.insert(jid.to_string());
+			}
+			if chat.no_calls || !crate::ui_commands::calls::calls_allowed_in(own_phone, &chat.call_countries) {
+				no_call_jids.insert(jid.to_string());
+			} else if chat.no_video_calls {
+				no_video_call_jids.insert(jid.to_string());
 			}
 			unread_counts.insert(jid.to_string(), unread);
 
@@ -386,7 +401,15 @@ pub(super) fn apply_chats(chats: Vec<ChatRow>, state: &Rc<RefCell<AppState>>, pa
 	s.admin_group_jids = admin_group_jids;
 	s.admins_only_jids = admins_only_jids;
 	s.not_member_jids = not_member_jids;
-	if s.business_jids != business_jids {
+	let calls_changed = s.no_call_jids != no_call_jids || s.no_video_call_jids != no_video_call_jids;
+	if calls_changed {
+		s.no_call_jids = no_call_jids;
+		s.no_video_call_jids = no_video_call_jids;
+		if let Some(jid) = s.selected_chat.clone() {
+			crate::ui_commands::calls::apply_call_buttons(&s, parts, &jid);
+		}
+	}
+	if s.business_jids != business_jids || calls_changed {
 		s.business_jids = business_jids;
 		crate::ui::window::refresh_menu_bar(&s, &parts.frame);
 	}

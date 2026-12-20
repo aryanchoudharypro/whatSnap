@@ -169,11 +169,11 @@ The `Filters` box shows only some chats: All chats, Unread, Favorites, Groups, a
 - `Chats -> New Community...` makes a new community.
 
 ### App Lock
-App lock locks all of whatSnap with a password, like App lock in WhatsApp Web. Turn it on in `Settings -> Privacy -> App Lock`: type a password in `New password` and again in `Re-enter password` (6 to 128 letters, numbers and common punctuation), choose in `Lock Automatically` when it locks by itself (after 1 minute, 15 minutes, 1 hour or 8 hours without use), and press `Turn On App Lock`. Time without use counts from your last key press or mouse move while whatSnap is the active window, or from when you switched away from it.
+App lock locks all of whatSnap with a password, like App lock in WhatsApp Web. Turn it on in `Settings -> Privacy -> App Lock` by checking `Enable app lock`. A dialog asks for the password twice, in `Password` and `Confirm password` (6 to 128 letters, numbers and common punctuation); press `OK`. `Lock Automatically` chooses when it locks by itself (after 1 minute, 15 minutes, 1 hour or 8 hours without use). Time without use counts from your last key press or mouse move while whatSnap is the active window, or from when you switched away from it.
 
-`Account -> Lock App` (`Ctrl+Shift+L`) locks it at once. If app lock is off, it opens that Settings section instead. While whatSnap is locked it is disconnected from WhatsApp: no messages, calls or notifications come in, and the window shows only the lock screen. Type your password and press `Unlock`. whatSnap also starts locked.
+`Account -> Lock App` (`Ctrl+Shift+L`) locks it at once. If app lock is off, it opens Settings at `Enable app lock` instead. While whatSnap is locked it is disconnected from WhatsApp: no messages, calls or notifications come in, and the window shows only the lock screen. Type your password and press `Unlock`. whatSnap also starts locked.
 
-whatSnap keeps each account's chats in an encrypted database. Its key is protected by Windows for your user account, and when app lock is on, also by your password. While locked, whatSnap doesn't even open the database. So without the password the only way back in is to log out: press `Forgot password?` on the lock screen. That deletes your chats on this computer and turns app lock off; link whatSnap again from your phone. After 10 wrong passwords whatSnap logs out the same way, as WhatsApp Web does. To change when it locks, pick another time in `Lock Automatically`; it applies at once. To turn app lock off, type your password in the same section and press `Turn Off App Lock`.
+whatSnap keeps each account's chats in an encrypted database. Its key is protected by Windows for your user account, and when app lock is on, also by your password. While locked, whatSnap doesn't even open the database. So without the password the only way back in is to log out: press `Forgot password?` on the lock screen. That deletes your chats on this computer and turns app lock off; link whatSnap again from your phone. After 10 wrong passwords whatSnap logs out the same way, as WhatsApp Web does. To change when it locks, pick another time in `Lock Automatically`; it applies at once. To turn app lock off, uncheck `Enable app lock` and type your current password.
 
 ### Locked Chats
 A locked chat doesn't show in the chat list. When you have locked chats, a `Locked Chats` button shows below `New Chat`. Press it and type your secret code to show them.
@@ -434,7 +434,7 @@ When you call someone, the call window shows the name of the person you call and
 
 When a call comes in, the call window opens and whatSnap plays the ringtone. Press `Alt+Shift+Y` to answer, or `Alt+Shift+N` to decline. These two shortcuts work from all programs, but only while a call rings. If another program uses one of them, whatSnap tells you. `Dismiss` (or `Escape`) closes the call window and silences the ringtone, but the call keeps ringing: a bar at the top of the main window then offers `Open call window`, `Answer` and `Decline`. When a call ends, the call window stays with `Call back` and `Close`.
 
-If someone calls while you're already on a call, the call isn't declined: whatSnap says who is calling and plays the call waiting tone (two short beeps). The call window then shows `End call and answer` and `Decline waiting call`, and `Alt+Shift+Y` and `Alt+Shift+N` do the same. If your current call ends first, the waiting call rings as a normal call. If the caller gives up, whatSnap tells you that you missed it. Only one call can wait; a third caller hears that you're busy.
+If someone calls while you're already on a call, the call isn't declined: whatSnap says who is calling and plays the call waiting tone (two short beeps). Focus stays where it was. The call info box adds the waiting call below your current one, with the caller's name and number. The call window then shows `End call and answer`, `Decline waiting call`, `Silence waiting call` (stops the tone, the call keeps ringing for the caller) and `Silence (name) until this call ends` (also keeps any more calls from that person quiet until your current call ends). `Alt+Shift+Y` and `Alt+Shift+N` answer or decline the waiting call. If your current call ends first, the waiting call rings as a normal call. If the caller gives up, whatSnap tells you that you missed it. Silenced, declined and missed waiting calls stay in the Calls tab. A silenced call is still announced, more quietly, and still shows its buttons. Only one call can wait; a third caller hears that you're busy. The Call Waiting settings are in the Notifications tab.
 
 The call window has these buttons:
 
@@ -584,6 +584,9 @@ The choices for the "Who can" settings are Everyone, My Contacts, My Contacts Ex
 - `Call notifications`
 - `Incoming call sounds`: play the ringtone for incoming calls.
 - `Call ringtone` and `Group call ringtone`: `WhatsApp`, the ringtones Windows comes with (`Windows Ring 1` to `10` and `Windows Alarm 1` to `10`), or `Custom sound file`, with a `Choose ... File` button after each. The ringtone repeats until you answer or the call stops. A short part plays when you pick one.
+- `Call waiting notifications`: show a notification when someone calls while you're on a call.
+- `Call waiting sound`: play the call waiting tone.
+- `Silence repeated calls`: when someone whose waiting call you declined or missed calls again during the same call, play no tone and show no notification. On by default.
 - `No message sound while Windows Do Not Disturb, a full-screen game or a presentation is on`
 
 How accounts that aren't on screen alert you is set for each account in the Accounts dialog.

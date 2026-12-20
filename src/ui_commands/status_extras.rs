@@ -17,6 +17,8 @@ const PRIVACY: i32 = 4306;
 const POST_TEXT: i32 = 4307;
 const POST_MEDIA: i32 = 4308;
 const POST_VOICE: i32 = 4309;
+const LIKE: i32 = 4310;
+const VIEW_CHANNEL: i32 = 4311;
 
 pub(crate) const STATUS_REACTIONS: [&str; 8] = ["😍", "😂", "😮", "😢", "🙏", "👏", "🎉", "💯"];
 /// WA Web's status like (WAWebStatusLikeEmojis.STATUS_LIKE_EMOJI): a real
@@ -169,12 +171,28 @@ pub(crate) fn show_status_menu(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowP
 				);
 		}
 	} else if row.poster_jid.ends_with("@newsletter") {
-		// A channel's status takes no replies, reactions or muting, as in WA Web.
+		// A channel's status takes no replies or reactions, as in WA Web's
+		// channel status menu: a like when the server allows it, Hide, and
+		// View channel.
 		builder = builder.append_item(
 			VIEW,
 			crate::i18n::tr("&View status"),
 			crate::i18n::tr("View the channel's status updates"),
 		);
+		if let Some(latest) = row.items.last()
+			&& latest.can_like
+		{
+			let like = if latest.my_reaction == STATUS_LIKE {
+				crate::i18n::tr("Un&like latest update")
+			} else {
+				crate::i18n::tr("&Like latest update")
+			};
+			builder = builder.append_item(LIKE, like, crate::i18n::tr("Like the channel's latest status update"));
+		}
+		let hide = if row.muted { crate::i18n::tr("Un&hide channel") } else { crate::i18n::tr("&Hide channel") };
+		builder = builder
+			.append_item(MUTE, hide, crate::i18n::tr("Hidden channels' status updates are listed last"))
+			.append_item(VIEW_CHANNEL, crate::i18n::tr("View &channel"), crate::i18n::tr("Open the channel"));
 	} else {
 		let mute = if row.muted {
 			crate::i18n::tr_fmt("Un&mute {}'s status updates", &[&row.poster_name])
@@ -213,11 +231,18 @@ fn on_menu_item(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, id: i32,
 				let outcome = crate::ui::status_viewer::show(state, parts, &item.id);
 				crate::platform::tray::enter_release_guard().set(true);
 				apply_chat_filter(&mut state.borrow_mut(), parts);
-				if let crate::ui::status_viewer::ViewerOutcome::OpenChat(jid) = outcome {
-					crate::ui_commands::chat_list::nav_selected(state, parts, 0);
-					crate::ui::chat_ui::open_chat_for_jid(&jid, state, parts);
-				}
+				after_viewer(state, parts, outcome);
 			}
+		}
+		LIKE => {
+			if let Some(item) = row.items.last() {
+				let liked = item.my_reaction != STATUS_LIKE;
+				send(state, "like_status", serde_json::json!({ "id": item.id, "liked": liked }));
+			}
+		}
+		VIEW_CHANNEL => {
+			crate::ui_commands::chat_list::nav_selected(state, parts, 0);
+			crate::ui::chat_ui::open_chat_for_jid(&row.poster_jid, state, parts);
 		}
 		POST_TEXT => {
 			crate::ui::dialogs::status_composer::show_text_status_composer(&parts.frame, state, parts);
@@ -289,6 +314,25 @@ fn on_menu_item(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, id: i32,
 	}
 }
 
+/// What the status viewer asked for when it closed: a chat to open, or a
+/// new status update to post.
+pub(crate) fn after_viewer(
+	state: &Rc<RefCell<AppState>>,
+	parts: &Rc<WindowParts>,
+	outcome: crate::ui::status_viewer::ViewerOutcome,
+) {
+	match outcome {
+		crate::ui::status_viewer::ViewerOutcome::OpenChat(jid) => {
+			crate::ui_commands::chat_list::nav_selected(state, parts, 0);
+			crate::ui::chat_ui::open_chat_for_jid(&jid, state, parts);
+		}
+		crate::ui::status_viewer::ViewerOutcome::AddStatus => {
+			crate::ui::dialogs::status_composer::show_status_composer_choice(&parts.frame, state, parts);
+		}
+		crate::ui::status_viewer::ViewerOutcome::Closed => {}
+	}
+}
+
 /// What a status update is, in a few words: its text, or what kind of media.
 pub(crate) fn describe(item: &StatusItem) -> String {
 	match (item.media_type.as_str(), item.text.is_empty()) {
@@ -316,11 +360,7 @@ fn pick_update<'a>(parts: &Rc<WindowParts>, row: &'a Row, title: &str, prompt: &
 	let labels: Vec<String> = newest_first
 		.iter()
 		.map(|it| {
-			let views = if it.viewers == 1 {
-				crate::i18n::tr("1 view").to_string()
-			} else {
-				crate::i18n::tr_fmt("{} views", &[&it.viewers])
-			};
+			let views = crate::ui::status_viewer::views_text(it.viewers);
 			format!("{}, {}, {}", describe(it), when(it), views)
 		})
 		.collect();
@@ -404,10 +444,11 @@ pub(crate) fn on_event(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, t
 				apply_chat_filter(&mut s, parts);
 			}
 			drop(s);
-			let spoken = if muted {
-				crate::i18n::tr_fmt("{}'s status updates muted.", &[&name])
-			} else {
-				crate::i18n::tr_fmt("{}'s status updates unmuted.", &[&name])
+			let spoken = match (jid.ends_with("@newsletter"), muted) {
+				(true, true) => crate::i18n::tr_fmt("{}'s status updates hidden.", &[&name]),
+				(true, false) => crate::i18n::tr_fmt("{}'s status updates shown again.", &[&name]),
+				(false, true) => crate::i18n::tr_fmt("{}'s status updates muted.", &[&name]),
+				(false, false) => crate::i18n::tr_fmt("{}'s status updates unmuted.", &[&name]),
 			};
 			announce(parts, &spoken);
 		}

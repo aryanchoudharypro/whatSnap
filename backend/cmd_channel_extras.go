@@ -66,6 +66,11 @@ func (acc *Account) refreshServerFlags() {
 	acc.broadcastEvent("server_flags", acc.serverFlagsPayload())
 	acc.broadcastOwnUsername()
 	acc.logHybridServerFlags()
+	if level := acc.serverFlagInt(flagCloudAPICallingUI, 0); level >= cloudAPICallingUIMinLevel {
+		// Cloud API businesses may take calls: the chat list says which.
+		log.Printf("cloud_api_calling_alpha_ui_enabled (%d) = %d, calls to Cloud API businesses offered", flagCloudAPICallingUI, level)
+		acc.broadcastChats()
+	}
 }
 
 func (acc *Account) channelPinningEnabled() bool {

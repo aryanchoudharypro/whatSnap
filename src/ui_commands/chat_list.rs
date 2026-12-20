@@ -366,10 +366,7 @@ pub(crate) fn open_conversation(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 			let outcome = crate::ui::status_viewer::show(state, parts, &message_id);
 			crate::platform::tray::enter_release_guard().set(true);
 			apply_chat_filter(&mut state.borrow_mut(), parts);
-			if let crate::ui::status_viewer::ViewerOutcome::OpenChat(jid) = outcome {
-				nav_selected(state, parts, 0);
-				open_chat_for_jid(&jid, state, parts);
-			}
+			crate::ui_commands::status_extras::after_viewer(state, parts, outcome);
 		} else {
 			let is_me = state.borrow().filtered_chats.get(idx).is_some_and(|j| j == "me");
 			if is_me {
@@ -720,11 +717,15 @@ pub(crate) fn prompt_locked_chats(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 		return;
 	}
 	if state.borrow().chat_lock_has_code == Some(false) {
-		let mut s = state.borrow_mut();
-		s.pending_locked_chat = None;
-		s.pending_forward = None;
-		s.pending_send_files = None;
-		s.pending_send_text = None;
+		{
+			let mut s = state.borrow_mut();
+			s.pending_locked_chat = None;
+			s.pending_forward = None;
+			s.pending_send_files = None;
+			s.pending_send_text = None;
+		}
+		// No borrow across the dialog: it takes focus from the window, which
+		// borrows state mutably (set_presence).
 		show_secret_code_required(parts);
 		return;
 	}
@@ -1036,7 +1037,7 @@ pub(crate) fn show_contact_info(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 	dlg.info_field.set_value(&initial_text);
 	let callable = crate::ui_commands::calls::can_call(&s, &jid);
 	dlg.voice_call_btn.show(callable);
-	dlg.video_call_btn.show(callable);
+	dlg.video_call_btn.show(crate::ui_commands::calls::can_video_call(&s, &jid));
 
 	let payload = serde_json::json!({
 		"action": "get_user_info",

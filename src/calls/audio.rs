@@ -1131,20 +1131,21 @@ impl RenderDsp {
 		if self.rounds_since_report >= 1000 {
 			self.rounds_since_report = 0;
 			let p = &self.playout;
-			let (plc, fec, late) = p
+			let (plc, fec, late, comfort) = p
 				.opus
 				.as_ref()
 				.and_then(|j| j.try_lock().ok())
-				.map_or((0, 0, 0), |j| (j.concealed, j.recovered, j.dropped_late));
+				.map_or((0, 0, 0, 0), |j| (j.concealed, j.recovered, j.dropped_late, j.comfort));
 			log_line(&format!(
-				"playout: queued={} ms concealed={} ms (expand {} ms, opus plc {} ms) fec_rebuilt={} ms late_dropped={} accelerated={} ms",
+				"playout: queued={} ms concealed={} ms (expand {} ms, opus plc {} ms) fec_rebuilt={} ms late_dropped={} accelerated={} ms comfort_noise={} ms (peer not sending)",
 				p.queue.len() / 48,
 				p.concealed / 48 + plc / 16,
 				p.concealed / 48,
 				plc / 16,
 				fec / 16,
 				late,
-				p.accelerated / 48
+				p.accelerated / 48,
+				comfort / 16
 			));
 		}
 	}

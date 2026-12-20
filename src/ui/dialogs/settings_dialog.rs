@@ -18,7 +18,7 @@ pub const CATEGORY_CHATS: usize = 3;
 /// `AppState::open_settings_at`'s focus for the voice message transcription
 /// switch on the Chats page.
 pub const FOCUS_TRANSCRIPTION: &str = "transcription";
-/// `AppState::open_settings_at`'s focus for the App Lock password field.
+/// `AppState::open_settings_at`'s focus for the Enable app lock check box.
 pub const FOCUS_APP_LOCK: &str = "app_lock";
 /// WA Web's auto-lock choices; the values are seconds.
 pub const APP_LOCK_DURATION_CHOICES: &[(&str, &str)] =
@@ -179,6 +179,9 @@ pub struct SettingsDialogParts {
 	pub call_ringtone_check: CheckBox,
 	pub call_ringtone_picker: SoundPicker,
 	pub group_call_ringtone_picker: SoundPicker,
+	pub call_waiting_notifications_check: CheckBox,
+	pub call_waiting_tone_check: CheckBox,
+	pub call_waiting_quiet_repeats_check: CheckBox,
 	pub follow_dnd_check: CheckBox,
 	pub read_aloud_combo: ComboBox,
 
@@ -247,13 +250,8 @@ pub struct SettingsDialogParts {
 	pub chat_lock_hello_check: CheckBox,
 	pub chat_lock_always_show_sidebar_check: CheckBox,
 	pub chat_lock_auto_lock_combo: ComboBox,
-	pub app_lock_note: StaticText,
-	pub app_lock_password_label: StaticText,
-	pub app_lock_password_field: TextCtrl,
-	pub app_lock_confirm_label: StaticText,
-	pub app_lock_confirm_field: TextCtrl,
+	pub app_lock_check: CheckBox,
 	pub app_lock_duration_combo: ComboBox,
-	pub app_lock_btn: Button,
 	pub chat_lock_on_minimize_check: CheckBox,
 	pub chat_lock_notify_check: CheckBox,
 
@@ -803,30 +801,11 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 
 	section_divider(&privacy_panel, &privacy_sizer);
 	section_header(&privacy_panel, &privacy_sizer, "App Lock");
-	let app_lock_note = StaticText::builder(&privacy_panel).with_label("").build();
-	theme::style_muted_label(&app_lock_note);
-	privacy_sizer.add(&app_lock_note, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 6);
-	let app_lock_field = |label: &str| {
-		let text = StaticText::builder(&privacy_panel).with_label(label).build();
-		text.set_font(&theme::Fonts::body());
-		privacy_sizer.add(&text, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 12);
-		let field =
-			TextCtrl::builder(&privacy_panel).with_style(dialog_look::field_style(TextCtrlStyle::Password)).build();
-		field.set_name(label);
-		dialog_look::add_field(&privacy_sizer, &field, Field::Line, 0);
-		(text, field)
-	};
-	let (app_lock_password_label, app_lock_password_field) = app_lock_field(crate::i18n::tr("New password"));
-	let (app_lock_confirm_label, app_lock_confirm_field) = app_lock_field(crate::i18n::tr("Re-enter password"));
-	dialog_look::paint_fields(
-		&privacy_panel,
-		&[(app_lock_password_field, Field::Line), (app_lock_confirm_field, Field::Line)],
-	);
+	let app_lock_check =
+		setting_switch(&privacy_panel, &privacy_sizer, "Enable app lock: ask for a password whenever whatSnap opens");
 	let app_lock_duration_combo =
 		visibility_combo(&privacy_panel, &privacy_sizer, "Lock Automatically", APP_LOCK_DURATION_CHOICES);
 	app_lock_duration_combo.set_selection(1);
-	let app_lock_btn = setting_button(&privacy_panel, "Turn On App Lock");
-	privacy_sizer.add(&app_lock_btn, 0, SizerFlag::Left | SizerFlag::Top | SizerFlag::Bottom, 10);
 
 	section_divider(&privacy_panel, &privacy_sizer);
 	section_header(&privacy_panel, &privacy_sizer, "Chat Lock");
@@ -1052,6 +1031,20 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 	let call_ringtone_check = notify_switch("Incoming call sounds: play the ringtone for incoming calls");
 	let call_ringtone_picker = sound_picker("Call ringtone", "Call Ringtone", Kind::Ringtone);
 	let group_call_ringtone_picker = sound_picker("Group call ringtone", "Group Call Ringtone", Kind::Ringtone);
+
+	section_divider(&notifications_panel, &notifications_sizer);
+	section_header(&notifications_panel, &notifications_sizer, "Call Waiting");
+	let call_waiting_notifications_check =
+		notify_switch("Call waiting notifications: show a notification when someone calls while you're on a call");
+	let call_waiting_tone_check = notify_switch("Call waiting sound: play the call waiting tone");
+	let call_waiting_quiet_repeats_check = notify_switch(
+		"Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call",
+	);
+	setting_note(
+		&notifications_panel,
+		&notifications_sizer,
+		"Silenced calls still show in the call window, and missed ones are kept in the Calls tab.",
+	);
 
 	section_divider(&notifications_panel, &notifications_sizer);
 	section_header(&notifications_panel, &notifications_sizer, "Quiet Hours");
@@ -1411,6 +1404,9 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		call_ringtone_check,
 		call_ringtone_picker,
 		group_call_ringtone_picker,
+		call_waiting_notifications_check,
+		call_waiting_tone_check,
+		call_waiting_quiet_repeats_check,
 		follow_dnd_check,
 		read_aloud_combo,
 		theme_combo,
@@ -1473,13 +1469,8 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		chat_lock_hello_check,
 		chat_lock_always_show_sidebar_check,
 		chat_lock_auto_lock_combo,
-		app_lock_note,
-		app_lock_password_label,
-		app_lock_password_field,
-		app_lock_confirm_label,
-		app_lock_confirm_field,
+		app_lock_check,
 		app_lock_duration_combo,
-		app_lock_btn,
 		chat_lock_on_minimize_check,
 		chat_lock_notify_check,
 		backup_btn,
@@ -1666,37 +1657,13 @@ impl SettingsDialogParts {
 		self.show_phone_protections(settings);
 	}
 
-	/// Shows where the app lock stands: off (set a password to turn it on)
-	/// or on (the password turns it off; the auto-lock time applies now).
+	/// Shows where the app lock stands: the check box is ticked while it's
+	/// on, and the auto-lock time shown is the one in use.
 	pub fn show_app_lock(&self, enabled: bool, duration: u32) {
-		let note = if enabled {
-			crate::i18n::tr(
-				"App lock is on. whatSnap asks for your password when it opens, when you choose Lock App in the Account menu, and after the time below without use. To turn it off, enter your password.",
-			)
-		} else {
-			crate::i18n::tr(
-				"App lock is off. Set a password to need it whenever whatSnap opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again.",
-			)
-		};
-		self.app_lock_note.set_label(note);
-		self.app_lock_note.wrap(480);
-		let label = if enabled { crate::i18n::tr("Password") } else { crate::i18n::tr("New password") };
-		self.app_lock_password_label.set_label(label);
-		self.app_lock_password_field.set_name(label);
-		self.app_lock_password_field.set_value("");
-		self.app_lock_confirm_field.set_value("");
-		self.app_lock_confirm_label.show(!enabled);
-		self.app_lock_confirm_field.show(!enabled);
+		self.app_lock_check.set_value(enabled);
 		if enabled {
 			set_combo_from_value(&self.app_lock_duration_combo, APP_LOCK_DURATION_CHOICES, &duration.to_string());
 		}
-		self.app_lock_btn.set_label(if enabled {
-			crate::i18n::tr("Turn Off App Lock")
-		} else {
-			crate::i18n::tr("Turn On App Lock")
-		});
-		self.page_panels[CATEGORY_PRIVACY].layout();
-		self.pages[CATEGORY_PRIVACY].layout();
 	}
 
 	/// The auto-lock time chosen, in seconds.
@@ -1986,6 +1953,9 @@ impl SettingsDialogParts {
 		self.outgoing_sounds_check.set_value(settings.outgoing_sounds);
 		self.call_notifications_check.set_value(settings.call_notifications);
 		self.call_ringtone_check.set_value(settings.call_ringtone);
+		self.call_waiting_notifications_check.set_value(settings.call_waiting_notifications);
+		self.call_waiting_tone_check.set_value(settings.call_waiting_tone);
+		self.call_waiting_quiet_repeats_check.set_value(settings.call_waiting_quiet_repeats);
 		self.call_start_muted_check.set_value(settings.call_start_muted);
 		self.call_raw_audio_check.set_value(settings.call_raw_audio);
 		self.call_stereo_check.set_value(settings.call_stereo);
@@ -2225,6 +2195,9 @@ impl SettingsDialogParts {
 		settings.outgoing_sounds = self.outgoing_sounds_check.is_checked();
 		settings.call_notifications = self.call_notifications_check.is_checked();
 		settings.call_ringtone = self.call_ringtone_check.is_checked();
+		settings.call_waiting_notifications = self.call_waiting_notifications_check.is_checked();
+		settings.call_waiting_tone = self.call_waiting_tone_check.is_checked();
+		settings.call_waiting_quiet_repeats = self.call_waiting_quiet_repeats_check.is_checked();
 		settings.call_start_muted = self.call_start_muted_check.is_checked();
 		settings.call_raw_audio = self.call_raw_audio_check.is_checked();
 		settings.call_stereo = self.call_stereo_check.is_checked();

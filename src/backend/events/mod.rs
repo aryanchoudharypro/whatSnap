@@ -193,18 +193,44 @@ pub(crate) fn ui_timing_log(msg: &str) {
 pub(crate) struct SlowUiLog<'a> {
 	what: &'a str,
 	started: std::time::Instant,
+	started_tick: u32,
 }
 
 impl<'a> SlowUiLog<'a> {
 	pub(crate) fn new(what: &'a str) -> Self {
-		Self { what, started: std::time::Instant::now() }
+		Self { what, started: std::time::Instant::now(), started_tick: tick_now() }
 	}
+}
+
+fn tick_now() -> u32 {
+	unsafe { windows::Win32::System::SystemInformation::GetTickCount() }
+}
+
+/// When the user last pressed a key or used the mouse, in GetTickCount ticks.
+fn last_input_tick() -> Option<u32> {
+	use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+	let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+	unsafe { GetLastInputInfo(&mut info) }.as_bool().then_some(info.dwTime)
 }
 
 impl Drop for SlowUiLog<'_> {
 	fn drop(&mut self) {
 		let took = self.started.elapsed();
-		if took >= std::time::Duration::from_millis(500) {
+		if took < std::time::Duration::from_millis(500) {
+			return;
+		}
+		// A handler that opens a dialog (the lock screen, a Yes/No question, an
+		// error box) runs until the user closes it: that is waiting, not a
+		// frozen window. Input from the user while it ran tells the two apart.
+		let used_by_user =
+			last_input_tick().is_some_and(|at| (1..0x8000_0000).contains(&at.wrapping_sub(self.started_tick)));
+		if used_by_user {
+			ui_timing_log(&format!(
+				"Slow: {} took {} ms with the user's input in between (a dialog was open, not a freeze)",
+				self.what,
+				took.as_millis()
+			));
+		} else {
 			ui_timing_log(&format!("Slow: {} held the UI for {} ms", self.what, took.as_millis()));
 		}
 	}

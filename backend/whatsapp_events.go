@@ -1603,6 +1603,7 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 		unwrappedMsg := unwrapMessage(v.Message)
 		if v.Info.VerifiedName != nil && !v.Info.IsFromMe && !v.Info.IsGroup {
 			go acc.markBusinessContact(v.Info.Chat)
+			go acc.recordBusinessKind(v.Info.Chat, v.Info.VerifiedName)
 		}
 		if setting, toggle := limitSharingInMessage(v.Message); setting != nil {
 			chat, _ := acc.resolveLIDChat(v)
@@ -1635,6 +1636,10 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 			}
 		}
 		if acc.hideInRestrictedChat(v) {
+			return
+		}
+		if v.Info.Chat.Server == types.NewsletterServer && v.Info.StanzaTag == "status" {
+			acc.receiveChannelStatus(v)
 			return
 		}
 		if v.Info.Chat.Server == types.NewsletterServer {
@@ -2132,6 +2137,12 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 		acc.forgetChannelRefreshes()
 		acc.convertStoredVotesOnce.Do(func() { go acc.runOnce("convert_stored_poll_votes_v1", acc.convertStoredPollVotes) })
 		acc.recheckChatLIDsOnce.Do(func() { go acc.recheckChatLIDs() })
+		acc.businessKindsOnce.Do(func() {
+			go func() {
+				time.Sleep(15 * time.Second)
+				acc.lookUpBusinessKinds()
+			}()
+		})
 		acc.learnKeepArchivedOnce.Do(func() {
 			go func() {
 				time.Sleep(10 * time.Second)
@@ -2929,6 +2940,7 @@ func (acc *Account) scheduleHistorySyncRefresh() {
 		acc.populateChatsFromStore()
 		log.Printf("History sync refresh (snippets, contacts, groups) took %s", time.Since(start).Round(time.Millisecond))
 		acc.lookUpBusinessNames()
+		acc.lookUpBusinessKinds()
 	})
 }
 

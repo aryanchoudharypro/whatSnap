@@ -79,7 +79,48 @@ impl Default for PresenceModel {
 	}
 }
 
+/// A call ringing us while we're on another one.
+#[derive(Clone)]
+pub(crate) struct WaitingCall {
+	pub(crate) id: String,
+	/// "voice call from Asha", for announcements and the call info box.
+	pub(crate) description: String,
+	/// Who is calling: the chat JID when known, else the caller JID.
+	pub(crate) caller: String,
+	pub(crate) name: String,
+	pub(crate) phone: Option<String>,
+}
+
 impl AppState {
+	/// Whether `caller`'s waiting calls are silenced for the current call.
+	pub(crate) fn waiting_caller_silenced(&self, caller: &str) -> bool {
+		match (&self.call_waiting_silenced, &self.active_call_id) {
+			(Some((call_id, callers)), Some(active)) => call_id == active && callers.contains(caller),
+			_ => false,
+		}
+	}
+
+	/// Keeps `caller`'s waiting calls quiet until the current call ends.
+	pub(crate) fn silence_waiting_caller(&mut self, caller: &str) {
+		let Some(active) = self.active_call_id.clone() else { return };
+		let entry = self.call_waiting_silenced.get_or_insert_with(|| (active.clone(), Default::default()));
+		if entry.0 != active {
+			*entry = (active, Default::default());
+		}
+		entry.1.insert(caller.to_string());
+	}
+
+	/// The call info box text with the waiting call, if any, added below it.
+	pub(crate) fn call_info_with_waiting(&self, info: String) -> String {
+		match &self.call_waiting {
+			Some(w) => format!(
+				"{info}\r\n{}",
+				crate::calls::helpers::waiting_call_info_text(&w.description, &w.name, w.phone.as_deref())
+			),
+			None => info,
+		}
+	}
+
 	/// Whether the call window should say "Incoming". That wording only
 	/// applies while the call is still ringing; once it is answered and
 	/// connected the window shows "call with" the person.
@@ -280,6 +321,10 @@ struct AppState {
 	admins_only_jids: std::collections::HashSet<String>,
 	not_member_jids: std::collections::HashSet<String>,
 	business_jids: std::collections::HashSet<String>,
+	/// Chats WhatsApp takes no calls with (Cloud API businesses without calling),
+	/// and ones it takes only voice calls with.
+	no_call_jids: std::collections::HashSet<String>,
+	no_video_call_jids: std::collections::HashSet<String>,
 	initial_presence_received: bool,
 	messages: Vec<whatsnap::Msg>,
 	messages_at_latest: bool,
@@ -426,9 +471,11 @@ struct AppState {
 	call_ringback_on: bool,
 	call_ringtone_active: Option<String>,
 	call_reconnect_sink: Option<Player>,
-	/// A call ringing us while we're on another one (call waiting): its id
-	/// and what to say about it.
-	call_waiting: Option<(String, String)>,
+	/// A call ringing us while we're on another one (call waiting).
+	call_waiting: Option<WaitingCall>,
+	/// People whose waiting calls stay quiet (no tone, no notification) until
+	/// the call they rang during ends: that call's id and the callers.
+	call_waiting_silenced: Option<(String, std::collections::HashSet<String>)>,
 	call_waiting_sink: Option<Player>,
 	/// The one-off poor connection alert, kept until it has played.
 	call_alert_sink: Option<Player>,
@@ -725,6 +772,7 @@ fn main() {
 					secs,
 					s.call_is_reconnecting,
 				);
+				let info = s.call_info_with_waiting(info);
 				if parts_timer.call_parts.caller_info.get_value() != info {
 					parts_timer.call_parts.caller_info.set_value(&info);
 				}
@@ -1124,6 +1172,7 @@ pub(crate) fn new_app_state(
 		call_ringtone_active: None,
 		call_reconnect_sink: None,
 		call_waiting: None,
+		call_waiting_silenced: None,
 		call_waiting_sink: None,
 		call_alert_sink: None,
 		call_hotkeys: None,
@@ -1200,6 +1249,8 @@ pub(crate) fn new_app_state(
 		admins_only_jids: std::collections::HashSet::new(),
 		not_member_jids: std::collections::HashSet::new(),
 		business_jids: std::collections::HashSet::new(),
+		no_call_jids: std::collections::HashSet::new(),
+		no_video_call_jids: std::collections::HashSet::new(),
 		initial_presence_received: false,
 		messages: Vec::new(),
 		messages_at_latest: true,
@@ -1493,6 +1544,8 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::RejectCall => ui_commands::calls::reject_call(state, parts),
 		UiCommand::AnswerWaitingCall => ui_commands::calls::answer_waiting_call(state, parts),
 		UiCommand::DeclineWaitingCall => ui_commands::calls::decline_waiting_call(state, parts),
+		UiCommand::SilenceWaitingCall => ui_commands::calls::silence_waiting_call(state, parts, false),
+		UiCommand::SilenceWaitingCaller => ui_commands::calls::silence_waiting_call(state, parts, true),
 		UiCommand::CallHotkey(hotkey) => ui_commands::calls::call_hotkey(state, parts, hotkey),
 		UiCommand::LeaveCall => ui_commands::calls::leave_call(state, parts),
 		UiCommand::ToggleCamera => ui_commands::calls::toggle_camera(state, parts),
