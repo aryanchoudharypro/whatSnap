@@ -1,6 +1,6 @@
 # whatSnap Linux port — saved plan (paused 2026-12-20)
 
-Status: PAUSED. Owner ran out of Claude credit; resume after reset.
+Status: RESUMED AND COMPLETED 2026-12-20 by Muse (steps 1-2 verified locally: cargo check clean, cargo build green, Go tests pass, 230 Rust unit tests pass; step 3 release workflow on the fork; steps 4-6 as recorded in the commits and the fork release).
 Branch: `linux-port`. Upstream: aryanchoudharypro/whatSnap @ c32d5a90.
 Goal: general Linux port running on Fedora 45 and Debian 13. Then: add to
 SerrebiOS DNF repo, install on the laptop, open PR upstream (fork first:
