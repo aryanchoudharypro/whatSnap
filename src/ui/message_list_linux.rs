@@ -202,6 +202,16 @@ impl MessageList {
 		self.insert_keyed_items(&[key], &[text], self.get_count());
 	}
 
+	/// Appends rows at the end, each without a key, as the Windows
+	/// list's `append_items` does. It has to go through
+	/// `insert_keyed_items`: without this method the call falls
+	/// through to the raw list's own append, which knows nothing of
+	/// the keys, and rows and keys fall out of step, which the next
+	/// `set_keyed_items` rebuild panics on.
+	pub fn append_items(&self, texts: &[&str]) {
+		self.insert_keyed_items(&[], texts, self.get_count());
+	}
+
 	pub fn insert(&self, text: &str, pos: usize) {
 		self.insert_keyed_items(&[], &[text], pos as u32);
 	}
@@ -212,7 +222,7 @@ impl MessageList {
 		}
 		let pos = pos.min(self.get_count());
 		self.list.insert_items(texts, pos);
-		let new = (0..texts.len()).map(|i| keys.get(i).copied().unwrap_or("").to_string());
+		let new = inserted_keys(keys, texts.len());
 		self.shared().keys.borrow_mut().splice(pos as usize..pos as usize, new);
 	}
 
@@ -331,6 +341,12 @@ impl MessageList {
 	}
 }
 
+/// The keys for `count` rows inserted together, each taking the key
+/// at its place in `keys`; empty for none.
+fn inserted_keys(keys: &[&str], count: usize) -> Vec<String> {
+	(0..count).map(|i| keys.get(i).copied().unwrap_or("").to_string()).collect()
+}
+
 /// How many rows at the start and at the end have the same keys before and
 /// after. A row without a key is never the same.
 fn kept_rows(old: &[String], new: &[&str]) -> (usize, usize) {
@@ -394,7 +410,7 @@ impl CursorList for MessageList {
 
 #[cfg(test)]
 mod tests {
-	use super::kept_rows;
+	use super::{inserted_keys, kept_rows};
 
 	fn kept(old: &[&str], new: &[&str]) -> (usize, usize) {
 		kept_rows(&old.iter().map(|k| k.to_string()).collect::<Vec<_>>(), new)
@@ -408,5 +424,21 @@ mod tests {
 		assert_eq!(kept(&["a", "a"], &["a"]), (1, 0));
 		assert_eq!(kept(&["", "a"], &["", "a"]), (0, 1));
 		assert_eq!(kept(&[], &["a"]), (0, 0));
+	}
+
+	#[test]
+	fn appended_rows_keep_their_keys_in_step() {
+		// A page of newer messages is appended without keys (the
+		// load-newer path in apply_newer_messages). The keys must grow
+		// with the rows: the next set_keyed_items rebuild deletes rows
+		// by indexes counted in rows, and keys left behind make its
+		// Vec::remove panic on an index they do not have.
+		let mut keys: Vec<String> = ["a", "b"].iter().map(|k| k.to_string()).collect();
+		keys.extend(inserted_keys(&[], 2));
+		assert_eq!(keys, ["a", "b", "", ""]);
+		// The rebuild after the append keeps rows 0 and 1 and deletes
+		// rows 2 and 3 before reinserting them; both indexes exist.
+		assert_eq!(kept(&["a", "b", "", ""], &["a", "b", "c"]), (2, 0));
+		assert!(keys.len() > 3);
 	}
 }
