@@ -8,6 +8,7 @@ use std::{
 	time::Duration,
 };
 
+#[cfg(target_os = "windows")]
 use windows::{
 	Win32::{
 		Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0},
@@ -63,6 +64,9 @@ pub(crate) fn log_line(msg: &str) {
 	}
 }
 
+// Windows-only: an unconnected UDP socket on Linux never sees the ICMP
+// port-unreachable errors this suppresses.
+#[cfg(target_os = "windows")]
 fn disable_udp_connreset(socket: &UdpSocket) {
 	use std::os::windows::io::AsRawSocket;
 
@@ -86,7 +90,9 @@ fn disable_udp_connreset(socket: &UdpSocket) {
 	}
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) struct EventGuard(pub(crate) HANDLE);
+#[cfg(target_os = "windows")]
 impl Drop for EventGuard {
 	fn drop(&mut self) {
 		unsafe {
@@ -98,7 +104,9 @@ impl Drop for EventGuard {
 // Balances a per-thread CoInitializeEx: each capture/render thread owns its WASAPI COM
 // objects and must uninitialize COM on the same thread before exiting, on every path
 // (including early '?' returns from a failed setup step).
+#[cfg(target_os = "windows")]
 pub(crate) struct ComGuard;
+#[cfg(target_os = "windows")]
 impl Drop for ComGuard {
 	fn drop(&mut self) {
 		unsafe { CoUninitialize() };
@@ -171,6 +179,7 @@ impl Drop for CallAudioState {
 
 // Opens a shared-mode WASAPI stream on the system default (eConsole) or named device.
 // `apply_effects` tags the session as Communications for Windows AEC/NS/AGC; `loopback` captures eRender playback.
+#[cfg(target_os = "windows")]
 pub(crate) struct WasapiOpen {
 	pub(crate) device: IMMDevice,
 	pub(crate) client: IAudioClient2,
@@ -182,6 +191,7 @@ pub(crate) struct WasapiOpen {
 	pub(crate) is_float: bool,
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) unsafe fn open_communications_stream(
 	dataflow: windows::Win32::Media::Audio::EDataFlow,
 	tag: &str,
@@ -548,6 +558,7 @@ const CALL_LIMIT_RELEASE_SECS: f32 = 0.08;
 const MIC_STEP: f32 = 0.04;
 const MIC_CHECK_SLICES: u32 = 100; // 1 s
 
+#[cfg(target_os = "windows")]
 struct MicLevelController {
 	volume: IAudioEndpointVolume,
 	original: f32,
@@ -555,6 +566,7 @@ struct MicLevelController {
 	user_took_over: bool,
 }
 
+#[cfg(target_os = "windows")]
 impl MicLevelController {
 	unsafe fn new(device: &IMMDevice) -> Option<Self> {
 		unsafe {
@@ -594,6 +606,7 @@ impl MicLevelController {
 	}
 }
 
+#[cfg(target_os = "windows")]
 impl Drop for MicLevelController {
 	fn drop(&mut self) {
 		if self.user_took_over || (self.ours - self.original).abs() < 0.001 {
@@ -603,6 +616,25 @@ impl Drop for MicLevelController {
 			let _ = self.volume.SetMasterVolumeLevelScalar(self.original, std::ptr::null());
 		}
 		log_line(&format!("mic level controller: put the mic back to {:.2} (was at {:.2})", self.original, self.ours));
+	}
+}
+
+/// Linux has no endpoint-volume equivalent reachable through cpal, so there
+/// is no OS mic level to move: the controller is an empty type and `adjust`
+/// only consumes the AGC counters the Windows controller would have read, so
+/// they never go stale. `CaptureDsp::process` calls it the same way on both
+/// platforms (the Linux capture session currently passes `None`, as the
+/// WASAPI session passes `None` when the device has no volume endpoint).
+#[cfg(not(target_os = "windows"))]
+#[allow(dead_code)]
+struct MicLevelController;
+
+#[cfg(not(target_os = "windows"))]
+impl MicLevelController {
+	fn adjust(&mut self, agc: &mut VoiceAgc) {
+		let _ = std::mem::take(&mut agc.speech_slices);
+		let _ = std::mem::take(&mut agc.quiet_speech_slices);
+		let _ = std::mem::take(&mut agc.clipped_slices);
 	}
 }
 
@@ -1149,6 +1181,7 @@ fn run_capture(
 	log_line("capture thread exiting (stop set)");
 }
 
+#[cfg(target_os = "windows")]
 fn run_capture_session(
 	stop: &AtomicBool,
 	is_muted: &AtomicBool,
@@ -1258,6 +1291,7 @@ fn run_render(
 	log_line("render thread exiting (stop set)");
 }
 
+#[cfg(target_os = "windows")]
 fn run_render_session(
 	stop: &AtomicBool,
 	frame_rx: &mpsc::Receiver<Incoming>,
@@ -1360,6 +1394,7 @@ fn run_echo_reference(
 	log_line("echo reference thread exiting (stop set)");
 }
 
+#[cfg(target_os = "windows")]
 fn run_echo_reference_session(
 	stop: &AtomicBool,
 	preferred_device: &Mutex<Option<String>>,
@@ -1434,6 +1469,337 @@ fn run_echo_reference_session(
 
 /// Logs the first few times a capture stream reports it dropped samples, then
 /// every hundredth, so a call's log shows whether glitches are happening.
+// ---------------------------------------------------------------------------
+// Linux (cpal) sessions. Same shapes as the WASAPI sessions above: capture is
+// callback -> channel -> session loop running CaptureDsp; render is a filler
+// thread running RenderDsp into a bounded channel the output callback
+// drains; the echo reference is fed what our own render plays (there is no
+// system loopback through cpal), tapped by the render filler below.
+// ---------------------------------------------------------------------------
+
+#[cfg(not(target_os = "windows"))]
+type EchoTapBlock = (u32, u16, Vec<f32>);
+
+#[cfg(not(target_os = "windows"))]
+static ECHO_TAP: Mutex<Option<mpsc::SyncSender<EchoTapBlock>>> = Mutex::new(None);
+
+#[cfg(not(target_os = "windows"))]
+struct EchoTapGuard;
+
+#[cfg(not(target_os = "windows"))]
+impl Drop for EchoTapGuard {
+	fn drop(&mut self) {
+		*ECHO_TAP.lock().unwrap() = None;
+	}
+}
+
+#[cfg(not(target_os = "windows"))]
+fn find_cpal_input_device(
+	host: &rodio::cpal::Host,
+	preferred_name: Option<&str>,
+) -> Option<rodio::cpal::Device> {
+	use rodio::cpal::traits::{DeviceTrait, HostTrait};
+	if let Some(name) = preferred_name
+		&& let Ok(devices) = host.input_devices()
+	{
+		for device in devices {
+			#[allow(deprecated)]
+			if device.name().ok().as_deref() == Some(name) {
+				return Some(device);
+			}
+		}
+	}
+	host.default_input_device()
+}
+
+#[cfg(not(target_os = "windows"))]
+fn build_cpal_input<T>(
+	device: &rodio::cpal::Device,
+	config: &rodio::cpal::StreamConfig,
+	convert: fn(T) -> f32,
+	tx: mpsc::SyncSender<Vec<f32>>,
+) -> crate::error::Result<rodio::cpal::Stream>
+where
+	T: rodio::cpal::SizedSample + Send + 'static,
+{
+	use rodio::cpal::traits::DeviceTrait;
+	Ok(device.build_input_stream(
+		config,
+		move |data: &[T], _: &rodio::cpal::InputCallbackInfo| {
+			let mut block = Vec::with_capacity(data.len());
+			block.extend(data.iter().map(|&s| convert(s)));
+			// Never block the device's callback thread: a full channel
+			// means the session loop has stalled, and dropping the
+			// block is better than stalling every later one.
+			let _ = tx.try_send(block);
+		},
+		|e| log_line(&format!("capture stream error: {e}")),
+		None,
+	)?)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn build_cpal_output<T>(
+	device: &rodio::cpal::Device,
+	config: &rodio::cpal::StreamConfig,
+	convert: fn(f32) -> T,
+	block_rx: mpsc::Receiver<Vec<f32>>,
+) -> crate::error::Result<rodio::cpal::Stream>
+where
+	T: rodio::cpal::SizedSample + Send + 'static,
+{
+	use rodio::cpal::traits::DeviceTrait;
+	let mut pending: std::collections::VecDeque<f32> = std::collections::VecDeque::new();
+	Ok(device.build_output_stream(
+		config,
+		move |out: &mut [T], _: &rodio::cpal::OutputCallbackInfo| {
+			for slot in out.iter_mut() {
+				if pending.is_empty()
+					&& let Ok(block) = block_rx.try_recv()
+				{
+					pending.extend(block);
+				}
+				*slot = convert(pending.pop_front().unwrap_or(0.0));
+			}
+		},
+		|e| log_line(&format!("render stream error: {e}")),
+		None,
+	)?)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_capture_session(
+	stop: &AtomicBool,
+	is_muted: &AtomicBool,
+	socket_out: &UdpSocket,
+	target_addr: &str,
+	preferred_device: &Mutex<Option<String>>,
+	force_reopen: &AtomicBool,
+	system: &Arc<Mutex<SystemMix>>,
+	echo_reference: &Arc<Mutex<EchoReference>>,
+) -> crate::error::Result<()> {
+	use rodio::cpal::traits::{DeviceTrait, StreamTrait};
+
+	let session_device = preferred_device.lock().unwrap().clone();
+	force_reopen.store(false, Ordering::Relaxed);
+	let host = rodio::cpal::default_host();
+	let device = find_cpal_input_device(&host, session_device.as_deref())
+		.ok_or_else(|| crate::error::err!("no input device"))?;
+	let supported = device.default_input_config()?;
+	let config = supported.config();
+	let sample_rate: u32 = config.sample_rate;
+	let channels: u16 = config.channels;
+	let format = supported.sample_format();
+
+	let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(32);
+	let stream = match format {
+		rodio::cpal::SampleFormat::F32 => build_cpal_input::<f32>(&device, &config, |s| s, tx),
+		rodio::cpal::SampleFormat::I16 => {
+			build_cpal_input::<i16>(&device, &config, |s| s as f32 / 32768.0, tx)
+		}
+		rodio::cpal::SampleFormat::U16 => {
+			build_cpal_input::<u16>(&device, &config, |s| (s as f32 - 32768.0) / 32768.0, tx)
+		}
+		rodio::cpal::SampleFormat::I32 => {
+			build_cpal_input::<i32>(&device, &config, |s| s as f32 / 2147483648.0, tx)
+		}
+		other => return Err(crate::error::err!("unsupported capture sample format {other:?}")),
+	}?;
+	stream.play()?;
+
+	let mut dsp = CaptureDsp::new(sample_rate, channels, Arc::clone(system), Arc::clone(echo_reference));
+	log_line(&format!(
+		"capture dsp: echo canceller, noise suppressor, auto gain to {AGC_TARGET_DBFS} dBFS, pause gate -{GATE_DEPTH_DB} dB, limiter {CALL_LIMIT_CEILING}"
+	));
+	log_line("capture stream started (cpal)");
+
+	while !stop.load(Ordering::Relaxed) {
+		if preferred_device.lock().unwrap().as_ref() != session_device.as_ref() {
+			log_line("capture: device switch requested, reopening");
+			break;
+		}
+		if force_reopen.swap(false, Ordering::Relaxed) {
+			log_line("capture: default device changed, reopening");
+			break;
+		}
+		match rx.recv_timeout(Duration::from_millis(200)) {
+			Ok(scratch) => {
+				let muted = is_muted.load(Ordering::Relaxed);
+				dsp.process(&scratch, muted, socket_out, target_addr, None);
+				// Drain what piled up behind this block, as the WASAPI
+				// session drains every waiting packet per event, but
+				// stay responsive to a device switch.
+				for _ in 0..64 {
+					match rx.try_recv() {
+						Ok(scratch) => {
+							let muted = is_muted.load(Ordering::Relaxed);
+							dsp.process(&scratch, muted, socket_out, target_addr, None);
+						}
+						Err(_) => break,
+					}
+				}
+			}
+			Err(mpsc::RecvTimeoutError::Timeout) => {}
+			Err(mpsc::RecvTimeoutError::Disconnected) => {
+				return Err(crate::error::err!("capture stream closed"));
+			}
+		}
+	}
+
+	drop(stream);
+	log_line("capture session exiting (stop set)");
+	Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_render_session(
+	stop: &AtomicBool,
+	frame_rx: &mpsc::Receiver<Incoming>,
+	played: &Arc<AtomicU64>,
+	starved: &Arc<AtomicU64>,
+	accum_len: &Arc<AtomicUsize>,
+	preferred_device: &Mutex<Option<String>>,
+	force_reopen: &AtomicBool,
+) -> crate::error::Result<()> {
+	use rodio::cpal::traits::{DeviceTrait, StreamTrait};
+
+	let session_device = preferred_device.lock().unwrap().clone();
+	force_reopen.store(false, Ordering::Relaxed);
+	// The same resolver the sound player uses; its Linux twin lists cpal
+	// devices, so the stored preferred name means the same thing here.
+	let device = crate::audio::devices::resolve_output_device(session_device.as_deref())
+		.ok_or_else(|| crate::error::err!("no output device"))?;
+	let supported = device.default_output_config()?;
+	let config = supported.config();
+	let sample_rate: u32 = config.sample_rate;
+	let channels: u16 = config.channels;
+	let format = supported.sample_format();
+
+	let (block_tx, block_rx) = mpsc::sync_channel::<Vec<f32>>(16);
+	let stream = match format {
+		rodio::cpal::SampleFormat::F32 => build_cpal_output::<f32>(&device, &config, |s| s, block_rx),
+		rodio::cpal::SampleFormat::I16 => build_cpal_output::<i16>(
+			&device,
+			&config,
+			|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16,
+			block_rx,
+		),
+		rodio::cpal::SampleFormat::U16 => build_cpal_output::<u16>(
+			&device,
+			&config,
+			|s| ((s.clamp(-1.0, 1.0) * 0.5 + 0.5) * 65535.0) as u16,
+			block_rx,
+		),
+		rodio::cpal::SampleFormat::I32 => build_cpal_output::<i32>(
+			&device,
+			&config,
+			|s| (s.clamp(-1.0, 1.0) * 2147483647.0) as i32,
+			block_rx,
+		),
+		other => return Err(crate::error::err!("unsupported render sample format {other:?}")),
+	}?;
+	stream.play()?;
+	log_line("render stream started (cpal)");
+
+	let mut dsp = RenderDsp::new(sample_rate, channels, played.clone(), starved.clone(), accum_len.clone());
+	// 10 ms of device-rate audio per block, the size the WASAPI event loop
+	// typically filled per event.
+	let block_len = (sample_rate as usize / 100).max(1) * channels as usize;
+	let mut scratch: Vec<f32> = vec![0.0; block_len];
+
+	while !stop.load(Ordering::Relaxed) {
+		if preferred_device.lock().unwrap().as_ref() != session_device.as_ref() {
+			log_line("render: device switch requested, reopening");
+			break;
+		}
+		if force_reopen.swap(false, Ordering::Relaxed) {
+			log_line("render: default device changed, reopening");
+			break;
+		}
+		dsp.process(&mut scratch, frame_rx);
+		let block = std::mem::replace(&mut scratch, vec![0.0; block_len]);
+		// The echo reference on Linux is what this render plays; the
+		// echo session downsamples the tap into EchoReference.
+		if let Some(tx) = ECHO_TAP.lock().unwrap().as_ref() {
+			let _ = tx.try_send((sample_rate, channels, block.clone()));
+		}
+		// Hand the block to the callback, waiting while the channel is
+		// full: that waiting is what paces this loop to real time, so
+		// the playout is pulled at the rate it is heard.
+		let mut block = block;
+		loop {
+			match block_tx.try_send(block) {
+				Ok(()) => break,
+				Err(mpsc::TrySendError::Full(returned)) => {
+					block = returned;
+					if stop.load(Ordering::Relaxed)
+						|| preferred_device.lock().unwrap().as_ref() != session_device.as_ref()
+						|| force_reopen.load(Ordering::Relaxed)
+					{
+						break;
+					}
+					std::thread::sleep(Duration::from_millis(2));
+				}
+				Err(mpsc::TrySendError::Disconnected(_)) => {
+					return Err(crate::error::err!("render stream closed"));
+				}
+			}
+		}
+	}
+
+	drop(stream);
+	log_line("render session exiting (stop set)");
+	Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_echo_reference_session(
+	stop: &AtomicBool,
+	preferred_device: &Mutex<Option<String>>,
+	force_reopen: &AtomicBool,
+	echo_reference: &Mutex<EchoReference>,
+) -> crate::error::Result<()> {
+	let session_device = preferred_device.lock().unwrap().clone();
+	force_reopen.store(false, Ordering::Relaxed);
+	let (tx, rx) = mpsc::sync_channel::<EchoTapBlock>(32);
+	*ECHO_TAP.lock().unwrap() = Some(tx);
+	let _tap_guard = EchoTapGuard;
+	log_line("echo reference started (fed by our own render, no system loopback on Linux)");
+
+	let mut downsampler: Option<Downsampler> = None;
+	let mut tapped_format: Option<(u32, u16)> = None;
+	let mut resampled: Vec<f32> = Vec::new();
+
+	while !stop.load(Ordering::Relaxed) {
+		if preferred_device.lock().unwrap().as_ref() != session_device.as_ref() {
+			log_line("echo reference: device switch requested, reopening");
+			break;
+		}
+		if force_reopen.swap(false, Ordering::Relaxed) {
+			log_line("echo reference: default device changed, reopening");
+			break;
+		}
+		match rx.recv_timeout(Duration::from_millis(200)) {
+			Ok((rate, channels, samples)) => {
+				if tapped_format != Some((rate, channels)) {
+					tapped_format = Some((rate, channels));
+					downsampler = Some(Downsampler::new(rate, channels));
+				}
+				if let Some(downsampler) = downsampler.as_mut() {
+					resampled.clear();
+					downsampler.process(&samples, &mut resampled);
+					echo_reference.lock().unwrap().push(&resampled);
+				}
+			}
+			Err(mpsc::RecvTimeoutError::Timeout) => {}
+			Err(mpsc::RecvTimeoutError::Disconnected) => break,
+		}
+	}
+
+	log_line("echo reference session exiting");
+	Ok(())
+}
+
 fn note_discontinuity(stream: &str) {
 	static COUNT: AtomicU64 = AtomicU64::new(0);
 	let n = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
@@ -1482,6 +1848,7 @@ pub fn start_audio_streams(
 
 	crate::util::spawn_named("call audio reader", move || {
 		let _ = socket_read.set_read_timeout(Some(Duration::from_millis(200)));
+		#[cfg(target_os = "windows")]
 		disable_udp_connreset(&socket_read);
 		let mut buf = vec![0u8; 65536];
 		while !reader_stop_thread.load(Ordering::Relaxed) {
