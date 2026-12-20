@@ -2952,7 +2952,7 @@ pub fn bind_input_handlers(
 		} else if open_focus.as_deref() == Some(crate::ui::dialogs::settings_dialog::FOCUS_TRANSCRIPTION) {
 			settings_parts_open.transcription_check.set_focus();
 		} else if open_focus.as_deref() == Some(crate::ui::dialogs::settings_dialog::FOCUS_APP_LOCK) {
-			settings_parts_open.app_lock_password_field.set_focus();
+			settings_parts_open.app_lock_check.set_focus();
 		}
 		autostart_check.set_value(crate::platform::autostart::is_enabled());
 		crate::ui::show_modal_again(&settings_dialog);
