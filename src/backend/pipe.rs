@@ -52,6 +52,11 @@ fn is(e: &windows::core::Error, code: windows::Win32::Foundation::WIN32_ERROR) -
 	e.code() == code.to_hresult()
 }
 
+/// What the backend's `-pipe` argument takes: the pipe's bare name.
+pub(crate) fn server_address(name: &str) -> String {
+	name.to_string()
+}
+
 pub(crate) struct PipeStream {
 	pipe: Arc<OwnedHandle>,
 	event: OwnedHandle,

@@ -151,6 +151,7 @@ pub(crate) fn hide_main_window(frame: &wxdragon::prelude::Frame) {
 	release_foreground(hwnd);
 }
 
+#[cfg(target_os = "windows")]
 fn release_foreground(hwnd: windows::Win32::Foundation::HWND) {
 	use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetShellWindow, SetForegroundWindow};
 	unsafe {
@@ -160,9 +161,12 @@ fn release_foreground(hwnd: windows::Win32::Foundation::HWND) {
 	}
 }
 
+#[cfg(target_os = "windows")]
 const FRAME_SUBCLASS_ID: usize = 0x6672_616d;
+#[cfg(target_os = "windows")]
 const WM_RELEASE_FOREGROUND: u32 = 0x8000 + 0x3a71;
 
+#[cfg(target_os = "windows")]
 unsafe extern "system" fn hidden_frame_subclass_proc(
 	hwnd: windows::Win32::Foundation::HWND,
 	msg: u32,
@@ -262,6 +266,7 @@ pub(crate) fn refresh_nav_unread_labels(s: &AppState, parts: &WindowParts) {
 /// expose, so that frame is found as the window on this thread that owns icon
 /// 99. Re-run after every (re)install: a removed and re-added icon starts over
 /// at version 0.
+#[cfg(target_os = "windows")]
 pub(crate) fn enable_keyboard_select() {
 	use windows::{
 		Win32::{
@@ -301,26 +306,34 @@ pub(crate) fn enable_keyboard_select() {
 	}
 }
 
+#[cfg(target_os = "windows")]
 thread_local! {
 	static ON_SELECT: std::cell::RefCell<Option<Box<dyn Fn()>>> = std::cell::RefCell::new(None);
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn set_on_select(f: impl Fn() + 'static) {
 	ON_SELECT.with(|cell| *cell.borrow_mut() = Some(Box::new(f)));
 }
 
+#[cfg(target_os = "windows")]
 thread_local! {
 	static ON_TASKBAR_CREATED: std::cell::RefCell<Option<Box<dyn Fn() -> bool>>> = std::cell::RefCell::new(None);
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn set_on_taskbar_created(f: impl Fn() -> bool + 'static) {
 	ON_TASKBAR_CREATED.with(|cell| *cell.borrow_mut() = Some(Box::new(f)));
 }
 
+#[cfg(target_os = "windows")]
 const WX_TRAY_ICON_ID: u32 = 99;
+#[cfg(target_os = "windows")]
 const TRAY_SUBCLASS_ID: usize = 0x7472_6179;
+#[cfg(target_os = "windows")]
 const NIN_KEYSELECT: isize = 0x0401;
 
+#[cfg(target_os = "windows")]
 unsafe extern "system" fn tray_subclass_proc(
 	hwnd: windows::Win32::Foundation::HWND,
 	msg: u32,

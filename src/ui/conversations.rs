@@ -875,8 +875,7 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	conv_sizer.add(&messages_list, 1, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right, 10);
 
 	let messages_select_list =
-		crate::ui::message_list::MessageList::new(&conversation_panel, crate::i18n::tr("Select messages"));
-	messages_select_list.set_checkable(true);
+		crate::ui::message_list::MessageList::new_checkable(&conversation_panel, crate::i18n::tr("Select messages"));
 	messages_select_list.set_font(&theme::Fonts::body());
 	skip_best_size(&messages_select_list);
 	theme::style_chat_area(&messages_select_list);

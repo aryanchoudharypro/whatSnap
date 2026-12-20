@@ -1,5 +1,6 @@
-//! Giving memory back to Windows once something big is closed.
+//! Giving memory back to the system once something big is closed.
 
+#[cfg(target_os = "windows")]
 use windows::Win32::System::{
 	Memory::{GetProcessHeaps, HEAP_FLAGS, HeapCompact, SETPROCESSWORKINGSETSIZEEX_FLAGS, SetProcessWorkingSetSizeEx},
 	Threading::GetCurrentProcess,
@@ -10,6 +11,11 @@ use windows::Win32::System::{
 /// isn't touching leave its working set, which is the memory Task Manager
 /// shows. Nothing in use is lost; a page needed again is simply read back.
 pub(crate) fn give_back_memory() {
+	#[cfg(not(target_os = "windows"))]
+	unsafe {
+		libc::malloc_trim(0);
+	}
+	#[cfg(target_os = "windows")]
 	unsafe {
 		let mut heaps = [Default::default(); 64];
 		let count = GetProcessHeaps(&mut heaps) as usize;

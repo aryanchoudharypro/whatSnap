@@ -42,6 +42,10 @@ minijinja = { version = "3.0.0", default-features = false, features = ["macros"]
 # Writes a pasted screenshot out as a PNG to send (see ui_commands/clipboard_image.rs).
 flate2 = "1.1.10"
 
+[target.'cfg(not(windows))'.dependencies]
+libc = "0.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+
 [target.'cfg(windows)'.dependencies]
 # The async result type of the WinRT calls in platform/windows_hello.rs.
 windows-future = "0.101.0"

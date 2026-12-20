@@ -86,9 +86,15 @@ pub fn finish() -> ! {
 /// hang. The backend's kill-on-close job and the single-instance mutex are
 /// released by Windows as the process goes.
 pub fn end_process() -> ! {
-	use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+	#[cfg(target_os = "windows")]
 	unsafe {
+		use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
 		let _ = TerminateProcess(GetCurrentProcess(), 0);
 	}
+	#[cfg(not(target_os = "windows"))]
+	unsafe {
+		libc::_exit(0);
+	}
+	#[cfg(target_os = "windows")]
 	std::process::exit(0)
 }

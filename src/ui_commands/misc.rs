@@ -134,7 +134,7 @@ pub(crate) fn activate_window(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 	// needs the foreground, which the notification click or the launch that
 	// handed off to us allowed.
 	#[cfg(target_os = "windows")]
-	crate::platform::focus::bring_to_front(windows::Win32::Foundation::HWND(parts.frame.get_handle().cast()));
+	crate::platform::focus::bring_to_front(crate::platform::native::HWND(parts.frame.get_handle().cast()));
 	handle_ui_command(UiCommand::SetPresence(true), state, parts);
 }
 

@@ -1,5 +1,6 @@
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
 use std::{
-	os::windows::process::CommandExt,
 	path::PathBuf,
 	process::{Child, Command, Stdio},
 	sync::{
@@ -10,8 +11,10 @@ use std::{
 	time::{Duration, Instant},
 };
 
+#[cfg(target_os = "windows")]
 use crate::backend::job::KillOnCloseJob;
 
+#[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Running at least this long counts as healthy and resets the backoff, so
 /// a crash after hours of use restarts immediately while a crash loop at
@@ -24,6 +27,7 @@ pub struct BackendProcess {
 	dir: PathBuf,
 	pipe_name: String,
 	verbose_logging: bool,
+	#[cfg(target_os = "windows")]
 	job: Option<KillOnCloseJob>,
 	child: Mutex<Option<Child>>,
 	pid: AtomicU32,
@@ -39,6 +43,7 @@ impl BackendProcess {
 			dir,
 			pipe_name,
 			verbose_logging,
+			#[cfg(target_os = "windows")]
 			job: KillOnCloseJob::new().ok(),
 			child: Mutex::new(None),
 			pid: AtomicU32::new(0),
@@ -68,18 +73,20 @@ impl BackendProcess {
 			.unwrap_or_else(|_| Stdio::null());
 
 		let mut cmd = Command::new(&self.exe);
-		cmd.arg("-pipe").arg(&self.pipe_name);
+		cmd.arg("-pipe").arg(crate::backend::pipe::server_address(&self.pipe_name));
 		if self.verbose_logging {
 			cmd.arg("-verbose-logging");
 		}
+		#[cfg(target_os = "windows")]
+		cmd.creation_flags(CREATE_NO_WINDOW);
 		let child = cmd
 			.current_dir(&self.dir)
 			.stdout(Stdio::null())
 			.stderr(stderr_file)
-			.creation_flags(CREATE_NO_WINDOW)
 			.spawn()
 			.map_err(|e| log(&format!("Failed to start backend: {e}")))
 			.ok()?;
+		#[cfg(target_os = "windows")]
 		if let Some(job) = &self.job {
 			let _ = job.assign(&child);
 		}
@@ -194,7 +201,10 @@ mod tests {
 	/// `where.exe` rejects our -db/-pipe arguments and exits at once, which
 	/// is exactly what a backend crashing on startup looks like.
 	fn crashing_backend() -> BackendProcess {
+		#[cfg(target_os = "windows")]
 		let exe = PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32").join("where.exe");
+		#[cfg(not(target_os = "windows"))]
+		let exe = PathBuf::from("/bin/false");
 		BackendProcess::start(exe, std::env::temp_dir(), "unused".into(), false)
 	}
 

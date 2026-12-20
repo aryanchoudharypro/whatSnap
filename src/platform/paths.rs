@@ -6,6 +6,16 @@ pub fn app_data_dir() -> PathBuf {
 	dir
 }
 
+#[cfg(not(target_os = "windows"))]
+fn local_app_data_base() -> PathBuf {
+	std::env::var_os("XDG_DATA_HOME")
+		.map(PathBuf::from)
+		.filter(|dir| dir.is_absolute())
+		.or_else(|| std::env::home_dir().map(|home| home.join(".local").join("share")))
+		.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+#[cfg(target_os = "windows")]
 fn local_app_data_base() -> PathBuf {
 	std::env::var_os("LOCALAPPDATA")
 		.map(PathBuf::from)

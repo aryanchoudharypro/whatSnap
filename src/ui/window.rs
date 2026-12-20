@@ -4638,11 +4638,7 @@ pub fn bind_input_handlers(
 				});
 			}
 			Err(problem) => {
-				unsafe {
-					let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-						windows::Win32::UI::WindowsAndMessaging::MB_OK,
-					);
-				}
+				crate::platform::native::beep(crate::platform::native::Beep::Default);
 				MessageDialog::builder(&poll_dlg, problem, crate::i18n::tr("Poll"))
 					.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
 					.build()
@@ -4672,12 +4668,8 @@ pub fn bind_input_handlers(
 		let surname = surname_field.get_value().trim().to_string();
 		let phone = phone_field.get_value();
 		if name.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MB_OK,
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(dlg.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Default);
+			let owner = crate::platform::native::HWND(dlg.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(&dlg, crate::i18n::tr("Name is required."), crate::i18n::tr("Error"))
 					.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
@@ -4689,12 +4681,8 @@ pub fn bind_input_handlers(
 		}
 		let clean_phone: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
 		if clean_phone.len() < 7 {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MB_OK,
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(dlg.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Default);
+			let owner = crate::platform::native::HWND(dlg.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&dlg,
@@ -4737,12 +4725,8 @@ pub fn bind_input_handlers(
 	parts.new_group_dialog.ok_btn.on_click(move |_| {
 		let name = name_ctrl.get_value().trim().to_string();
 		if name.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(group_dialog.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(group_dialog.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&group_dialog,
@@ -4790,12 +4774,8 @@ pub fn bind_input_handlers(
 			}
 		}
 		if unique_participants.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(group_dialog.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(group_dialog.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&group_dialog,
@@ -5020,12 +5000,8 @@ pub fn bind_input_handlers(
 		let participants: Vec<String> = ams.checked_jids.iter().cloned().collect();
 		drop(s);
 		if participants.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(add_members_dialog_ok.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(add_members_dialog_ok.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&add_members_dialog_ok,
@@ -5149,12 +5125,8 @@ pub fn bind_input_handlers(
 		let contact_jids: Vec<String> = acs.checked_jids.iter().cloned().collect();
 		drop(s);
 		if contact_jids.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(attach_contact_dialog_ok.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(attach_contact_dialog_ok.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&attach_contact_dialog_ok,
@@ -6794,11 +6766,7 @@ pub fn bind_input_handlers(
 						let in_channel =
 							state_clone.borrow().selected_chat.as_ref().is_some_and(|j| j.ends_with("@newsletter"));
 						if !msg.is_editable(now, in_channel) {
-							unsafe {
-								let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-									windows::Win32::UI::WindowsAndMessaging::MB_ICONHAND,
-								);
-							}
+							crate::platform::native::beep(crate::platform::native::Beep::Error);
 							let still_eligible_otherwise =
 								msg.from_me && !msg.is_deleted && !msg.is_voice() && msg.edit_text().is_some();
 							let reason = if still_eligible_otherwise {
@@ -7083,11 +7051,7 @@ pub fn bind_input_handlers(
 
 							if let Some(target_idx) = target {
 								msgs_list_play.set_selection(target_idx as u32, true);
-								unsafe {
-									let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-										windows::Win32::UI::WindowsAndMessaging::MB_OK,
-									);
-								}
+								crate::platform::native::beep(crate::platform::native::Beep::Default);
 							} else if !msg.quoted_id.is_empty() {
 								// Not loaded here: it may be further back in this
 								// chat, or in another one (a private reply quotes
@@ -7097,11 +7061,7 @@ pub fn bind_input_handlers(
 									quoted_id: msg.quoted_id.clone(),
 								});
 							} else {
-								unsafe {
-									let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-										windows::Win32::UI::WindowsAndMessaging::MB_ICONASTERISK,
-									);
-								}
+								crate::platform::native::beep(crate::platform::native::Beep::Info);
 							}
 						}
 					}
@@ -7153,11 +7113,7 @@ pub fn bind_input_handlers(
 						if now.duration_since(last_right_arrow.get()) < std::time::Duration::from_millis(600) {
 							last_right_arrow.set(now - std::time::Duration::from_secs(10));
 							msgs_list_play.set_selection(idx as u32, true);
-							unsafe {
-								let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-									windows::Win32::UI::WindowsAndMessaging::MB_OK,
-								);
-							}
+							crate::platform::native::beep(crate::platform::native::Beep::Default);
 						} else {
 							last_right_arrow.set(now);
 							let reply = match &s.display_items[idx] {
@@ -7474,11 +7430,7 @@ pub fn bind_input_handlers(
 						let in_channel =
 							state_play.borrow().selected_chat.as_ref().is_some_and(|j| j.ends_with("@newsletter"));
 						if !msg.is_editable(now, in_channel) {
-							unsafe {
-								let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-									windows::Win32::UI::WindowsAndMessaging::MB_ICONHAND,
-								);
-							}
+							crate::platform::native::beep(crate::platform::native::Beep::Error);
 							let still_eligible_otherwise =
 								msg.from_me && !msg.is_deleted && !msg.is_voice() && msg.edit_text().is_some();
 							let reason = if still_eligible_otherwise {

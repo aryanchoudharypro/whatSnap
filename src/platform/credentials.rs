@@ -63,15 +63,31 @@ mod imp {
 
 #[cfg(not(target_os = "windows"))]
 mod imp {
-	pub fn read(_target: &str) -> Option<String> {
-		None
+	use std::{io::Write, os::unix::fs::OpenOptionsExt, path::PathBuf};
+
+	/// A file only this user can read, beside the database key the backend
+	/// keeps the same way.
+	fn file(target: &str) -> PathBuf {
+		crate::platform::paths::app_data_dir().join(target.replace('/', "-"))
 	}
 
-	pub fn write(_target: &str, _secret: &str) -> Result<(), String> {
-		Err("Credential storage is only available on Windows".to_string())
+	pub fn read(target: &str) -> Option<String> {
+		std::fs::read_to_string(file(target)).ok().filter(|secret| !secret.is_empty())
 	}
 
-	pub fn delete(_target: &str) {}
+	pub fn write(target: &str, secret: &str) -> std::io::Result<()> {
+		let _ = std::fs::remove_file(file(target));
+		std::fs::OpenOptions::new()
+			.write(true)
+			.create_new(true)
+			.mode(0o600)
+			.open(file(target))?
+			.write_all(secret.as_bytes())
+	}
+
+	pub fn delete(target: &str) {
+		let _ = std::fs::remove_file(file(target));
+	}
 }
 
 /// The secret stored under `target`, if there is one.

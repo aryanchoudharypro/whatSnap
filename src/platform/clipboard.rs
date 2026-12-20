@@ -95,6 +95,21 @@ pub fn copy_files_to_clipboard(paths: &[String]) -> bool {
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn copy_files_to_clipboard(_paths: &[String]) -> bool {
-	false
+pub fn copy_files_to_clipboard(paths: &[String]) -> bool {
+	let existing: Vec<String> = paths.iter().filter(|p| std::path::Path::new(p).exists()).cloned().collect();
+	if existing.is_empty() {
+		return false;
+	}
+	let mut files = wxdragon::data_object::FileDataObject::new();
+	for path in &existing {
+		files.add_file(path);
+	}
+	let clipboard = wxdragon::prelude::Clipboard::get();
+	let copied = clipboard
+		.locker()
+		.is_some_and(|_locker| clipboard.set_data(&mut files));
+	if copied {
+		let _ = clipboard.flush();
+	}
+	copied
 }

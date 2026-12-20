@@ -247,7 +247,7 @@ pub(crate) fn scheduled_result(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowP
 				.show_modal();
 		}
 		None => {
-			let owner = windows::Win32::Foundation::HWND(parts.frame.get_handle());
+			let owner = crate::platform::native::HWND(parts.frame.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(&parts.frame, &message, crate::i18n::tr("Scheduled messages"))
 					.with_style(style)

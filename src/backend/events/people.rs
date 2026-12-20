@@ -18,12 +18,8 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						.and_then(|e| e.as_str())
 						.map(crate::i18n::translate_backend_message)
 						.unwrap_or_else(|| crate::i18n::tr("Unknown error").to_string());
-					unsafe {
-						let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-							windows::Win32::UI::WindowsAndMessaging::MB_OK,
-						);
-					}
-					let owner = windows::Win32::Foundation::HWND(parts.new_contact_dialog.dialog.get_handle());
+					crate::platform::native::beep(crate::platform::native::Beep::Default);
+					let owner = crate::platform::native::HWND(parts.new_contact_dialog.dialog.get_handle().cast());
 					crate::platform::focus::show_modal_and_refocus(owner, false, || {
 						MessageDialog::builder(&parts.new_contact_dialog.dialog, &err_msg, crate::i18n::tr("Error"))
 							.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
@@ -108,12 +104,8 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						.and_then(|e| e.as_str())
 						.map(crate::i18n::translate_backend_message)
 						.unwrap_or_else(|| crate::i18n::tr("Unknown error").to_string());
-					unsafe {
-						let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-							windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-						);
-					}
-					let owner = windows::Win32::Foundation::HWND(parts.new_group_dialog.dialog.get_handle());
+					crate::platform::native::beep(crate::platform::native::Beep::Warning);
+					let owner = crate::platform::native::HWND(parts.new_group_dialog.dialog.get_handle().cast());
 					crate::platform::focus::show_modal_and_refocus(owner, false, || {
 						MessageDialog::builder(&parts.new_group_dialog.dialog, &err_msg, crate::i18n::tr("Error"))
 							.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)

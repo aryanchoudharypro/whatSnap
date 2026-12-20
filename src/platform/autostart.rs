@@ -1,3 +1,4 @@
+#[cfg(target_os = "windows")]
 use windows::{
 	Win32::System::Registry::{
 		HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
@@ -6,7 +7,9 @@ use windows::{
 	core::PCWSTR,
 };
 
+#[cfg(target_os = "windows")]
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+#[cfg(target_os = "windows")]
 const VALUE_NAME: &str = "whaNTV";
 /// Carried by the Run entry so a start with Windows stays in the tray.
 const BACKGROUND_FLAG: &str = "--background";
@@ -45,10 +48,12 @@ pub fn refresh() {
 	}
 }
 
+#[cfg(target_os = "windows")]
 fn wide(s: &str) -> Vec<u16> {
 	s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+#[cfg(target_os = "windows")]
 pub fn is_enabled() -> bool {
 	let key_name = wide(RUN_KEY);
 	let value_name = wide(VALUE_NAME);
@@ -63,6 +68,7 @@ pub fn is_enabled() -> bool {
 	}
 }
 
+#[cfg(target_os = "windows")]
 pub fn set_enabled(enabled: bool) -> bool {
 	let key_name = wide(RUN_KEY);
 	let value_name = wide(VALUE_NAME);
@@ -99,5 +105,61 @@ pub fn set_enabled(enabled: bool) -> bool {
 
 		let _ = RegCloseKey(hkey);
 		ok
+	}
+}
+
+/// The desktop's own list of programs to start at sign-in.
+#[cfg(not(target_os = "windows"))]
+fn desktop_entry() -> Option<std::path::PathBuf> {
+	std::env::var_os("XDG_CONFIG_HOME")
+		.map(std::path::PathBuf::from)
+		.filter(|dir| dir.is_absolute())
+		.or_else(|| std::env::home_dir().map(|home| home.join(".config")))
+		.map(|dir| dir.join("autostart").join("whatsnap.desktop"))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn is_enabled() -> bool {
+	desktop_entry().is_some_and(|path| path.is_file())
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn set_enabled(enabled: bool) -> bool {
+	let Some(path) = desktop_entry() else { return false };
+	if !enabled {
+		return std::fs::remove_file(&path).is_ok() || !path.exists();
+	}
+	let Ok(exe) = std::env::current_exe() else { return false };
+	let entry = format!(
+		"[Desktop Entry]\nType=Application\nName=whatSnap\nIcon=whatsnap\nExec={} {BACKGROUND_FLAG}\n",
+		exec_quoted(&exe.to_string_lossy())
+	);
+	path.parent().is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()) && std::fs::write(&path, entry).is_ok()
+}
+
+/// `path` as one argument of an Exec line: quoted, with the quoted characters
+/// escaped for the Exec line and once more for the desktop file, and `%`
+/// doubled so it isn't read as a field code.
+#[cfg(not(target_os = "windows"))]
+fn exec_quoted(path: &str) -> String {
+	let mut out = String::from("\"");
+	for c in path.chars() {
+		match c {
+			'\\' => out.push_str("\\\\\\\\"),
+			'"' | '`' | '$' => out.extend(["\\\\", c.encode_utf8(&mut [0; 4])]),
+			'%' => out.push_str("%%"),
+			_ => out.push(c),
+		}
+	}
+	out.push('"');
+	out
+}
+
+#[cfg(all(test, not(target_os = "windows")))]
+mod tests {
+	#[test]
+	fn exec_lines_keep_odd_paths_whole() {
+		assert_eq!(super::exec_quoted("/opt/what snap/100%"), r#""/opt/what snap/100%%""#);
+		assert_eq!(super::exec_quoted(r"/a$b\c"), r#""/a\\$b\\\\c""#);
 	}
 }

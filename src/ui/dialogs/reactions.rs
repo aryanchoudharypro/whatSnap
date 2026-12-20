@@ -866,7 +866,7 @@ pub fn show_reaction_panel(
 		}
 	}
 
-	let owner = windows::Win32::Foundation::HWND(parent.get_handle().cast());
+	let owner = crate::platform::native::HWND(parent.get_handle().cast());
 	crate::platform::focus::show_modal_and_refocus(owner, false, || dialog.show_modal());
 	if let Some(timer) = search_timer_opt {
 		timer.stop();
@@ -968,7 +968,7 @@ pub fn show_emoji_picker_dialog(parent: &impl WxWidget, title: &str, current: &s
 	keys::escape_cancels_anywhere(dialog);
 
 	search_field.set_focus();
-	let owner = windows::Win32::Foundation::HWND(parent.get_handle().cast());
+	let owner = crate::platform::native::HWND(parent.get_handle().cast());
 	crate::platform::focus::show_modal_and_refocus(owner, false, || dialog.show_modal());
 	search_timer.stop();
 	guard_enter_release();
@@ -1217,7 +1217,7 @@ pub fn show_quick_presets_dialog(parent: &impl WxWidget, presets: &[String]) -> 
 	keys::escape_cancels_anywhere(dialog);
 
 	list.set_focus();
-	let owner = windows::Win32::Foundation::HWND(parent.get_handle().cast());
+	let owner = crate::platform::native::HWND(parent.get_handle().cast());
 	crate::platform::focus::show_modal_and_refocus(owner, false, || dialog.show_modal());
 	let out = saved.borrow_mut().take();
 	dialog.destroy();

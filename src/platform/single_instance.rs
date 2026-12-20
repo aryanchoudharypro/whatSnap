@@ -1,10 +1,9 @@
-#![cfg(target_os = "windows")]
-
 use std::{
 	io::{Read, Write},
 	sync::Mutex,
 };
 
+#[cfg(target_os = "windows")]
 use windows::{
 	Win32::{
 		Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE},
@@ -16,13 +15,19 @@ use windows::{
 
 use crate::backend::pipe::{PipeListener, PipeStream};
 
+#[cfg(target_os = "windows")]
 const MUTEX_NAME: windows::core::PCWSTR = w!("whaNTV-SingleInstance-9f3b2e7a-4c1d-4e2a-b6a0-mutex");
 const ACTIVATE_PIPE_NAME: &str = "whantv-activate-9f3b2e7a";
 
 pub struct InstanceLock {
+	#[cfg(target_os = "windows")]
 	handle: HANDLE,
+	/// Locked for as long as it's open.
+	#[cfg(not(target_os = "windows"))]
+	_file: Option<std::fs::File>,
 }
 
+#[cfg(target_os = "windows")]
 impl Drop for InstanceLock {
 	fn drop(&mut self) {
 		unsafe {
@@ -60,6 +65,14 @@ pub fn wait_for_previous_instance(mut args: impl Iterator<Item = String>) {
 	if pid == 0 || pid == std::process::id() {
 		return;
 	}
+	#[cfg(not(target_os = "windows"))]
+	for _ in 0..200 {
+		if !std::path::Path::new(&format!("/proc/{pid}")).exists() {
+			return;
+		}
+		std::thread::sleep(std::time::Duration::from_millis(100));
+	}
+	#[cfg(target_os = "windows")]
 	unsafe {
 		if let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
 			let _ = WaitForSingleObject(handle, 20_000);
@@ -92,29 +105,42 @@ impl LaunchRequest {
 	}
 }
 
-/// Whether another copy already holds the single-instance mutex.
-pub fn is_running() -> bool {
-	let Ok(handle) = (unsafe { CreateMutexW(None, false, MUTEX_NAME) }) else {
-		return false;
+/// Takes the single-instance lock, or returns None when another copy has it.
+#[cfg(target_os = "windows")]
+fn try_lock() -> Option<InstanceLock> {
+	let Ok(handle) = (unsafe { CreateMutexW(None, true, MUTEX_NAME) }) else {
+		return Some(InstanceLock { handle: HANDLE::default() });
 	};
-	let exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+	if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
+		return Some(InstanceLock { handle });
+	}
 	unsafe {
 		let _ = CloseHandle(handle);
 	}
-	exists
+	None
+}
+
+#[cfg(not(target_os = "windows"))]
+fn try_lock() -> Option<InstanceLock> {
+	let Ok(file) = std::fs::File::create(crate::backend::pipe::server_address("whatsnap.lock")) else {
+		return Some(InstanceLock { _file: None });
+	};
+	match file.try_lock() {
+		Err(std::fs::TryLockError::WouldBlock) => None,
+		_ => Some(InstanceLock { _file: Some(file) }),
+	}
+}
+
+/// Whether another copy already holds the single-instance lock.
+pub fn is_running() -> bool {
+	try_lock().is_none()
 }
 
 pub fn acquire_or_activate_existing(request: Option<&LaunchRequest>) -> Option<InstanceLock> {
 	let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
 	loop {
-		let Ok(handle) = (unsafe { CreateMutexW(None, true, MUTEX_NAME) }) else {
-			return Some(InstanceLock { handle: HANDLE::default() });
-		};
-		if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
-			return Some(InstanceLock { handle });
-		}
-		unsafe {
-			let _ = CloseHandle(handle);
+		if let Some(lock) = try_lock() {
+			return Some(lock);
 		}
 		match request_activate(request) {
 			Activation::Done => return None,
@@ -131,13 +157,14 @@ pub fn acquire_or_activate_existing(request: Option<&LaunchRequest>) -> Option<I
 
 fn show_unreachable_message() {
 	crate::i18n::set_language(crate::settings::Settings::load().language);
-	let text: Vec<u16> = crate::i18n::tr(
+	let text = crate::i18n::tr(
 		"whatSnap is already running, but this copy can't reach it. It may have been started as administrator. Close whatSnap in Task Manager, then start it again.",
-	)
-	.encode_utf16()
-	.chain(std::iter::once(0))
-	.collect();
+	);
+	#[cfg(not(target_os = "windows"))]
+	eprintln!("{text}");
+	#[cfg(target_os = "windows")]
 	unsafe {
+		let text: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
 		MessageBoxW(None, windows::core::PCWSTR(text.as_ptr()), w!("whatSnap"), MB_OK | MB_ICONWARNING);
 	}
 }
@@ -159,6 +186,7 @@ fn request_activate(request: Option<&LaunchRequest>) -> Activation {
 			// the foreground on. The pipe names the copy that answers, which a
 			// window title can't do reliably: the main window may not exist
 			// yet, and other windows share the title.
+			#[cfg(target_os = "windows")]
 			if let Some(pid) = stream.server_pid() {
 				unsafe {
 					let _ = AllowSetForegroundWindow(pid);

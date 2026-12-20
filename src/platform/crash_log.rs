@@ -1,8 +1,8 @@
-use std::{
-	io::Write,
-	sync::atomic::{AtomicU32, Ordering},
-};
+use std::io::Write;
+#[cfg(target_os = "windows")]
+use std::sync::atomic::{AtomicU32, Ordering};
 
+#[cfg(target_os = "windows")]
 use windows::{
 	Win32::{
 		Foundation::HMODULE,
@@ -24,15 +24,19 @@ use crate::platform::paths;
 
 pub(crate) fn install() {
 	std::panic::set_hook(Box::new(|info| append("panic.log", &format!("{info}"))));
+	#[cfg(target_os = "windows")]
 	unsafe {
 		SetUnhandledExceptionFilter(Some(on_native_crash));
 		AddVectoredExceptionHandler(1, Some(on_fault_raised));
 	}
 }
 
+#[cfg(target_os = "windows")]
 const FATAL_CODES: [u32; 5] = [0xC000_0005, 0xC000_001D, 0xC000_00FD, 0xC000_0374, 0xC000_0409];
+#[cfg(target_os = "windows")]
 static RAISED: AtomicU32 = AtomicU32::new(0);
 
+#[cfg(target_os = "windows")]
 unsafe extern "system" fn on_fault_raised(info: *mut EXCEPTION_POINTERS) -> i32 {
 	if let Some(record) = unsafe { info.as_ref().and_then(|info| info.ExceptionRecord.as_ref()) } {
 		let code = record.ExceptionCode.0 as u32;
@@ -58,6 +62,7 @@ named stack:
 	EXCEPTION_CONTINUE_SEARCH
 }
 
+#[cfg(target_os = "windows")]
 fn stack() -> String {
 	let mut frames = [std::ptr::null_mut(); 32];
 	let count = unsafe { RtlCaptureStackBackTrace(0, &mut frames, None) } as usize;
@@ -67,6 +72,7 @@ fn stack() -> String {
 /// The same stack with function names and source lines, read from the .pdb
 /// beside the exe: a build of your own has one, so its crashes name the code.
 /// A copy without it gets addresses only, which the raw stack above already has.
+#[cfg(target_os = "windows")]
 fn named_stack() -> String {
 	let trace = std::backtrace::Backtrace::force_capture().to_string();
 	// The frames of the handler and the exception dispatch come first and say
@@ -77,6 +83,7 @@ fn named_stack() -> String {
 	)
 }
 
+#[cfg(target_os = "windows")]
 fn describe(address: usize) -> String {
 	match module_of(address) {
 		Some((name, base)) => format!("{name}+{:#x}", address - base),
@@ -98,6 +105,7 @@ fn append(file: &str, what: &str) {
 	}
 }
 
+#[cfg(target_os = "windows")]
 unsafe extern "system" fn on_native_crash(info: *const EXCEPTION_POINTERS) -> i32 {
 	let record = unsafe { info.as_ref().and_then(|info| info.ExceptionRecord.as_ref()) };
 	if let Some(record) = record {
@@ -108,6 +116,7 @@ unsafe extern "system" fn on_native_crash(info: *const EXCEPTION_POINTERS) -> i3
 	EXCEPTION_CONTINUE_SEARCH
 }
 
+#[cfg(target_os = "windows")]
 fn module_of(address: usize) -> Option<(String, usize)> {
 	unsafe {
 		let mut module = HMODULE::default();
@@ -125,7 +134,7 @@ fn module_of(address: usize) -> Option<(String, usize)> {
 	}
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "windows"))]
 mod tests {
 	#[test]
 	fn the_named_stack_names_the_code() {

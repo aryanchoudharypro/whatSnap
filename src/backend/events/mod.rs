@@ -244,11 +244,7 @@ pub(crate) fn process_websocket_message(raw: String, state: &Rc<RefCell<AppState
 						let mut s = state.borrow_mut();
 						s.search_target_id = None;
 						s.search_target_text = None;
-						unsafe {
-							let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-								windows::Win32::UI::WindowsAndMessaging::MB_ICONASTERISK,
-							);
-						}
+						crate::platform::native::beep(crate::platform::native::Beep::Info);
 						return;
 					}
 					if !page.load_more {
