@@ -179,6 +179,9 @@ pub struct SettingsDialogParts {
 	pub call_ringtone_check: CheckBox,
 	pub call_ringtone_picker: SoundPicker,
 	pub group_call_ringtone_picker: SoundPicker,
+	pub call_waiting_notifications_check: CheckBox,
+	pub call_waiting_tone_check: CheckBox,
+	pub call_waiting_quiet_repeats_check: CheckBox,
 	pub follow_dnd_check: CheckBox,
 	pub read_aloud_combo: ComboBox,
 
@@ -1030,6 +1033,20 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 	let group_call_ringtone_picker = sound_picker("Group call ringtone", "Group Call Ringtone", Kind::Ringtone);
 
 	section_divider(&notifications_panel, &notifications_sizer);
+	section_header(&notifications_panel, &notifications_sizer, "Call Waiting");
+	let call_waiting_notifications_check =
+		notify_switch("Call waiting notifications: show a notification when someone calls while you're on a call");
+	let call_waiting_tone_check = notify_switch("Call waiting sound: play the call waiting tone");
+	let call_waiting_quiet_repeats_check = notify_switch(
+		"Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call",
+	);
+	setting_note(
+		&notifications_panel,
+		&notifications_sizer,
+		"Silenced calls still show in the call window, and missed ones are kept in the Calls tab.",
+	);
+
+	section_divider(&notifications_panel, &notifications_sizer);
 	section_header(&notifications_panel, &notifications_sizer, "Quiet Hours");
 	let follow_dnd_check =
 		notify_switch("No message sound while Windows Do Not Disturb, a full-screen game or a presentation is on");
@@ -1387,6 +1404,9 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		call_ringtone_check,
 		call_ringtone_picker,
 		group_call_ringtone_picker,
+		call_waiting_notifications_check,
+		call_waiting_tone_check,
+		call_waiting_quiet_repeats_check,
 		follow_dnd_check,
 		read_aloud_combo,
 		theme_combo,
@@ -1933,6 +1953,9 @@ impl SettingsDialogParts {
 		self.outgoing_sounds_check.set_value(settings.outgoing_sounds);
 		self.call_notifications_check.set_value(settings.call_notifications);
 		self.call_ringtone_check.set_value(settings.call_ringtone);
+		self.call_waiting_notifications_check.set_value(settings.call_waiting_notifications);
+		self.call_waiting_tone_check.set_value(settings.call_waiting_tone);
+		self.call_waiting_quiet_repeats_check.set_value(settings.call_waiting_quiet_repeats);
 		self.call_start_muted_check.set_value(settings.call_start_muted);
 		self.call_raw_audio_check.set_value(settings.call_raw_audio);
 		self.call_stereo_check.set_value(settings.call_stereo);
@@ -2172,6 +2195,9 @@ impl SettingsDialogParts {
 		settings.outgoing_sounds = self.outgoing_sounds_check.is_checked();
 		settings.call_notifications = self.call_notifications_check.is_checked();
 		settings.call_ringtone = self.call_ringtone_check.is_checked();
+		settings.call_waiting_notifications = self.call_waiting_notifications_check.is_checked();
+		settings.call_waiting_tone = self.call_waiting_tone_check.is_checked();
+		settings.call_waiting_quiet_repeats = self.call_waiting_quiet_repeats_check.is_checked();
 		settings.call_start_muted = self.call_start_muted_check.is_checked();
 		settings.call_raw_audio = self.call_raw_audio_check.is_checked();
 		settings.call_stereo = self.call_stereo_check.is_checked();

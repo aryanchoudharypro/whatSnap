@@ -675,7 +675,45 @@ pub(crate) fn clear_waiting_call(s: &mut AppState, parts: &WindowParts) {
 	crate::audio::stop_call_waiting_tone(s);
 	parts.call_parts.waiting_answer_btn.show(false);
 	parts.call_parts.waiting_decline_btn.show(false);
+	parts.call_parts.waiting_silence_btn.show(false);
+	parts.call_parts.waiting_silence_caller_btn.show(false);
 	parts.call_parts.frame.layout();
+	refresh_waiting_info(s, parts);
+}
+
+/// Rewrites the waiting call lines at the end of the call info box (adds,
+/// changes or removes them) and leaves the rest and the caret as they are.
+pub(crate) fn refresh_waiting_info(s: &AppState, parts: &WindowParts) {
+	let info = parts.call_parts.caller_info.get_value();
+	let marker = format!("\r\n{}", crate::i18n::tr_fmt("Call waiting: {}", &[&""]));
+	let base = info.find(&marker).map_or(info.as_str(), |at| &info[..at]);
+	let updated = s.call_info_with_waiting(base.to_string());
+	if updated != info {
+		let caret = parts.call_parts.caller_info.get_insertion_point();
+		parts.call_parts.caller_info.set_value(&updated);
+		parts.call_parts.caller_info.set_insertion_point(caret);
+	}
+}
+
+/// Quiets the waiting call (its tone stops, the caller still hears it ring);
+/// with `whole_caller`, also any more calls from them until this call ends.
+pub(crate) fn silence_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, whole_caller: bool) {
+	let mut s = state.borrow_mut();
+	let Some(waiting) = s.call_waiting.clone() else { return };
+	crate::backend::events::call_log(parts, &s, "silence waiting pressed", &waiting.id);
+	crate::audio::stop_call_waiting_tone(&mut s);
+	parts.call_parts.waiting_silence_btn.show(false);
+	let msg = if whole_caller {
+		s.silence_waiting_caller(&waiting.caller);
+		parts.call_parts.waiting_silence_caller_btn.show(false);
+		parts.call_parts.waiting_answer_btn.set_focus();
+		crate::i18n::tr_fmt("Calls from {} silenced until this call ends.", &[&waiting.name])
+	} else {
+		parts.call_parts.waiting_silence_caller_btn.set_focus();
+		crate::i18n::tr("Waiting call silenced.").to_string()
+	};
+	parts.call_parts.frame.layout();
+	announce_call(parts, &msg, Priority::High);
 }
 
 /// Ends the current call and answers the one waiting (WhatsApp's "End and
@@ -683,7 +721,7 @@ pub(crate) fn clear_waiting_call(s: &mut AppState, parts: &WindowParts) {
 /// incoming call marked to be answered at once.
 pub(crate) fn answer_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
 	let mut s = state.borrow_mut();
-	let Some((waiting_id, _)) = s.call_waiting.clone() else { return };
+	let Some(waiting_id) = s.call_waiting.as_ref().map(|w| w.id.clone()) else { return };
 	crate::backend::events::call_log(parts, &s, "end and answer pressed", &waiting_id);
 	let msg = serde_json::json!({
 		"action": "answer_waiting_call",
@@ -700,8 +738,12 @@ pub(crate) fn answer_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 /// Declines the waiting call and stays on the current one.
 pub(crate) fn decline_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
 	let mut s = state.borrow_mut();
-	let Some((waiting_id, _)) = s.call_waiting.clone() else { return };
+	let Some(waiting) = s.call_waiting.clone() else { return };
+	let waiting_id = waiting.id;
 	crate::backend::events::call_log(parts, &s, "decline waiting pressed", &waiting_id);
+	if s.settings.call_waiting_quiet_repeats {
+		s.silence_waiting_caller(&waiting.caller);
+	}
 	let msg = serde_json::json!({
 		"action": "decline_waiting_call",
 		"data": { "call_id": waiting_id }
@@ -988,6 +1030,7 @@ pub(crate) fn toggle_camera(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 		secs,
 		s.call_is_reconnecting,
 	);
+	let running_info = s.call_info_with_waiting(running_info);
 	parts.call_parts.caller_info.set_value(&running_info);
 	crate::calls::helpers::show_call_device_combos(&s, parts);
 	drop(s);

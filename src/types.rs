@@ -360,6 +360,8 @@ pub enum UiCommand {
 	RejectCall,
 	AnswerWaitingCall,
 	DeclineWaitingCall,
+	SilenceWaitingCall,
+	SilenceWaitingCaller,
 	CallHotkey(crate::calls::hotkeys::CallHotkey),
 	MuteCall,
 	LeaveCall,

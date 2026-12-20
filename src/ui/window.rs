@@ -2386,6 +2386,14 @@ pub fn bind_input_handlers(
 	parts.call_parts.waiting_decline_btn.on_click(move |_| {
 		let _ = tx_waiting_decline.send(UiCommand::DeclineWaitingCall);
 	});
+	let tx_waiting_silence = ui_tx.clone();
+	parts.call_parts.waiting_silence_btn.on_click(move |_| {
+		let _ = tx_waiting_silence.send(UiCommand::SilenceWaitingCall);
+	});
+	let tx_waiting_silence_caller = ui_tx.clone();
+	parts.call_parts.waiting_silence_caller_btn.on_click(move |_| {
+		let _ = tx_waiting_silence_caller.send(UiCommand::SilenceWaitingCaller);
+	});
 	let tx_callback = ui_tx.clone();
 	parts.call_parts.callback_btn.on_click(move |_| {
 		let _ = tx_callback.send(UiCommand::RedialCall);
@@ -2546,6 +2554,13 @@ pub fn bind_input_handlers(
 			let is_video = s.call_video.video_call || s.call_video.is_video || s.call_video.local_camera_on;
 			let is_group = s.call_participants.len() > 1 || s.call_video.peer_name.is_none();
 			let ad_hoc_group = s.call_video.ad_hoc_group;
+			let running_info = s.call_info_with_waiting(crate::calls::helpers::call_running_info_text(
+				direction,
+				is_video,
+				&peer_name,
+				secs,
+				is_reconnecting,
+			));
 			drop(s);
 
 			// The heading never carries the clock: the duration lives in the
@@ -2559,8 +2574,6 @@ pub fn bind_input_handlers(
 			});
 			call_status_label.set_label(status);
 
-			let running_info =
-				crate::calls::helpers::call_running_info_text(direction, is_video, &peer_name, secs, is_reconnecting);
 			// Rewriting the read-only box every second would reset a screen
 			// reader's caret while the user reads it, so refresh it only every
 			// 30 seconds and keep the caret where it was.

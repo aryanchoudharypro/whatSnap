@@ -10371,3 +10371,160 @@ msgstr ""
 
 msgid "Save the file as"
 msgstr ""
+
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 1 minute"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 8 hours"
+msgstr ""
+
+msgid "App Lock"
+msgstr ""
+
+msgid "App lock"
+msgstr ""
+
+msgid "App lock couldn't be turned on."
+msgstr ""
+
+msgid "App lock is on. Enter your password to use whatSnap."
+msgstr ""
+
+msgid "Call Waiting"
+msgstr ""
+
+msgid "Call waiting notifications: show a notification when someone calls while you're on a call"
+msgstr ""
+
+msgid "Call waiting sound: play the call waiting tone"
+msgstr ""
+
+msgid "Call waiting: {}"
+msgstr ""
+
+msgid "Calls from {} silenced until this call ends."
+msgstr ""
+
+msgid "Confirm password"
+msgstr ""
+
+msgid "Current password"
+msgstr ""
+
+msgid "Empty password. Try again."
+msgstr ""
+
+msgid "Empty password. You will be logged out if your next attempt fails."
+msgstr ""
+
+msgid "Enable app lock: ask for a password whenever whatSnap opens"
+msgstr ""
+
+msgid "Exit"
+msgstr ""
+
+msgid "Forgot password?"
+msgstr ""
+
+msgid "Incorrect password entered too many times. You have been logged out."
+msgstr ""
+
+msgid "Incorrect password. App lock is still on."
+msgstr ""
+
+msgid "Incorrect password. Try again."
+msgstr ""
+
+msgid "Incorrect password. You will be logged out if your next attempt fails."
+msgstr ""
+
+msgid "Lock Ap&p"
+msgstr ""
+
+msgid "Lock Automatically"
+msgstr ""
+
+msgid "Lock whatSnap until the app lock password is entered"
+msgstr ""
+
+msgid "Log out"
+msgstr ""
+
+msgid "Log out and link again from your phone. Your chats on this computer are deleted, and app lock is turned off."
+msgstr ""
+
+msgid "Log out?"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Password can only contain letters, numbers and common punctuation."
+msgstr ""
+
+msgid "Password must be {}-{} characters."
+msgstr ""
+
+msgid "Passwords must match."
+msgstr ""
+
+msgid "Pinned message"
+msgstr ""
+
+msgid "Pinned messages"
+msgstr ""
+
+msgid "Show this message in the chat"
+msgstr ""
+
+msgid "Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call"
+msgstr ""
+
+msgid "Silence this caller until this call ends"
+msgstr ""
+
+msgid "Silence waiting call"
+msgstr ""
+
+msgid "Silence {} until this call ends"
+msgstr ""
+
+msgid "Silenced call waiting: {}. {} ends this call and answers it, {} declines it."
+msgstr ""
+
+msgid "Silenced calls still show in the call window, and missed ones are kept in the Calls tab."
+msgstr ""
+
+msgid "Sound from the call is getting through again."
+msgstr ""
+
+msgid "To turn off App lock, enter your existing password."
+msgstr ""
+
+msgid "Turn Off App Lock"
+msgstr ""
+
+msgid "Turn On App Lock"
+msgstr ""
+
+msgid "Unlock"
+msgstr ""
+
+msgid "Waiting call silenced."
+msgstr ""
+
+msgid "whatSnap Locked"
+msgstr ""
+
+msgid "whatSnap will ask for this password when it opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again."
+msgstr ""
+
+msgid "{} pinned messages"
+msgstr ""
+

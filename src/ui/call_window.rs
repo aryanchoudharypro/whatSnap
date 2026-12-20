@@ -28,6 +28,11 @@ pub struct CallWindowParts {
 	/// decline it and stay on this one.
 	pub waiting_answer_btn: Button,
 	pub waiting_decline_btn: Button,
+	/// Stops the waiting call's tone; it keeps ringing for the caller.
+	pub waiting_silence_btn: Button,
+	/// Silences the waiting call and any more calls from the same person
+	/// until this call ends. Its label names the person.
+	pub waiting_silence_caller_btn: Button,
 	pub mute_btn: Button,
 	pub camera_btn: Button,
 	pub screen_btn: Button,
@@ -227,6 +232,17 @@ pub fn build_call_window() -> CallWindowParts {
 	btn_sizer.add(&waiting_decline_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
 	waiting_decline_btn.show(false);
 
+	let waiting_silence_btn = Button::builder(&btn_panel).with_label(crate::i18n::tr("Silence waiting call")).build();
+	crate::ui::owner_draw::install_tile(&waiting_silence_btn, CALL_BG);
+	btn_sizer.add(&waiting_silence_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
+	waiting_silence_btn.show(false);
+
+	let waiting_silence_caller_btn =
+		Button::builder(&btn_panel).with_label(crate::i18n::tr("Silence this caller until this call ends")).build();
+	crate::ui::owner_draw::install_tile(&waiting_silence_caller_btn, CALL_BG);
+	btn_sizer.add(&waiting_silence_caller_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
+	waiting_silence_caller_btn.show(false);
+
 	let mute_btn = Button::builder(&btn_panel).with_label(crate::i18n::tr("Mute microphone")).build();
 	crate::ui::owner_draw::install_tile(&mute_btn, CALL_BG);
 	btn_sizer.add(&mute_btn, 1, SizerFlag::Expand | SizerFlag::Right, 5);
@@ -349,6 +365,8 @@ pub fn build_call_window() -> CallWindowParts {
 		dismiss_btn,
 		waiting_answer_btn,
 		waiting_decline_btn,
+		waiting_silence_btn,
+		waiting_silence_caller_btn,
 		mute_btn,
 		camera_btn,
 		screen_btn,

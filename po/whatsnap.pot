@@ -1052,6 +1052,18 @@ msgstr ""
 msgid "Afghanistan"
 msgstr ""
 
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 1 minute"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 8 hours"
+msgstr ""
+
 msgid "Albania"
 msgstr ""
 
@@ -1188,6 +1200,18 @@ msgid "Anyone with this link can join {}."
 msgstr ""
 
 msgid "App Language"
+msgstr ""
+
+msgid "App Lock"
+msgstr ""
+
+msgid "App lock"
+msgstr ""
+
+msgid "App lock couldn't be turned on."
+msgstr ""
+
+msgid "App lock is on. Enter your password to use whatSnap."
 msgstr ""
 
 msgid "Approve"
@@ -1508,6 +1532,9 @@ msgstr ""
 msgid "Call Link"
 msgstr ""
 
+msgid "Call Waiting"
+msgstr ""
+
 msgid "Call back"
 msgstr ""
 
@@ -1568,6 +1595,15 @@ msgstr ""
 msgid "Call waiting"
 msgstr ""
 
+msgid "Call waiting notifications: show a notification when someone calls while you're on a call"
+msgstr ""
+
+msgid "Call waiting sound: play the call waiting tone"
+msgstr ""
+
+msgid "Call waiting: {}"
+msgstr ""
+
 msgid "Call waiting: {}. {} ends this call and answers it, {} declines it."
 msgstr ""
 
@@ -1593,6 +1629,9 @@ msgid "Calls"
 msgstr ""
 
 msgid "Calls aren't available yet."
+msgstr ""
+
+msgid "Calls from {} silenced until this call ends."
 msgstr ""
 
 msgid "Cambodia"
@@ -2139,6 +2178,9 @@ msgid "Confirm Delete"
 msgstr ""
 
 msgid "Confirm Delete Chat"
+msgstr ""
+
+msgid "Confirm password"
 msgstr ""
 
 msgid "Congo - Brazzaville"
@@ -2717,6 +2759,9 @@ msgstr ""
 msgid "Curaçao"
 msgstr ""
 
+msgid "Current password"
+msgstr ""
+
 msgid "Current version: {} ({})"
 msgstr ""
 
@@ -3152,6 +3197,15 @@ msgstr ""
 msgid "Empty"
 msgstr ""
 
+msgid "Empty password. Try again."
+msgstr ""
+
+msgid "Empty password. You will be logged out if your next attempt fails."
+msgstr ""
+
+msgid "Enable app lock: ask for a password whenever whatSnap opens"
+msgstr ""
+
 msgid "Enabling this will keep the Locked Chats button permanently visible in the sidebar on this PC, even when hidden on your phone.\n\nAnyone who can see this screen will know you have locked chats (though opening them will still require your Secret Code or Windows Hello).\n\nDo you want to show the button on this PC?"
 msgstr ""
 
@@ -3225,6 +3279,9 @@ msgid "Everyone"
 msgstr ""
 
 msgid "Everyone (@all)"
+msgstr ""
+
+msgid "Exit"
 msgstr ""
 
 msgid "Exit fullscreen"
@@ -3396,6 +3453,9 @@ msgid "Font style: {}"
 msgstr ""
 
 msgid "Font:"
+msgstr ""
+
+msgid "Forgot password?"
 msgstr ""
 
 msgid "Format selected text as bold with *"
@@ -3770,6 +3830,18 @@ msgstr ""
 msgid "Incorrect Secret Code.\n\nPlease check your secret code and try again."
 msgstr ""
 
+msgid "Incorrect password entered too many times. You have been logged out."
+msgstr ""
+
+msgid "Incorrect password. App lock is still on."
+msgstr ""
+
+msgid "Incorrect password. Try again."
+msgstr ""
+
+msgid "Incorrect password. You will be logged out if your next attempt fails."
+msgstr ""
+
 msgid "India"
 msgstr ""
 
@@ -4130,6 +4202,12 @@ msgstr ""
 msgid "Location (optional)"
 msgstr ""
 
+msgid "Lock Ap&p"
+msgstr ""
+
+msgid "Lock Automatically"
+msgstr ""
+
 msgid "Lock Chats Again When Idle For"
 msgstr ""
 
@@ -4140,6 +4218,9 @@ msgid "Lock or unlock chat"
 msgstr ""
 
 msgid "Lock this chat"
+msgstr ""
+
+msgid "Lock whatSnap until the app lock password is entered"
 msgstr ""
 
 msgid "Locked"
@@ -4166,10 +4247,19 @@ msgstr ""
 msgid "Log Out Active Account..."
 msgstr ""
 
+msgid "Log out"
+msgstr ""
+
+msgid "Log out and link again from your phone. Your chats on this computer are deleted, and app lock is turned off."
+msgstr ""
+
 msgid "Log out of WhatsApp on this computer? You'll need to scan a QR code or re-enter your phone number to use whatSnap again."
 msgstr ""
 
 msgid "Log out of WhatsApp on this device"
+msgstr ""
+
+msgid "Log out?"
 msgstr ""
 
 msgid "Log {} out of WhatsApp on this computer? You'll need to scan a QR code or enter its phone number to use it in whatSnap again."
@@ -5267,6 +5357,18 @@ msgstr ""
 msgid "Participant {} is not on WhatsApp"
 msgstr ""
 
+msgid "Password"
+msgstr ""
+
+msgid "Password can only contain letters, numbers and common punctuation."
+msgstr ""
+
+msgid "Password must be {}-{} characters."
+msgstr ""
+
+msgid "Passwords must match."
+msgstr ""
+
 msgid "Pasted files"
 msgstr ""
 
@@ -5397,6 +5499,12 @@ msgid "Pinned"
 msgstr ""
 
 msgid "Pinned Messages"
+msgstr ""
+
+msgid "Pinned message"
+msgstr ""
+
+msgid "Pinned messages"
 msgstr ""
 
 msgid "Place a video call"
@@ -6770,10 +6878,31 @@ msgstr ""
 msgid "Show the main window"
 msgstr ""
 
+msgid "Show this message in the chat"
+msgstr ""
+
 msgid "Sierra Leone"
 msgstr ""
 
 msgid "Silence Unknown Callers"
+msgstr ""
+
+msgid "Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call"
+msgstr ""
+
+msgid "Silence this caller until this call ends"
+msgstr ""
+
+msgid "Silence waiting call"
+msgstr ""
+
+msgid "Silence {} until this call ends"
+msgstr ""
+
+msgid "Silenced call waiting: {}. {} ends this call and answers it, {} declines it."
+msgstr ""
+
+msgid "Silenced calls still show in the call window, and missed ones are kept in the Calls tab."
 msgstr ""
 
 msgid "Silenced unknown call from {}"
@@ -6822,6 +6951,9 @@ msgid "Sound &only"
 msgstr ""
 
 msgid "Sound files (*.wav;*.mp3;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.flac)|*.wav;*.mp3;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.flac|All files (*.*)|*.*"
+msgstr ""
+
+msgid "Sound from the call is getting through again."
 msgstr ""
 
 msgid "Sound from the call isn't getting through."
@@ -7496,6 +7628,9 @@ msgstr ""
 msgid "To send and receive new messages in this chat, use your primary phone."
 msgstr ""
 
+msgid "To turn off App lock, enter your existing password."
+msgstr ""
+
 msgid "Today"
 msgstr ""
 
@@ -7560,6 +7695,12 @@ msgid "Turks & Caicos Islands"
 msgstr ""
 
 msgid "Turks and Caicos Islands"
+msgstr ""
+
+msgid "Turn Off App Lock"
+msgstr ""
+
+msgid "Turn On App Lock"
 msgstr ""
 
 msgid "Turn camera off"
@@ -7704,6 +7845,9 @@ msgid "Unknown error"
 msgstr ""
 
 msgid "Unknown member"
+msgstr ""
+
+msgid "Unlock"
 msgstr ""
 
 msgid "Unlock Failed"
@@ -8079,6 +8223,9 @@ msgid "Wait for the call to connect before adding someone."
 msgstr ""
 
 msgid "Waiting call declined."
+msgstr ""
+
+msgid "Waiting call silenced."
 msgstr ""
 
 msgid "Waiting for someone in the call to let you in."
@@ -9002,6 +9149,9 @@ msgstr ""
 msgid "whatSnap &User Manual"
 msgstr ""
 
+msgid "whatSnap Locked"
+msgstr ""
+
 msgid "whatSnap couldn't be added to the Share menu.\n\nSigning failed: {}"
 msgstr ""
 
@@ -9030,6 +9180,9 @@ msgid "whatSnap was logged out of WhatsApp: {}"
 msgstr ""
 
 msgid "whatSnap wasn't added to the Share menu, because that needs an administrator to approve it once. You can still send files with Send to in Explorer's menu."
+msgstr ""
+
+msgid "whatSnap will ask for this password when it opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again."
 msgstr ""
 
 msgid "yes"
@@ -9356,6 +9509,9 @@ msgstr ""
 msgid "{} pinned a message"
 msgstr ""
 
+msgid "{} pinned messages"
+msgstr ""
+
 msgid "{} raised their hand."
 msgstr ""
 
@@ -9652,3 +9808,4 @@ msgstr ""
 
 msgid "Åland Islands"
 msgstr ""
+
