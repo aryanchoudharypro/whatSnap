@@ -7943,7 +7943,7 @@ pub fn bind_input_handlers(
 	let state_select_paging = state.clone();
 	parts.conversations_parts.messages_select_list.on_selection_changed(move |idx| {
 		let (older_stored, newer_stored, count) = {
-			let s = state_select_paging.borrow();
+			let Some(s) = borrow_state_for_event(&state_select_paging) else { return };
 			(s.older_unloaded > 0, !s.messages_at_latest, s.selection_rows.len() as u32)
 		};
 		if idx == 0 && older_stored {
