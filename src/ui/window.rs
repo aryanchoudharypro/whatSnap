@@ -1732,6 +1732,19 @@ pub fn build_main_window() -> WindowParts {
 	}
 }
 
+/// Borrow the app state from a message-list event handler, or skip
+/// the event when the state is already mutably borrowed. wx events
+/// on the list can fire reentrantly while the state is held:
+/// applying a conversation page sets the list's selection and
+/// focus, and on GTK that dispatches the selection event
+/// synchronously, so a plain borrow() in the handler panics with
+/// "RefCell already mutably borrowed". Skipping is safe: the code
+/// holding the borrow refreshes the same UI itself before
+/// releasing it.
+fn borrow_state_for_event<T>(state: &std::cell::RefCell<T>) -> Option<std::cell::Ref<'_, T>> {
+	state.try_borrow().ok()
+}
+
 pub fn bind_input_handlers(
 	parts: &Rc<WindowParts>,
 	ui_tx: UiCommandSender,
@@ -7842,7 +7855,7 @@ pub fn bind_input_handlers(
 			return;
 		}
 		let (older_stored, newer_stored) = {
-			let s = state_scroll.borrow();
+			let Some(s) = borrow_state_for_event(&state_scroll) else { return };
 			(s.older_unloaded > 0, !s.messages_at_latest)
 		};
 		let count = list_scroll.get_count();
@@ -7862,7 +7875,7 @@ pub fn bind_input_handlers(
 		if let Ok(idx) = i32::try_from(idx) {
 			const PREFETCH_ROWS: i32 = 50;
 			let (older_stored, newer_stored) = {
-				let s = state_sel.borrow();
+				let Some(s) = borrow_state_for_event(&state_sel) else { return };
 				(s.older_unloaded > 0, !s.messages_at_latest)
 			};
 			let count = conv_parts_sel.messages_list.get_count() as i32;
@@ -7872,7 +7885,7 @@ pub fn bind_input_handlers(
 				let _ = tx_sel.send(UiCommand::LoadNewerMessages);
 			}
 		}
-		let s = state_sel.borrow();
+		let Some(s) = borrow_state_for_event(&state_sel) else { return };
 		let need_layout = crate::ui::message_display::update_action_buttons(&s, &conv_parts_sel);
 
 		if need_layout {
@@ -8324,5 +8337,30 @@ fn keypad_tone(key_code: Option<i32>, shift: bool) -> Option<char> {
 		code @ NUMPAD0..=NUMPAD9 if !shift => Some((b'0' + (code - NUMPAD0) as u8) as char),
 		NUMPAD_MULTIPLY => Some('*'),
 		_ => None,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::borrow_state_for_event;
+	use std::cell::RefCell;
+
+	// Regression: the message list's selection handler fired while
+	// apply_conversation_messages held the state mutably borrowed
+	// (applying a page sets the selection and focus, which dispatches
+	// the event synchronously on GTK) and panicked on a plain
+	// borrow(). The handler must skip the event instead.
+	#[test]
+	fn event_borrow_skips_while_state_is_mutably_borrowed() {
+		let state = RefCell::new(0);
+		let _held = state.borrow_mut();
+		assert!(borrow_state_for_event(&state).is_none());
+	}
+
+	#[test]
+	fn event_borrow_reads_state_when_free() {
+		let state = RefCell::new(41);
+		let borrowed = borrow_state_for_event(&state).expect("state is not borrowed");
+		assert_eq!(*borrowed, 41);
 	}
 }
