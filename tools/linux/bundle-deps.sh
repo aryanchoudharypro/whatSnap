@@ -15,10 +15,16 @@ cp "$BIN" "$OUT/whatSnap.bin"
 cp "$BACKEND" "$OUT/backend/backend"
 
 # Every library ldd resolves, minus the core C runtime pieces that are
-# part of every base install.
+# part of every base install, and minus libasound: ALSA's library has a
+# distro-specific plugin directory compiled in (Debian:
+# /usr/lib/x86_64-linux-gnu/alsa-lib, Fedora: /usr/lib64/alsa-lib), so a
+# bundled copy cannot load the pulse/pipewire plugin that the "default"
+# device routes through on another distro and every capture/playback
+# open fails with ENXIO. libasound's ABI is stable and every desktop
+# install ships it, so use the system copy, whose plugins always match.
 ldd "$BIN" | awk '/=> \//{print $3} /^\//{print $1}' | while read -r lib; do
 	case "$(basename "$lib")" in
-		libc.so.* | libm.so.* | libdl.so.* | libpthread.so.* | librt.so.* | ld-linux*.so.* | libgcc_s.so.*) ;;
+		libc.so.* | libm.so.* | libdl.so.* | libpthread.so.* | librt.so.* | ld-linux*.so.* | libgcc_s.so.* | libasound.so.*) ;;
 		*) cp -L "$lib" "$OUT/lib/" ;;
 	esac
 done

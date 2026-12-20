@@ -40,7 +40,11 @@ jobs:
           tar -czf whatSnap-linux-x86_64.tar.gz -C dist whatSnap-linux-x86_64
       - name: Smoke test on Debian 13
         run: |
+          # libasound is deliberately not bundled (its plugin path is
+          # distro-specific); the system copy is a runtime dependency.
+          apt-get update && apt-get install -y --no-install-recommends libasound2t64
           mkdir smoke && tar -xzf whatSnap-linux-x86_64.tar.gz -C smoke
+          test ! -e smoke/whatSnap-linux-x86_64/lib/libasound.so.2
           test -x smoke/whatSnap-linux-x86_64/backend/backend
           if LD_LIBRARY_PATH=smoke/whatSnap-linux-x86_64/lib ldd smoke/whatSnap-linux-x86_64/whatSnap.bin | grep "not found"; then exit 1; fi
           # No display in CI: reaching GTK initialisation is the pass mark.
@@ -63,7 +67,11 @@ jobs:
           name: whatSnap-linux-x86_64
       - name: Smoke test on Fedora 45
         run: |
+          # libasound is deliberately not bundled (its plugin path is
+          # distro-specific); the system copy is a runtime dependency.
+          dnf install -y alsa-lib
           mkdir smoke && tar -xzf whatSnap-linux-x86_64.tar.gz -C smoke
+          test ! -e smoke/whatSnap-linux-x86_64/lib/libasound.so.2
           test -x smoke/whatSnap-linux-x86_64/backend/backend
           if LD_LIBRARY_PATH=smoke/whatSnap-linux-x86_64/lib ldd smoke/whatSnap-linux-x86_64/whatSnap.bin | grep "not found"; then exit 1; fi
           timeout 15 smoke/whatSnap-linux-x86_64/whatSnap --version 2>&1 | head -3 || true
@@ -81,8 +89,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create linux-v0.2.0 whatSnap-linux-x86_64.tar.gz \
+          gh release create linux-v0.2.1 whatSnap-linux-x86_64.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --title "whatSnap for Linux (port preview)" \
-            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet." \
-          || gh release upload linux-v0.2.0 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.1 fixes voice-message recording (and ALSA playback/capture generally) on Fedora and other non-Debian distros: the bundle no longer ships Debian's libasound, whose compiled-in plugin path cannot load the system pulse/pipewire plugin elsewhere; the system libasound is used instead." \
+          || gh release upload linux-v0.2.1 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
