@@ -63,6 +63,35 @@ pub(crate) fn restart_app(_state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 	crate::platform::tray::quit_app(&parts.tray_icon, &[parts.frame, parts.call_parts.frame]);
 }
 
+/// A DNF upgrade replaced the running executable on disk. Restart onto the
+/// new copy, unless something is in flight that a restart would cut off; the
+/// watcher asks again every so often, so a call or unsent text only delays
+/// the restart, never loses it. Unsent composer text counts as in flight:
+/// it lives only in this copy.
+#[cfg(target_os = "linux")]
+pub(crate) fn restart_after_binary_replaced(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	if crate::platform::quit::is_quitting() {
+		return;
+	}
+	let busy = {
+		let s = state.borrow();
+		s.active_call_id.is_some()
+			|| s.active_call_audio.is_some()
+			|| s.call_is_incoming
+			|| s.call_placing
+			|| s.call_is_reconnecting
+			|| s.is_voice_recording
+			|| s.is_voice_preview_playing
+			|| s.is_pairing_active
+			|| s.pending_send_files.is_some()
+			|| s.pending_send_text.is_some()
+			|| !parts.conversations_parts.message_field.get_value().trim().is_empty()
+	};
+	if !busy {
+		restart_app(state, parts);
+	}
+}
+
 /// Asks once per change, so a dialog already open isn't stacked again when
 /// Windows sends the setting more than once.
 pub(crate) fn high_contrast_changed(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
