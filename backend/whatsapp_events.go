@@ -3118,6 +3118,13 @@ func (acc *Account) historyStubText(webMsg *waWeb.WebMessageInfo) string {
 			return fmt.Sprintf("%s removed options from a poll", actor)
 		}
 		return "Options were removed from a poll"
+	case waWeb.WebMessageInfo_BLOCK_CONTACT:
+		// The phone keeps its own block notices and sends them in history;
+		// WA Web shows them from params[0] ("true" blocked, else unblocked).
+		if len(params) > 0 && params[0] == "true" {
+			return "You blocked this contact."
+		}
+		return "You unblocked this contact."
 	case waWeb.WebMessageInfo_POLL_ADDED_OPTION_REMOVED:
 		if actor != "" {
 			return fmt.Sprintf("%s removed an option that was added to a poll", actor)
