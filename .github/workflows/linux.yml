@@ -89,8 +89,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create linux-v0.2.3 whatSnap-linux-x86_64.tar.gz \
+          gh release create linux-v0.2.4 --target "$GITHUB_SHA" whatSnap-linux-x86_64.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --title "whatSnap for Linux (port preview)" \
-            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.3 syncs the port with upstream master: comfort noise during silent pauses in calls, call waiting showing who is waiting, channel statuses and own-status view counts, calls hidden for businesses that do not take them, a simpler app lock setup, a fix for the Locked Chats secret-code crash, Delete for me returning a chat to its newest message, and an updated whatsmeow for group notifications without a participant." \
-          || gh release upload linux-v0.2.3 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.4 adds block and unblock notices from chat history, updates translations and uses WhatsApp web client revision 1060166671." \
+          || gh release upload linux-v0.2.4 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
