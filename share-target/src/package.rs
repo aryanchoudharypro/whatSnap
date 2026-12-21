@@ -345,7 +345,36 @@ pub fn refresh() -> i32 {
 	if !signed_package().is_file() {
 		return 0;
 	}
-	enable(false)
+	if !needs_signing() && registered_here() {
+		log("The Share menu package is already registered from this folder and unchanged; nothing to refresh");
+		return 0;
+	}
+	let started = std::time::Instant::now();
+	let code = enable(false);
+	log(&format!("Refreshing the Share menu took {} ms (exit code {code})", started.elapsed().as_millis()));
+	code
+}
+
+/// Whether this user already has the Share package registered with this
+/// install folder as its external location.
+fn registered_here() -> bool {
+	let Ok(manager) = PackageManager::new() else { return false };
+	let Ok(packages) = manager.FindPackagesByUserSecurityIdNamePublisher(
+		&HSTRING::new(),
+		&HSTRING::from(PACKAGE_NAME),
+		&HSTRING::from(PUBLISHER),
+	) else {
+		return false;
+	};
+	let here = app_dir();
+	packages.into_iter().any(|package| {
+		package.EffectiveExternalPath().is_ok_and(|path| same_folder(Path::new(&path.to_os_string()), &here))
+	})
+}
+
+fn same_folder(a: &Path, b: &Path) -> bool {
+	let normalize = |p: &Path| p.to_string_lossy().trim_end_matches(['\\', '/']).replace('/', "\\").to_lowercase();
+	normalize(a) == normalize(b)
 }
 
 pub fn disable() -> i32 {
