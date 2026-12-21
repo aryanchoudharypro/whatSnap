@@ -9,13 +9,17 @@ on:
 permissions:
   contents: write
 
+env:
+  WHATSNAP_LINUX_TAG: linux-v0.2.5
+  WHATSNAP_LINUX_REPO: ${{ github.repository }}
+
 jobs:
   build-linux:
     runs-on: ubuntu-24.04
     container: debian:13
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install build dependencies
         run: |
           apt-get update
@@ -29,9 +33,10 @@ jobs:
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
       - name: Build release
         run: cargo build --release
       - name: Bundle binary, backend and libraries
@@ -50,7 +55,7 @@ jobs:
           # No display in CI: reaching GTK initialisation is the pass mark.
           timeout 15 smoke/whatSnap-linux-x86_64/whatSnap --version 2>&1 | head -3 || true
       - name: Upload bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: whatSnap-linux-x86_64
           path: whatSnap-linux-x86_64.tar.gz
@@ -62,7 +67,7 @@ jobs:
     container: fedora:45
     steps:
       - name: Download bundle
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: whatSnap-linux-x86_64
       - name: Smoke test on Fedora 45
@@ -82,15 +87,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Download bundle
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: whatSnap-linux-x86_64
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create linux-v0.2.4 --target "$GITHUB_SHA" whatSnap-linux-x86_64.tar.gz \
+          gh release create "$WHATSNAP_LINUX_TAG" --target "$GITHUB_SHA" whatSnap-linux-x86_64.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --title "whatSnap for Linux (port preview)" \
-            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.4 adds block and unblock notices from chat history, updates translations and uses WhatsApp web client revision 1060166671." \
-          || gh release upload linux-v0.2.4 whatSnap-linux-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.5 uses DNF for SerrebiOS updates and checks Linux releases for portable installations."
