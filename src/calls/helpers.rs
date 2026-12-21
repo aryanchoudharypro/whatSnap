@@ -477,6 +477,24 @@ pub(crate) fn incoming_call_description(
 	}
 }
 
+/// The incoming call notification's text, such as "Voice call from Ana" or
+/// "Group video call from Ana in Family".
+pub(crate) fn incoming_call_toast_body(
+	is_group: bool,
+	is_video: bool,
+	caller: &str,
+	group_name: Option<&str>,
+) -> String {
+	match (is_group, is_video, group_name) {
+		(true, true, Some(group)) => crate::i18n::tr_fmt("Group video call from {} in {}", &[&caller, &group]),
+		(true, false, Some(group)) => crate::i18n::tr_fmt("Group voice call from {} in {}", &[&caller, &group]),
+		(true, true, None) => crate::i18n::tr_fmt("Group video call from {}", &[&caller]),
+		(true, false, None) => crate::i18n::tr_fmt("Group voice call from {}", &[&caller]),
+		(false, true, _) => crate::i18n::tr_fmt("Video call from {}", &[&caller]),
+		(false, false, _) => crate::i18n::tr_fmt("Voice call from {}", &[&caller]),
+	}
+}
+
 /// The call info box lines for a call waiting during this one: what it is,
 /// then the caller's number when their name isn't already the number.
 pub(crate) fn waiting_call_info_text(description: &str, name: &str, phone_digits: Option<&str>) -> String {

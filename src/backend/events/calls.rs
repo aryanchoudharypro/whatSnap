@@ -950,10 +950,12 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					s.call_hotkeys = call_hotkeys;
 				}
 				if !silenced && s.settings.notifications_enabled && s.settings.call_waiting_notifications {
-					let mut body = description.clone();
-					if let Some(first) = body.get_mut(..1) {
-						first.make_ascii_uppercase();
-					}
+					let body = crate::calls::helpers::incoming_call_toast_body(
+						is_group,
+						is_video,
+						&name,
+						group_name.as_deref(),
+					);
 					show_toast_notification(crate::i18n::tr("Call waiting"), &body);
 				}
 				let chord = |id| s.keymap.global_chord(id).map(|c| c.to_shortcut_string()).unwrap_or_default();
@@ -1061,7 +1063,6 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					let is_video = data.get("is_video").and_then(|v| v.as_bool()).unwrap_or(false);
 					let silenced = data.get("silenced").and_then(|v| v.as_bool()).unwrap_or(false) && !answer_now;
 					s.call_last_target = Some((chat_jid.unwrap_or(caller).to_string(), is_video));
-					let description = incoming_call_description(is_group, is_video, &name, group_name.as_deref());
 					s.call_video = CallVideo {
 						is_video,
 						peer_name: if is_group { None } else { Some(name.clone()) },
@@ -1138,24 +1139,12 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						announce_call(parts, &msg, Priority::High);
 					}
 					if !silenced && s.settings.notifications_enabled && s.settings.call_notifications {
-						let toast_body = if crate::i18n::is_indonesian()
-							&& (description.starts_with("group ")
-								|| description.starts_with("video call ")
-								|| description.starts_with("voice call "))
-						{
-							let kind = if is_video { "Panggilan video" } else { "Panggilan suara" };
-							match (is_group, group_name.as_deref()) {
-								(true, Some(group)) => format!("{kind} grup dari {name} di {group}"),
-								(true, None) => format!("{kind} grup dari {name}"),
-								(false, _) => format!("{kind} dari {name}"),
-							}
-						} else {
-							let mut body = description.clone();
-							if let Some(first) = body.get_mut(..1) {
-								first.make_ascii_uppercase();
-							}
-							body
-						};
+						let toast_body = crate::calls::helpers::incoming_call_toast_body(
+							is_group,
+							is_video,
+							&name,
+							group_name.as_deref(),
+						);
 						show_toast_notification(crate::i18n::tr("Incoming call"), &toast_body);
 					}
 					if !answer_now {

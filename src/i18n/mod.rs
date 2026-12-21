@@ -101,10 +101,6 @@ pub fn set_language(choice: LanguageChoice) {
 	patois::set_locale(stock_dialog_language().unwrap_or("en"));
 }
 
-pub fn is_indonesian() -> bool {
-	active_index().is_some_and(|i| po::LANGUAGE_SOURCES[i].0 == "id")
-}
-
 pub fn current_language() -> LanguageChoice {
 	active_index().map_or(LanguageChoice::EN, |i| LanguageChoice(po::LANGUAGE_SOURCES[i].0))
 }
