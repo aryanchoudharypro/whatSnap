@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 env:
-  WHATSNAP_LINUX_TAG: linux-v0.2.5
+  WHATSNAP_LINUX_TAG: linux-v0.2.6
   WHATSNAP_LINUX_REPO: ${{ github.repository }}
 
 jobs:
@@ -37,6 +37,8 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Run tests
+        run: cargo test
       - name: Build release
         run: cargo build --release
       - name: Bundle binary, backend and libraries
@@ -97,4 +99,4 @@ jobs:
           gh release create "$WHATSNAP_LINUX_TAG" --target "$GITHUB_SHA" whatSnap-linux-x86_64.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --title "whatSnap for Linux (port preview)" \
-            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.5 uses DNF for SerrebiOS updates and checks Linux releases for portable installations."
+            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.6 restarts onto the new binary automatically after a DNF upgrade, once no call, recording, or unsent text is in flight. v0.2.5 uses DNF for SerrebiOS updates and checks Linux releases for portable installations."
