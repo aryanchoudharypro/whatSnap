@@ -10,6 +10,7 @@ use crate::{UiCommand, i18n, ui::wake::UiCommandSender};
 
 const PACKAGE: &str = "serrebi-whatsnap";
 const DNF: &str = "/usr/bin/dnf5";
+const REQUIRE_REPO: &str = "--setopt=serrebios.skip_if_unavailable=False";
 static BUSY: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -61,7 +62,9 @@ fn check() -> Outcome {
 		if !owner.is_ok_and(|o| o.status.success() && o.stdout == PACKAGE.as_bytes()) {
 			return Outcome::Failed;
 		}
-		let status = system(DNF).args(["--refresh", "check-upgrade", PACKAGE]).output();
+		// Each user has a separate metadata keyring. Without -y a first check silently skips the signed repo.
+		let status =
+			system(DNF).args(["-y", "--refresh", "--repo=serrebios", REQUIRE_REPO, "check-upgrade", PACKAGE]).output();
 		return dnf_result(status.ok().and_then(|o| o.status.code()));
 	}
 	let (Some(repo), Some(current)) = (option_env!("WHATSNAP_LINUX_REPO"), option_env!("WHATSNAP_LINUX_TAG")) else {
@@ -132,7 +135,8 @@ pub fn show(frame: &Frame, tx: &UiCommandSender, result: Outcome) {
 		Outcome::Rpm if !BUSY.swap(true, Ordering::SeqCst) => {
 			let tx = tx.clone();
 			crate::util::spawn_named("DNF update", move || {
-				let status = system("/usr/bin/pkexec").args([DNF, "--refresh", "-y", "upgrade", PACKAGE]).status();
+				let status =
+					system("/usr/bin/pkexec").args([DNF, "--refresh", "-y", REQUIRE_REPO, "upgrade", PACKAGE]).status();
 				let result =
 					if status.is_ok_and(|s| s.success()) { Outcome::Installed } else { Outcome::InstallFailed };
 				BUSY.store(false, Ordering::SeqCst);
