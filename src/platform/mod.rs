@@ -21,6 +21,15 @@ pub mod toast;
 #[cfg(target_os = "windows")]
 pub mod toast_activator;
 pub mod tray;
+#[cfg_attr(target_os = "linux", path = "update_check_linux.rs")]
 pub mod update_check;
 #[cfg(target_os = "windows")]
 pub mod windows_hello;
+
+pub fn display_version() -> &'static str {
+	#[cfg(target_os = "linux")]
+	if let Some(version) = option_env!("WHATSNAP_LINUX_TAG").and_then(|tag| tag.strip_prefix("linux-v")) {
+		return version;
+	}
+	env!("CARGO_PKG_VERSION")
+}

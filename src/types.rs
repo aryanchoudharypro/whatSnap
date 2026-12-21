@@ -116,6 +116,8 @@ pub enum UiCommand {
 	AccountStopped(String),
 	/// A removed account's logout took too long: stop it anyway.
 	FinishAccountRemoval(String),
+	#[cfg(target_os = "linux")]
+	LinuxUpdate(crate::platform::update_check::Outcome),
 	ExitApp,
 	RestartApp,
 	/// Windows High Contrast was turned on or off: offer a restart.
