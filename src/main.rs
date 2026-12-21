@@ -686,6 +686,9 @@ fn main() {
 
 		audio::device_watch::start(ui_tx.clone());
 
+		#[cfg(target_os = "linux")]
+		platform::update_check::watch_running_binary(ui_tx.clone());
+
 		#[cfg(target_os = "windows")]
 		{
 			let ui_tx_contrast = ui_tx.clone();
@@ -1562,6 +1565,8 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 			let tx = state.borrow().ui_tx.clone();
 			platform::update_check::show(&parts.frame, &tx, outcome);
 		}
+		#[cfg(target_os = "linux")]
+		UiCommand::BinaryReplaced => ui_commands::misc::restart_after_binary_replaced(state, parts),
 		UiCommand::UpdateAvailableInTray(_version) => {
 			if state.borrow().pending_update_check && !parts.frame.is_shown() {
 				crate::ui::chat_ui::show_toast_notification(
