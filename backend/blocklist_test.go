@@ -4,7 +4,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waCommon"
+	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 )
@@ -181,5 +185,28 @@ func TestBlockedAddressesOf(t *testing.T) {
 	}
 	if got := blockedAddressesOf(testRows(), types.NewJID("911", types.DefaultUserServer), testTwin); len(got) != 0 {
 		t.Fatalf("someone not blocked: %v", got)
+	}
+}
+
+func TestHistoryBlockNoticeText(t *testing.T) {
+	a, _ := openBlocklistTestAccount(t)
+	stub := func(params ...string) *waWeb.WebMessageInfo {
+		return &waWeb.WebMessageInfo{
+			MessageStubType:       waWeb.WebMessageInfo_BLOCK_CONTACT.Enum(),
+			MessageStubParameters: params,
+			Key:                   &waCommon.MessageKey{ID: proto.String("stub")},
+		}
+	}
+	for _, tc := range []struct {
+		params []string
+		want   string
+	}{
+		{[]string{"true"}, "You blocked this contact."},
+		{[]string{"false"}, "You unblocked this contact."},
+		{nil, "You unblocked this contact."},
+	} {
+		if got := a.historyStubText(stub(tc.params...)); got != tc.want {
+			t.Fatalf("params %v: got %q, want %q", tc.params, got, tc.want)
+		}
 	}
 }

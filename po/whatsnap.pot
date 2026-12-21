@@ -281,6 +281,9 @@ msgstr ""
 msgid "&Help"
 msgstr ""
 
+msgid "&Hide channel"
+msgstr ""
+
 msgid "&Ignore \"{}\""
 msgstr ""
 
@@ -312,6 +315,9 @@ msgid "&Leave group..."
 msgstr ""
 
 msgid "&Like"
+msgstr ""
+
+msgid "&Like latest update"
 msgstr ""
 
 msgid "&Lock Chat"
@@ -3632,6 +3638,12 @@ msgstr ""
 msgid "Group video call"
 msgstr ""
 
+msgid "Group video call from {}"
+msgstr ""
+
+msgid "Group video call from {} in {}"
+msgstr ""
+
 msgid "Group video call in"
 msgstr ""
 
@@ -3639,6 +3651,12 @@ msgid "Group video call with"
 msgstr ""
 
 msgid "Group voice call"
+msgstr ""
+
+msgid "Group voice call from {}"
+msgstr ""
+
+msgid "Group voice call from {} in {}"
 msgstr ""
 
 msgid "Group voice call in"
@@ -3699,6 +3717,9 @@ msgid "Haiti"
 msgstr ""
 
 msgid "Help"
+msgstr ""
+
+msgid "Hidden channels' status updates are listed last"
 msgstr ""
 
 msgid "Hide Locked Chats"
@@ -4104,6 +4125,9 @@ msgid "Like WhatsApp Web: removes background noise and brings quiet speech up to
 msgstr ""
 
 msgid "Like removed."
+msgstr ""
+
+msgid "Like the channel's latest status update"
 msgstr ""
 
 msgid "Liked."
@@ -4769,6 +4793,9 @@ msgstr ""
 msgid "Navigation & Layout"
 msgstr ""
 
+msgid "Ne&w status update..."
+msgstr ""
+
 msgid "Ne&xt Spelling Error"
 msgstr ""
 
@@ -4839,6 +4866,9 @@ msgid "New question:"
 msgstr ""
 
 msgid "New reaction"
+msgstr ""
+
+msgid "New, hidden"
 msgstr ""
 
 msgid "New, muted"
@@ -5022,6 +5052,9 @@ msgid "No unread chats"
 msgstr ""
 
 msgid "No unread messages"
+msgstr ""
+
+msgid "No views yet"
 msgstr ""
 
 msgid "No votes yet"
@@ -5235,6 +5268,9 @@ msgid "Open settings"
 msgstr ""
 
 msgid "Open starting position in &maps"
+msgstr ""
+
+msgid "Open the channel"
 msgstr ""
 
 msgid "Open the chat at this message"
@@ -7775,10 +7811,16 @@ msgstr ""
 msgid "Un&block contact"
 msgstr ""
 
+msgid "Un&hide channel"
+msgstr ""
+
 msgid "Un&keep"
 msgstr ""
 
 msgid "Un&like"
+msgstr ""
+
+msgid "Un&like latest update"
 msgstr ""
 
 msgid "Un&lock chat"
@@ -8027,6 +8069,9 @@ msgstr ""
 msgid "Video call connected. Your camera is off."
 msgstr ""
 
+msgid "Video call from {}"
+msgstr ""
+
 msgid "Video call with"
 msgstr ""
 
@@ -8055,6 +8100,9 @@ msgid "View &Business"
 msgstr ""
 
 msgid "View &GitHub Repository..."
+msgstr ""
+
+msgid "View &channel"
 msgstr ""
 
 msgid "View Message Text"
@@ -8111,6 +8159,9 @@ msgstr ""
 msgid "Viewed updates"
 msgstr ""
 
+msgid "Viewed, hidden"
+msgstr ""
+
 msgid "Viewed, muted"
 msgstr ""
 
@@ -8133,6 +8184,9 @@ msgid "Voice Messages"
 msgstr ""
 
 msgid "Voice call"
+msgstr ""
+
+msgid "Voice call from {}"
 msgstr ""
 
 msgid "Voice call with"
@@ -9143,6 +9197,9 @@ msgstr ""
 msgid "video call from"
 msgstr ""
 
+msgid "views, newest first: {}"
+msgstr ""
+
 msgid "voice call from"
 msgstr ""
 
@@ -9638,7 +9695,7 @@ msgstr ""
 msgid "{} videos"
 msgstr ""
 
-msgid "{} view"
+msgid "{} viewed this status update."
 msgstr ""
 
 msgid "{} views"
@@ -9689,7 +9746,13 @@ msgstr ""
 msgid "{}'s catalogue"
 msgstr ""
 
+msgid "{}'s status updates hidden."
+msgstr ""
+
 msgid "{}'s status updates muted."
+msgstr ""
+
+msgid "{}'s status updates shown again."
 msgstr ""
 
 msgid "{}'s status updates unmuted."

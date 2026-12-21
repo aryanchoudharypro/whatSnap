@@ -361,8 +361,7 @@ pub(crate) fn info_line(s: &AppState, jid: &str) -> &'static str {
 }
 
 fn blocked_info_line() -> &'static str {
-	let line = crate::i18n::tr("Blocked: Yes\n");
-	if crate::i18n::is_indonesian() && line == "Blocked: Yes\n" { "Diblokir: Ya\n" } else { line }
+	crate::i18n::tr("Blocked: Yes\n")
 }
 
 // The details field starts with Name and Phone; change only the block line

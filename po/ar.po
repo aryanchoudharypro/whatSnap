@@ -10789,3 +10789,69 @@ msgstr ""
 msgid "{} pinned messages"
 msgstr ""
 
+msgid "&Hide channel"
+msgstr ""
+
+msgid "&Like latest update"
+msgstr ""
+
+msgid "Group video call from {}"
+msgstr "مكالمة فيديو جماعية من {}"
+
+msgid "Group video call from {} in {}"
+msgstr "مكالمة فيديو جماعية من {} في {}"
+
+msgid "Group voice call from {}"
+msgstr "مكالمة صوتية جماعية من {}"
+
+msgid "Group voice call from {} in {}"
+msgstr "مكالمة صوتية جماعية من {} في {}"
+
+msgid "Hidden channels' status updates are listed last"
+msgstr ""
+
+msgid "Like the channel's latest status update"
+msgstr ""
+
+msgid "Ne&w status update..."
+msgstr ""
+
+msgid "New, hidden"
+msgstr ""
+
+msgid "No views yet"
+msgstr ""
+
+msgid "Open the channel"
+msgstr ""
+
+msgid "Un&hide channel"
+msgstr ""
+
+msgid "Un&like latest update"
+msgstr ""
+
+msgid "Video call from {}"
+msgstr "مكالمة فيديو من {}"
+
+msgid "View &channel"
+msgstr ""
+
+msgid "Viewed, hidden"
+msgstr ""
+
+msgid "Voice call from {}"
+msgstr "مكالمة صوتية من {}"
+
+msgid "views, newest first: {}"
+msgstr ""
+
+msgid "{} viewed this status update."
+msgstr ""
+
+msgid "{}'s status updates hidden."
+msgstr ""
+
+msgid "{}'s status updates shown again."
+msgstr ""
+

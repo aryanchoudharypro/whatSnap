@@ -37,6 +37,6 @@ The script finds strings passed straight to `tr()`, `tr_str()` and `tr_fmt()`. S
 
 F1 opens `doc/readme.md`, built into the app. A language can have its own manual as `doc/readme.<code>.md`; `src/ui/user_manual.rs` picks it when that language is active. French, Indonesian, and Italian have one, `doc/readme.fr.md`, `doc/readme.id.md`, and `doc/readme.it.md`.
 
-## What a catalog does not cover
+## Text from the backend
 
-`src/i18n/backend.rs` and `src/i18n/countries.rs` rewrite text that comes from the Go backend, and date, time and number formats are chosen in code. Those are Indonesian-specific today, so another language gets its interface translated but those pieces stay in English until they are ported.
+`src/i18n/backend.rs` and `src/i18n/countries.rs` turn the English text the Go backend sends (group notices, call rows, error messages, country names) into msgids, so they are translated in the po files like everything else. Day and month names and the clock format (`%I:%M %p`, which a language can set to `%H:%M`) are po entries too.
