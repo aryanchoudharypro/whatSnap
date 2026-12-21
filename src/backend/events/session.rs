@@ -57,6 +57,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					crate::ui_commands::misc::window_hidden(state, parts);
 				} else {
 					parts.frame.show(true);
+					#[cfg(not(target_os = "linux"))]
 					ship_shape::ui::bring_to_front_after_update(&parts.frame);
 					parts.conversations_parts.search_field.set_focus();
 				}

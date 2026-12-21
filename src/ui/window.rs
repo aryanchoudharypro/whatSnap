@@ -3024,12 +3024,16 @@ pub fn bind_input_handlers(
 		}
 	});
 
+	#[cfg(target_os = "linux")]
+	let updates_announcer = parts.conversations_parts.messages_announcer;
 	let frame_updates = parts.frame;
 	let tx_updates = ui_tx.clone();
 	parts.frame.on_menu_selected(move |evt| {
 		if evt.get_id() != MENU_ID_CHECK_UPDATES {
 			return;
 		}
+		#[cfg(target_os = "linux")]
+		crate::platform::announce::announce(updates_announcer, crate::i18n::tr("Checking for updates..."));
 		crate::platform::update_check::run(&frame_updates, &tx_updates, false);
 	});
 
@@ -3421,7 +3425,7 @@ pub fn bind_input_handlers(
 		} else if id == MENU_ID_HELP_GITHUB {
 			crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatsnap");
 		} else if id == MENU_ID_HELP_ABOUT {
-			let version = env!("CARGO_PKG_VERSION");
+			let version = crate::platform::display_version();
 			let os = std::env::consts::OS;
 			let arch = std::env::consts::ARCH;
 			let info = crate::i18n::tr_fmt(

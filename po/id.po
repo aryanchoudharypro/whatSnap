@@ -10593,3 +10593,33 @@ msgstr ""
 msgid "{}'s status updates shown again."
 msgstr ""
 
+msgid "Open whatSnap to review the update."
+msgstr ""
+
+msgid "A whatSnap update is available. Install it with DNF now? You may be asked to authenticate."
+msgstr ""
+
+msgid "Could not check for Linux updates. Check your connection or package manager and try again."
+msgstr ""
+
+msgid "DNF finished. Close and reopen whatSnap to use the updated files."
+msgstr ""
+
+msgid "No whatSnap update is available."
+msgstr ""
+
+msgid "The update was canceled or failed. You can retry in your system package manager."
+msgstr ""
+
+msgid "Update this build from the source you installed it from."
+msgstr ""
+
+msgid "whatSnap updates"
+msgstr ""
+
+msgid "whatSnap {} is available. Open the Linux release page to download the archive?"
+msgstr ""
+
+msgid "Checking for updates..."
+msgstr ""
+
