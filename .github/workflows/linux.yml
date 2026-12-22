@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - master
-      - linux-port
+      - linux-release
   pull_request:
     branches:
       - master
@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 env:
-  # The next preview release from the linux-port branch of serrebidev/whatSnap.
-  LINUX_TAG: linux-v0.2.8
+  # For the preview releases from the linux-release branch of serrebidev/whatSnap.
+  LINUX_TAG: linux-v0.2.${{ github.run_number }}
 
 jobs:
   build-linux:
@@ -54,7 +54,7 @@ jobs:
           go test ./...
       # Only these builds look for updates among the preview releases.
       - name: Set the preview version
-        if: github.repository == 'serrebidev/whatSnap' && github.ref == 'refs/heads/linux-port'
+        if: github.repository == 'serrebidev/whatSnap' && github.ref == 'refs/heads/linux-release'
         run: |
           echo "WHATSNAP_LINUX_TAG=$LINUX_TAG" >> "$GITHUB_ENV"
           echo "WHATSNAP_LINUX_REPO=$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
@@ -112,7 +112,7 @@ jobs:
 
   release:
     needs: [build-linux, smoke-fedora]
-    if: github.repository == 'serrebidev/whatSnap' && github.ref == 'refs/heads/linux-port'
+    if: github.repository == 'serrebidev/whatSnap' && github.ref == 'refs/heads/linux-release'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
