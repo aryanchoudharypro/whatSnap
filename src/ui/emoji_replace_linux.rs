@@ -65,9 +65,7 @@ pub fn text_changed(field: &TextCtrl, enabled: bool) {
 	let Some((typed, emoji)) = replacement(&before) else { return };
 	let from = end - typed.chars().count() as i64;
 	replace_range(field, from, end, emoji);
-	LAST.with(|l| {
-		*l.borrow_mut() = Some(Last { start: from, len: emoji.chars().count() as i64, text: typed })
-	});
+	LAST.with(|l| *l.borrow_mut() = Some(Last { start: from, len: emoji.chars().count() as i64, text: typed }));
 }
 
 pub fn undo_on_backspace(field: &TextCtrl) -> bool {

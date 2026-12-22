@@ -1,4 +1,4 @@
-//! Linux stub: video calls are off on Linux (see LINUX_PORT_PLAN.md), so
+//! Linux stub: video calls are off on Linux, so
 //! no receiver thread runs and no picture ever arrives. `start_peer_video`
 //! still hands out a session id and dropping the handle still posts
 //! `PeerVideoEvent::Ended`, exactly as the Windows receiver does, so the

@@ -1468,8 +1468,6 @@ fn run_echo_reference_session(
 	Ok(())
 }
 
-/// Logs the first few times a capture stream reports it dropped samples, then
-/// every hundredth, so a call's log shows whether glitches are happening.
 // ---------------------------------------------------------------------------
 // Linux (cpal) sessions. Same shapes as the WASAPI sessions above: capture is
 // callback -> channel -> session loop running CaptureDsp; render is a filler
@@ -1495,10 +1493,7 @@ impl Drop for EchoTapGuard {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn find_cpal_input_device(
-	host: &rodio::cpal::Host,
-	preferred_name: Option<&str>,
-) -> Option<rodio::cpal::Device> {
+fn find_cpal_input_device(host: &rodio::cpal::Host, preferred_name: Option<&str>) -> Option<rodio::cpal::Device> {
 	use rodio::cpal::traits::{DeviceTrait, HostTrait};
 	if let Some(name) = preferred_name
 		&& let Ok(devices) = host.input_devices()
@@ -1595,15 +1590,11 @@ fn run_capture_session(
 	let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(32);
 	let stream = match format {
 		rodio::cpal::SampleFormat::F32 => build_cpal_input::<f32>(&device, &config, |s| s, tx),
-		rodio::cpal::SampleFormat::I16 => {
-			build_cpal_input::<i16>(&device, &config, |s| s as f32 / 32768.0, tx)
-		}
+		rodio::cpal::SampleFormat::I16 => build_cpal_input::<i16>(&device, &config, |s| s as f32 / 32768.0, tx),
 		rodio::cpal::SampleFormat::U16 => {
 			build_cpal_input::<u16>(&device, &config, |s| (s as f32 - 32768.0) / 32768.0, tx)
 		}
-		rodio::cpal::SampleFormat::I32 => {
-			build_cpal_input::<i32>(&device, &config, |s| s as f32 / 2147483648.0, tx)
-		}
+		rodio::cpal::SampleFormat::I32 => build_cpal_input::<i32>(&device, &config, |s| s as f32 / 2147483648.0, tx),
 		other => return Err(crate::error::err!("unsupported capture sample format {other:?}")),
 	}?;
 	stream.play()?;
@@ -1679,24 +1670,18 @@ fn run_render_session(
 	let (block_tx, block_rx) = mpsc::sync_channel::<Vec<f32>>(16);
 	let stream = match format {
 		rodio::cpal::SampleFormat::F32 => build_cpal_output::<f32>(&device, &config, |s| s, block_rx),
-		rodio::cpal::SampleFormat::I16 => build_cpal_output::<i16>(
-			&device,
-			&config,
-			|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16,
-			block_rx,
-		),
+		rodio::cpal::SampleFormat::I16 => {
+			build_cpal_output::<i16>(&device, &config, |s| (s.clamp(-1.0, 1.0) * 32767.0) as i16, block_rx)
+		}
 		rodio::cpal::SampleFormat::U16 => build_cpal_output::<u16>(
 			&device,
 			&config,
 			|s| ((s.clamp(-1.0, 1.0) * 0.5 + 0.5) * 65535.0) as u16,
 			block_rx,
 		),
-		rodio::cpal::SampleFormat::I32 => build_cpal_output::<i32>(
-			&device,
-			&config,
-			|s| (s.clamp(-1.0, 1.0) * 2147483647.0) as i32,
-			block_rx,
-		),
+		rodio::cpal::SampleFormat::I32 => {
+			build_cpal_output::<i32>(&device, &config, |s| (s.clamp(-1.0, 1.0) * 2147483647.0) as i32, block_rx)
+		}
 		other => return Err(crate::error::err!("unsupported render sample format {other:?}")),
 	}?;
 	stream.play()?;
@@ -1801,6 +1786,9 @@ fn run_echo_reference_session(
 	Ok(())
 }
 
+/// Logs the first few times a capture stream reports it dropped samples, then
+/// every hundredth, so a call's log shows whether glitches are happening.
+#[cfg(target_os = "windows")]
 fn note_discontinuity(stream: &str) {
 	static COUNT: AtomicU64 = AtomicU64::new(0);
 	let n = COUNT.fetch_add(1, Ordering::Relaxed) + 1;

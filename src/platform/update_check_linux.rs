@@ -7,7 +7,7 @@ use std::{
 
 use wxdragon::prelude::*;
 
-use crate::{UiCommand, i18n, ui::wake::UiCommandSender};
+use crate::{UiCommand, i18n, platform::paths::current_exe, ui::wake::UiCommandSender};
 
 const PACKAGE: &str = "serrebi-whatsnap";
 const DNF: &str = "/usr/bin/dnf5";
@@ -23,13 +23,6 @@ pub enum Outcome {
 	Failed,
 	Installed,
 	InstallFailed,
-}
-
-fn system(program: &str) -> Command {
-	let mut command = Command::new(program);
-	// The portable launcher prepends bundled libraries that are incompatible with system tools.
-	command.env_remove("LD_LIBRARY_PATH");
-	command
 }
 
 fn dnf_result(code: Option<i32>) -> Outcome {
@@ -57,22 +50,23 @@ fn portable(current: &str, release: &serde_json::Value) -> Outcome {
 }
 
 fn check() -> Outcome {
-	let Ok(exe) = std::env::current_exe() else { return Outcome::Failed };
+	let Ok(exe) = current_exe() else { return Outcome::Failed };
 	if exe.starts_with("/opt/whatsnap") {
-		let owner = system("/usr/bin/rpm").args(["-qf", "--qf", "%{NAME}"]).arg(exe).output();
+		let owner = Command::new("/usr/bin/rpm").args(["-qf", "--qf", "%{NAME}"]).arg(exe).output();
 		if !owner.is_ok_and(|o| o.status.success() && o.stdout == PACKAGE.as_bytes()) {
 			return Outcome::Failed;
 		}
 		// Each user has a separate metadata keyring. Without -y a first check silently skips the signed repo.
-		let status =
-			system(DNF).args(["-y", "--refresh", "--repo=serrebios", REQUIRE_REPO, "check-upgrade", PACKAGE]).output();
+		let status = Command::new(DNF)
+			.args(["-y", "--refresh", "--repo=serrebios", REQUIRE_REPO, "check-upgrade", PACKAGE])
+			.output();
 		return dnf_result(status.ok().and_then(|o| o.status.code()));
 	}
 	let (Some(repo), Some(current)) = (option_env!("WHATSNAP_LINUX_REPO"), option_env!("WHATSNAP_LINUX_TAG")) else {
 		return Outcome::Unmanaged;
 	};
 	let url = format!("https://api.github.com/repos/{repo}/releases/latest");
-	let response = system("/usr/bin/curl").args(["-q", "-fsS", "--max-time", "20", &url]).output();
+	let response = Command::new("/usr/bin/curl").args(["-q", "-fsS", "--max-time", "20", &url]).output();
 	match response.ok().filter(|o| o.status.success()).and_then(|o| serde_json::from_slice(&o.stdout).ok()) {
 		Some(release) => portable(current, &release),
 		None => Outcome::Failed,
@@ -105,18 +99,20 @@ fn replaced(running: Option<(u64, u64)>, on_disk: Option<(u64, u64)>) -> bool {
 }
 
 fn binary_replaced() -> bool {
-	let Ok(exe) = std::env::current_exe() else { return false };
+	let Ok(exe) = current_exe() else { return false };
 	replaced(identity(std::path::Path::new("/proc/self/exe")), identity(&exe))
 }
 
 /// Asks the UI to restart onto the new binary every so often until it does.
-/// The UI side defers while a call, a recording, or unsent text is in
-/// flight, so a DNF upgrade never cuts those off.
+/// The UI side defers while a call, a recording, an open dialog, or unsent
+/// text is in flight, so a DNF upgrade never cuts those off.
 pub fn watch_running_binary(tx: UiCommandSender) {
-	crate::util::spawn_named("replaced binary watch", move || loop {
-		std::thread::sleep(std::time::Duration::from_secs(20));
-		if binary_replaced() {
-			let _ = tx.send(UiCommand::BinaryReplaced);
+	crate::util::spawn_named("replaced binary watch", move || {
+		loop {
+			std::thread::sleep(std::time::Duration::from_secs(20));
+			if binary_replaced() {
+				let _ = tx.send(UiCommand::BinaryReplaced);
+			}
 		}
 	});
 }
@@ -166,8 +162,9 @@ pub fn show(frame: &Frame, tx: &UiCommandSender, result: Outcome) {
 		Outcome::Rpm if !BUSY.swap(true, Ordering::SeqCst) => {
 			let tx = tx.clone();
 			crate::util::spawn_named("DNF update", move || {
-				let status =
-					system("/usr/bin/pkexec").args([DNF, "--refresh", "-y", REQUIRE_REPO, "upgrade", PACKAGE]).status();
+				let status = Command::new("/usr/bin/pkexec")
+					.args([DNF, "--refresh", "-y", REQUIRE_REPO, "upgrade", PACKAGE])
+					.status();
 				let result =
 					if status.is_ok_and(|s| s.success()) { Outcome::Installed } else { Outcome::InstallFailed };
 				BUSY.store(false, Ordering::SeqCst);

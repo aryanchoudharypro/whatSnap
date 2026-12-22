@@ -23,13 +23,18 @@ fn shown_chats() -> MutexGuard<'static, HashMap<String, Instant>> {
 }
 
 fn notify(title: &str, body: &str) -> crate::error::Result<()> {
-	std::process::Command::new("notify-send")
-		.arg("--app-name=whatSnap")
-		.arg(title)
-		.arg(body)
+	let mut child = std::process::Command::new("notify-send")
+		// "--", or a message that starts with a dash is read as an option.
+		.args(["--app-name=whatSnap", "--", title, &escape_markup(body)])
 		.spawn()
 		.map_err(|e| crate::error::Error::msg(format!("notify-send: {e}")))?;
+	crate::util::spawn_named("notify-send", move || child.wait());
 	Ok(())
+}
+
+/// Desktops read a notification's body as markup.
+fn escape_markup(text: &str) -> String {
+	text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 pub fn show_chat_toast(
@@ -66,5 +71,13 @@ pub fn clear_read_chat_toasts(is_read: impl Fn(&str) -> bool) {
 		.collect();
 	for jid in read {
 		clear_chat_toasts(&jid);
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	#[test]
+	fn a_message_is_not_read_as_markup() {
+		assert_eq!(super::escape_markup("<b>1 & 2</b>"), "&lt;b&gt;1 &amp; 2&lt;/b&gt;");
 	}
 }

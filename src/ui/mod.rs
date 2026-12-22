@@ -15,9 +15,9 @@ pub mod emoji_panel;
 pub mod emoji_replace;
 #[cfg_attr(not(target_os = "windows"), path = "gdi_linux.rs")]
 pub mod gdi;
+pub mod group_data;
 #[cfg(not(target_os = "windows"))]
 pub mod gtk;
-pub mod group_data;
 pub mod keys;
 pub mod media_player;
 pub mod message_art;

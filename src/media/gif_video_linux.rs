@@ -14,8 +14,7 @@ pub(crate) fn gif_to_mp4(gif_path: &str, mp4_path: &str) -> crate::error::Result
 	if !status.success() {
 		crate::error::bail!("ffmpeg couldn't convert this GIF");
 	}
-	crate::media::video_thumbnail::first_frame_png(gif_path)
-		.ok_or_else(|| crate::error::err!("GIF has no frames"))
+	crate::media::video_thumbnail::first_frame_png(gif_path).ok_or_else(|| crate::error::err!("GIF has no frames"))
 }
 
 /// Scales RGBA pixels to `(dw, dh)` with a plain bilinear blend.

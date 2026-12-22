@@ -1,5 +1,16 @@
 use std::path::PathBuf;
 
+/// The path whatSnap was started from. Once an upgrade replaces that file, Linux
+/// reports it with " (deleted)" on the end, which names nothing.
+pub fn current_exe() -> std::io::Result<PathBuf> {
+	let exe = std::env::current_exe()?;
+	#[cfg(target_os = "linux")]
+	if let Some(path) = exe.to_str().and_then(|path| path.strip_suffix(" (deleted)")) {
+		return Ok(path.into());
+	}
+	Ok(exe)
+}
+
 pub fn app_data_dir() -> PathBuf {
 	let dir = local_app_data_base().join("whatSnap");
 	let _ = std::fs::create_dir_all(&dir);

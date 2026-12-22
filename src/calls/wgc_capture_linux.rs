@@ -1,6 +1,6 @@
 //! Linux stub: Windows Graphics Capture is a Windows API; there is no
-//! Linux counterpart in this port and screen sharing is off on Linux
-//! (see LINUX_PORT_PLAN.md). Only the Windows `screen_capture.rs`
+//! Linux counterpart in this port and screen sharing is off on Linux.
+//! Only the Windows `screen_capture.rs`
 //! constructs these types, and it is itself stubbed on Linux, so the
 //! handle payloads of the Windows enum (`HWND`/`HMONITOR`) are plain
 //! `isize` here - no external caller ever builds a `WgcTarget`.

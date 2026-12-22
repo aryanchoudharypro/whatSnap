@@ -65,9 +65,7 @@ impl MessageList {
 		let checks = CheckListBox::builder(parent).build();
 		type_ahead::attach(checks);
 		// SAFETY: wxCheckListBox is a wxListBox.
-		let list = unsafe {
-			< ListBox as wxdragon::window::FromWindowWithClassName>::from_ptr(checks.handle_ptr())
-		};
+		let list = unsafe { <ListBox as wxdragon::window::FromWindowWithClassName>::from_ptr(checks.handle_ptr()) };
 		Self::wrap(list, Some(checks), label)
 	}
 

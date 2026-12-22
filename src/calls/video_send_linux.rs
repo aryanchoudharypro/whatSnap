@@ -1,4 +1,4 @@
-//! Linux stub: video calls are off on Linux (see LINUX_PORT_PLAN.md).
+//! Linux stub: video calls are off on Linux.
 //! `start_video_send` keeps the Windows contract - it never fails
 //! synchronously; the failure is reported once through
 //! `UiCommand::CameraFailed` / `UiCommand::ScreenShareFailed` - so callers
@@ -13,9 +13,7 @@ use std::{
 	},
 };
 
-use crate::{
-	calls::screen_capture::ShareTarget, platform::paths, ui::wake::UiCommandSender,
-};
+use crate::{calls::screen_capture::ShareTarget, platform::paths, ui::wake::UiCommandSender};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum VideoSource {

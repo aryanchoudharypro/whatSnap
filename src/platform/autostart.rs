@@ -12,7 +12,7 @@ const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 #[cfg(target_os = "windows")]
 const VALUE_NAME: &str = "whaNTV";
 /// Carried by the Run entry so a start with Windows stays in the tray.
-const BACKGROUND_FLAG: &str = "--background";
+pub(crate) const BACKGROUND_FLAG: &str = "--background";
 
 static BACKGROUND_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -129,7 +129,7 @@ pub fn set_enabled(enabled: bool) -> bool {
 	if !enabled {
 		return std::fs::remove_file(&path).is_ok() || !path.exists();
 	}
-	let Ok(exe) = std::env::current_exe() else { return false };
+	let Ok(exe) = crate::platform::paths::current_exe() else { return false };
 	let entry = format!(
 		"[Desktop Entry]\nType=Application\nName=whatSnap\nIcon=whatsnap\nExec={} {BACKGROUND_FLAG}\n",
 		exec_quoted(&exe.to_string_lossy())

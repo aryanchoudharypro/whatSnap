@@ -105,9 +105,7 @@ pub fn copy_files_to_clipboard(paths: &[String]) -> bool {
 		files.add_file(path);
 	}
 	let clipboard = wxdragon::prelude::Clipboard::get();
-	let copied = clipboard
-		.locker()
-		.is_some_and(|_locker| clipboard.set_data(&mut files));
+	let copied = clipboard.locker().is_some_and(|_locker| clipboard.set_data(&mut files));
 	if copied {
 		let _ = clipboard.flush();
 	}

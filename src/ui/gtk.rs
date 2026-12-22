@@ -232,9 +232,8 @@ pub(crate) fn row_at(list: &impl WxWidget, pos: Point) -> Option<u32> {
 	let tree = tree(list);
 	let mut path = null_mut();
 	if tree.is_null()
-		|| unsafe {
-			gtk_tree_view_get_path_at_pos(tree, pos.x, pos.y, &mut path, null_mut(), null_mut(), null_mut())
-		} == 0
+		|| unsafe { gtk_tree_view_get_path_at_pos(tree, pos.x, pos.y, &mut path, null_mut(), null_mut(), null_mut()) }
+			== 0
 	{
 		return None;
 	}

@@ -8367,8 +8367,9 @@ fn keypad_tone(key_code: Option<i32>, shift: bool) -> Option<char> {
 
 #[cfg(test)]
 mod tests {
-	use super::borrow_state_for_event;
 	use std::cell::RefCell;
+
+	use super::borrow_state_for_event;
 
 	// Regression: the message list's selection handler fired while
 	// apply_conversation_messages held the state mutably borrowed

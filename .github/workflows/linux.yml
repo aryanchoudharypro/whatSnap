@@ -4,14 +4,22 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - master
       - linux-port
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
-  WHATSNAP_LINUX_TAG: linux-v0.2.6
-  WHATSNAP_LINUX_REPO: ${{ github.repository }}
+  # The next preview release from the linux-port branch of serrebidev/whatSnap.
+  LINUX_TAG: linux-v0.2.7
 
 jobs:
   build-linux:
@@ -27,7 +35,7 @@ jobs:
             build-essential cmake ninja-build pkg-config perl curl \
             ca-certificates git file gettext \
             libgtk-3-dev libglib2.0-dev libssl-dev libclang-dev clang libasound2-dev \
-            ffmpeg libx11-dev libxext-dev
+            ffmpeg libx11-dev libxext-dev patchelf
       - name: Install Rust
         run: |
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
@@ -38,7 +46,18 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Run tests
-        run: cargo test
+        run: cargo test --workspace
+      - name: Run backend tests
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test ./...
+      # Only these builds look for updates among the preview releases.
+      - name: Set the preview version
+        if: github.repository == 'serrebidev/whatSnap' && github.ref == 'refs/heads/linux-port'
+        run: |
+          echo "WHATSNAP_LINUX_TAG=$LINUX_TAG" >> "$GITHUB_ENV"
+          echo "WHATSNAP_LINUX_REPO=$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
       - name: Build release
         run: cargo build --release
       - name: Bundle binary, backend and libraries
@@ -49,19 +68,23 @@ jobs:
         run: |
           # libasound is deliberately not bundled (its plugin path is
           # distro-specific); the system copy is a runtime dependency.
-          apt-get update && apt-get install -y --no-install-recommends libasound2t64
+          apt-get update && apt-get install -y --no-install-recommends libasound2t64 xvfb xauth dbus procps
           mkdir smoke && tar -xzf whatSnap-linux-x86_64.tar.gz -C smoke
           test ! -e smoke/whatSnap-linux-x86_64/lib/libasound.so.2
           test -x smoke/whatSnap-linux-x86_64/backend/backend
-          if LD_LIBRARY_PATH=smoke/whatSnap-linux-x86_64/lib ldd smoke/whatSnap-linux-x86_64/whatSnap.bin | grep "not found"; then exit 1; fi
-          # No display in CI: reaching GTK initialisation is the pass mark.
-          timeout 15 smoke/whatSnap-linux-x86_64/whatSnap --version 2>&1 | head -3 || true
+          if ldd smoke/whatSnap-linux-x86_64/whatSnap.bin | grep "not found"; then exit 1; fi
+          # Still running after 20 seconds, with its backend, is the pass mark.
+          xvfb-run -a dbus-run-session smoke/whatSnap-linux-x86_64/whatSnap &
+          sleep 20
+          pgrep -x whatSnap.bin
+          pgrep -x backend
       - name: Upload bundle
         uses: actions/upload-artifact@v7
         with:
           name: whatSnap-linux-x86_64
           path: whatSnap-linux-x86_64.tar.gz
           if-no-files-found: error
+          retention-days: 1
 
   smoke-fedora:
     needs: build-linux
@@ -76,17 +99,23 @@ jobs:
         run: |
           # libasound is deliberately not bundled (its plugin path is
           # distro-specific); the system copy is a runtime dependency.
-          dnf install -y alsa-lib
+          dnf install -y alsa-lib xorg-x11-server-Xvfb xauth dbus-daemon procps-ng
           mkdir smoke && tar -xzf whatSnap-linux-x86_64.tar.gz -C smoke
           test ! -e smoke/whatSnap-linux-x86_64/lib/libasound.so.2
           test -x smoke/whatSnap-linux-x86_64/backend/backend
-          if LD_LIBRARY_PATH=smoke/whatSnap-linux-x86_64/lib ldd smoke/whatSnap-linux-x86_64/whatSnap.bin | grep "not found"; then exit 1; fi
-          timeout 15 smoke/whatSnap-linux-x86_64/whatSnap --version 2>&1 | head -3 || true
+          if ldd smoke/whatSnap-linux-x86_64/whatSnap.bin | grep "not found"; then exit 1; fi
+          # Still running after 20 seconds, with its backend, is the pass mark.
+          xvfb-run -a dbus-run-session smoke/whatSnap-linux-x86_64/whatSnap &
+          sleep 20
+          pgrep -x whatSnap.bin
+          pgrep -x backend
 
   release:
     needs: [build-linux, smoke-fedora]
-    if: github.repository == 'serrebidev/whatSnap'
+    if: github.repository == 'serrebidev/whatSnap' && github.ref == 'refs/heads/linux-port'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - name: Download bundle
         uses: actions/download-artifact@v8
@@ -96,7 +125,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$WHATSNAP_LINUX_TAG" --target "$GITHUB_SHA" whatSnap-linux-x86_64.tar.gz \
+          gh release create "$LINUX_TAG" --target "$GITHUB_SHA" whatSnap-linux-x86_64.tar.gz \
             --repo "$GITHUB_REPOSITORY" \
             --title "whatSnap for Linux (port preview)" \
-            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet. v0.2.6 restarts onto the new binary automatically after a DNF upgrade, once no call, recording, or unsent text is in flight. v0.2.5 uses DNF for SerrebiOS updates and checks Linux releases for portable installations."
+            --notes "Linux port of whatSnap: chats, voice notes and audio calls work. Video calls, screen and system-audio sharing, spell check and inline-reply notifications are not available on Linux yet."

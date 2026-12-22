@@ -1,4 +1,4 @@
-//! Linux stub: video calls are off on Linux (see LINUX_PORT_PLAN.md), so
+//! Linux stub: video calls are off on Linux, so
 //! there are no cameras to enumerate. Settings and the call window still
 //! list camera names through here and simply get an empty list.
 //!

@@ -2,7 +2,7 @@
 
 <img src="assets/logo.png" alt="whatSnap logo: a duck in a chat bubble on a green circle" width="128">
 
-whatSnap is a lightweight, fast, and accessible WhatsApp client for Windows. It is designed to be completely usable with screen readers and the keyboard. It does not use a browser or WhatsApp Web in the background. It links to your phone as a WhatsApp companion device, the same way WhatsApp Web and WhatsApp for Windows do.
+whatSnap is a lightweight, fast, and accessible WhatsApp client for Windows, with a Linux port in preview. It is designed to be completely usable with screen readers and the keyboard. It does not use a browser or WhatsApp Web in the background. It links to your phone as a WhatsApp companion device, the same way WhatsApp Web and WhatsApp for Windows do.
 
 whatSnap is in development. Each change to `master` builds a new Development Build on the Releases page, and whatSnap updates itself to it.
 
@@ -31,7 +31,7 @@ Some internal names still say `whantv`, the app's old name: the pipe names, the 
 
 ## Building
 
-whatSnap builds only on Windows. To build, you'll need:
+On Windows, you'll need:
 
 - Rust `1.88.0` or later, with the MSVC toolchain.
 - Go, at the version in `backend/go.mod`.
@@ -43,6 +43,12 @@ cargo build --release
 ```
 
 `build.rs` also runs `go build` in `backend/`, so this one command makes both programs. It generates `target/release/whatSnap.exe` and `target/release/backend/backend.exe`. Keep the two together: `whatSnap.exe` looks for the backend in the `backend` folder next to it. The build also converts `doc/readme.md` to `readme.html`, and fills in the installer script `packaging/whatSnap.iss.in` as `whatSnap.iss`, both in `target/release`.
+
+### Linux
+
+The Linux port uses GTK 3. Video calls, sharing the screen or the computer's sound, video playback, spell check, Windows Hello, and replying from a notification aren't available there yet. To build, you'll need Rust, Go, CMake, Ninja, Clang, ffmpeg, gettext, and the development packages of GTK 3, OpenSSL, and ALSA. `.github/workflows/linux.yml` has the exact list for Debian 13.
+
+`cargo build --release` makes `target/release/whatSnap` and `target/release/backend/backend`. `tools/linux/bundle-deps.sh`, which needs `patchelf`, puts them in one folder with the libraries they need, and that folder runs on Debian 13 and Fedora 45.
 
 ### Release Packages
 
@@ -94,7 +100,7 @@ go vet ./...
 go test ./...
 ```
 
-The backend tests use Windows-only packages, so run them on Windows. On other systems, you can still check the backend with `GOOS=windows go vet ./...`.
+The backend tests run on Windows and Linux. On Linux, you can also check the Windows backend with `GOOS=windows go vet ./...`.
 
 ## Testing on a Real Phone
 

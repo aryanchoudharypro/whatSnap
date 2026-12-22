@@ -10864,7 +10864,7 @@ msgstr ""
 msgid "Could not check for Linux updates. Check your connection or package manager and try again."
 msgstr ""
 
-msgid "DNF finished. Close and reopen whatSnap to use the updated files."
+msgid "DNF finished. whatSnap will restart automatically to use the updated files."
 msgstr ""
 
 msgid "No whatSnap update is available."

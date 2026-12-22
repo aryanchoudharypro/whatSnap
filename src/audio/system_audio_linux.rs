@@ -106,7 +106,8 @@ impl Drop for SystemAudioCapture {
 }
 
 pub(crate) fn start(_mix: Arc<Mutex<SystemMix>>, ui_tx: UiCommandSender) -> SystemAudioCapture {
-	let _ = ui_tx.send(UiCommand::SystemAudioFailed("Sharing your computer's sound isn't available on Linux yet".to_string()));
+	let _ = ui_tx
+		.send(UiCommand::SystemAudioFailed("Sharing your computer's sound isn't available on Linux yet".to_string()));
 	SystemAudioCapture { stop: Arc::new(AtomicBool::new(false)) }
 }
 

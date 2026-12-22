@@ -1,4 +1,4 @@
-//! Linux stub: screen sharing is off on Linux (see LINUX_PORT_PLAN.md),
+//! Linux stub: screen sharing is off on Linux,
 //! so there is nothing to offer in the share picker and nothing to
 //! capture. The pure pixel helpers are copied verbatim from the Windows
 //! file - they have no platform dependencies and the Windows
