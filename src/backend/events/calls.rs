@@ -1099,7 +1099,6 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						is_video,
 					));
 					parts.call_parts.caller_info.show(true);
-					parts.call_parts.mute_btn.set_label(crate::i18n::tr("Mute microphone"));
 					parts.call_parts.mute_btn.show(true);
 					parts.call_parts.camera_btn.set_label(crate::i18n::tr("Turn camera on"));
 					parts.call_parts.camera_btn.show(true);
