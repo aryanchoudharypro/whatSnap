@@ -68,9 +68,14 @@ pub fn wait_for_previous_instance(mut args: impl Iterator<Item = String>) {
 	}
 }
 
-pub fn spawn_restarted_copy() -> std::io::Result<()> {
-	let exe = std::env::current_exe()?;
-	std::process::Command::new(exe).arg(format!("{RESTART_FLAG_PREFIX}{}", std::process::id())).spawn()?;
+/// `hidden` starts the new copy in the tray, without showing its window.
+pub fn spawn_restarted_copy(hidden: bool) -> std::io::Result<()> {
+	let mut command = std::process::Command::new(crate::platform::paths::current_exe()?);
+	command.arg(format!("{RESTART_FLAG_PREFIX}{}", std::process::id()));
+	if hidden {
+		command.arg(crate::platform::autostart::BACKGROUND_FLAG);
+	}
+	command.spawn()?;
 	Ok(())
 }
 

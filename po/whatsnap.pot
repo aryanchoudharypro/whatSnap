@@ -2801,7 +2801,7 @@ msgstr ""
 msgid "D&elete"
 msgstr ""
 
-msgid "DNF finished. Close and reopen whatSnap to use the updated files."
+msgid "DNF finished. whatSnap will restart automatically to use the updated files."
 msgstr ""
 
 msgid "Dark"
