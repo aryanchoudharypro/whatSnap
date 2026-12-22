@@ -1,5 +1,13 @@
 use crate::{AppState, ui::window::WindowParts};
 
+#[cfg(target_os = "linux")]
+#[path = "tray_icon_linux.rs"]
+mod icon;
+#[cfg(target_os = "linux")]
+pub(crate) use icon::TrayIcon;
+#[cfg(not(target_os = "linux"))]
+pub(crate) use wxdragon::prelude::TaskBarIcon as TrayIcon;
+
 /// Independent of the call hotkeys, which are registered only while ringing.
 pub(crate) fn register_toggle_hotkey(
 	ui_tx: &crate::ui::wake::UiCommandSender,
@@ -88,7 +96,7 @@ pub(crate) fn restore_main_window(frame: &wxdragon::prelude::Frame) {
 ///
 /// Never call this from inside the tray menu's own handler: send
 /// `UiCommand::ExitApp` instead, so the menu has finished with the icon first.
-pub(crate) fn quit_app(tray_icon: &wxdragon::prelude::TaskBarIcon, windows: &[wxdragon::prelude::Frame]) {
+pub(crate) fn quit_app(tray_icon: &TrayIcon, windows: &[wxdragon::prelude::Frame]) {
 	if crate::platform::quit::is_quitting() {
 		return;
 	}
