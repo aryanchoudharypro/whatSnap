@@ -1,5 +1,13 @@
 use crate::{AppState, ui::window::WindowParts};
 
+#[cfg(target_os = "linux")]
+#[path = "tray_icon_linux.rs"]
+mod icon;
+#[cfg(target_os = "linux")]
+pub(crate) use icon::TrayIcon;
+#[cfg(not(target_os = "linux"))]
+pub(crate) use wxdragon::prelude::TaskBarIcon as TrayIcon;
+
 /// Independent of the call hotkeys, which are registered only while ringing.
 pub(crate) fn register_toggle_hotkey(
 	ui_tx: &crate::ui::wake::UiCommandSender,
@@ -95,7 +103,7 @@ pub(crate) fn restore_main_window(frame: &wxdragon::prelude::Frame) {
 ///
 /// Never call this from inside the tray menu's own handler: send
 /// `UiCommand::ExitApp` instead, so the menu has finished with the icon first.
-pub(crate) fn quit_app(tray_icon: &wxdragon::prelude::TaskBarIcon, windows: &[wxdragon::prelude::Frame]) {
+pub(crate) fn quit_app(tray_icon: &TrayIcon, windows: &[wxdragon::prelude::Frame]) {
 	if crate::platform::quit::is_quitting() {
 		return;
 	}
@@ -319,15 +327,8 @@ pub(crate) fn enable_keyboard_select() {
 	}
 }
 
-/// Linux: no-ops. Keyboard select and the TaskbarCreated re-install are
-/// Shell_NotifyIcon behaviours with no wxGTK counterpart behind these
-/// signatures: `set_on_select`/`set_on_taskbar_created` receive no
-/// TaskBarIcon to bind a wx handler to, so the closures are dropped.
-/// The tray popup menu itself still works: window.rs binds it through
-/// TaskBarIcon::on_menu + set_popup_menu, which are cross-platform.
-/// Behaviour lost on Linux: click/Enter on the tray icon does not
-/// restore the window, and the icon is not re-installed if the tray
-/// host restarts. Restoring still works from the popup menu's Open item.
+/// Linux: no-ops. `TrayIcon` answers the keyboard itself, and comes back when the
+/// panel restarts.
 #[cfg(not(target_os = "windows"))]
 pub(crate) fn enable_keyboard_select() {}
 

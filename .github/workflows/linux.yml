@@ -19,7 +19,7 @@ permissions:
 
 env:
   # The next preview release from the linux-port branch of serrebidev/whatSnap.
-  LINUX_TAG: linux-v0.2.7
+  LINUX_TAG: linux-v0.2.8
 
 jobs:
   build-linux:

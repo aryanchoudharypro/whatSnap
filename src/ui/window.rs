@@ -487,7 +487,7 @@ pub struct WindowParts {
 	pub group_data_dialog: crate::ui::group_data::GroupDataDialogParts,
 	pub conversations_parts: crate::ui::conversations::ConversationsPanelParts,
 	pub settings_dialog: crate::ui::dialogs::settings_dialog::SettingsDialogParts,
-	pub tray_icon: Rc<TaskBarIcon>,
+	pub tray_icon: Rc<crate::platform::tray::TrayIcon>,
 }
 
 impl LoginControls {
@@ -1657,7 +1657,10 @@ pub fn build_main_window() -> WindowParts {
 	let conversation_data_dialog = crate::ui::conversation_data::build_conversation_data_dialog(&frame);
 	let group_data_dialog = crate::ui::group_data::build_group_data_dialog(&frame);
 	let settings_dialog = crate::ui::dialogs::settings_dialog::build_settings_dialog(&frame);
-	let tray_icon = Rc::new(TaskBarIcon::builder().build());
+	let tray_icon = TaskBarIcon::builder().build();
+	#[cfg(target_os = "linux")]
+	let tray_icon = crate::platform::tray::TrayIcon::new(tray_icon);
+	let tray_icon = Rc::new(tray_icon);
 
 	let conv_panel = crate::ui::conversations::build_conversations_panel(&content_panel);
 
@@ -2747,6 +2750,8 @@ pub fn bind_input_handlers(
 	});
 
 	let tray_icon = parts.tray_icon.clone();
+	#[cfg(target_os = "linux")]
+	tray_icon.connect(ui_tx.clone());
 	let tray_bitmap = theme::build_app_icon(32);
 	// Whether an Enter release still to come has already been dealt with, so
 	// the chat list mustn't open a chat on it. See its uses on the chat list.

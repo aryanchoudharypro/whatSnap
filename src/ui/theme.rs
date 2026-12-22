@@ -480,7 +480,7 @@ pub fn style_sidebar_heading(label: &StaticText) {
 	label.set_foreground_color(Palette::SIDEBAR_TEXT());
 }
 
-const APP_ICON_32: &[u8] = include_bytes!("../../assets/icon-32.rgba");
+pub(crate) const APP_ICON_32: &[u8] = include_bytes!("../../assets/icon-32.rgba");
 const APP_ICON_96: &[u8] = include_bytes!("../../assets/icon-96.rgba");
 
 pub fn build_app_icon(size: u32) -> wxdragon::bitmap::Bitmap {
