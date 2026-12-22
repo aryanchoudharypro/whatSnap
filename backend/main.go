@@ -82,7 +82,7 @@ func (acc *Account) buildClient(deviceStore *store.Device) *whatsmeow.Client {
 		}
 		return nil
 	}
-	c.AddEventHandler(acc.eventHandler)
+	c.AddEventHandlerWithSuccessStatus(acc.eventHandler)
 	return c
 }
 

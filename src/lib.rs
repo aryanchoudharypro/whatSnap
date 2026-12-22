@@ -432,10 +432,11 @@ pub fn friendly_preview_text(text: &str) -> String {
 			i18n::tr("This message was deleted").to_string()
 		}
 		"[Unsupported Message]" => {
-			if i18n::is_indonesian() {
-				"Pesan belum didukung".to_string()
-			} else {
+			let translated = i18n::tr("[Unsupported Message]");
+			if translated == "[Unsupported Message]" {
 				i18n::tr("Message").to_string()
+			} else {
+				translated.trim_matches(['[', ']']).to_string()
 			}
 		}
 		// Shown without *bold* / _italic_ markers, like WhatsApp Web's

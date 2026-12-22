@@ -116,7 +116,7 @@ static RICH_PREFIX_TEXTS: [&str; 11] = [
 ];
 
 /// Error and status messages said exactly like this.
-static BACKEND_TEXTS: [&str; 130] = [
+static BACKEND_TEXTS: [&str; 131] = [
 	"Invalid call link",
 	"This call is full.",
 	"Please update WhatsApp to join this call.",
@@ -247,6 +247,7 @@ static BACKEND_TEXTS: [&str; 130] = [
 	"The transcription server address must start with https:// or http://.",
 	"The transcription server took too long to answer.",
 	"The transcription server's answer had no transcript in it.",
+	"The request is too large. Try sending less text or fewer items at once.",
 ];
 
 /// "Something failed: {}" errors, the reason kept as it is.

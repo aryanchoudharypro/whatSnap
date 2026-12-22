@@ -15,11 +15,39 @@ use crate::{
 	ui::window::WindowParts,
 };
 
+/// Whether the chat takes calls, as WA Web decides it: not yourself, bots,
+/// WhatsApp's own announcements, blocked people, channels, broadcasts or
+/// communities, and not a Cloud API business that doesn't take calls.
 pub(crate) fn can_call(s: &AppState, jid: &str) -> bool {
 	!s.blocked_jids.contains(jid)
+		&& !s.no_call_jids.contains(jid)
 		&& !jid.ends_with("@newsletter")
 		&& !jid.ends_with("@broadcast")
+		&& !jid.ends_with("@bot")
+		&& jid != "0@s.whatsapp.net"
 		&& !s.community_jids.contains(jid)
+		&& !is_own_chat(jid)
+}
+
+/// `can_call`, and the chat isn't a business that takes voice calls only.
+pub(crate) fn can_video_call(s: &AppState, jid: &str) -> bool {
+	can_call(s, jid) && !s.no_video_call_jids.contains(jid)
+}
+
+fn is_own_chat(jid: &str) -> bool {
+	let own = crate::ui::owner_draw::own_jid();
+	!own.is_empty() && own == jid
+}
+
+/// A business can limit its calls to some countries (ISO codes); the user's
+/// own number has to be from one of them. No list means no limit.
+pub(crate) fn calls_allowed_in(own_phone: &str, countries: &[String]) -> bool {
+	countries.is_empty()
+		|| whatsnap::countries::COUNTRIES.iter().any(|(_, iso, code)| {
+			countries.iter().any(|c| c.eq_ignore_ascii_case(iso))
+				&& !own_phone.is_empty()
+				&& own_phone.starts_with(code)
+		})
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -103,7 +131,7 @@ pub(crate) fn apply_call_buttons(s: &AppState, parts: &WindowParts, jid: &str) {
 	let joinable = can_call && joinable_call_for_chat(s, jid).is_some();
 	let c = &parts.conversations_parts;
 	c.place_call_btn.show(can_call && !joinable);
-	c.place_video_call_btn.show(can_call && !joinable);
+	c.place_video_call_btn.show(can_video_call(s, jid) && !joinable);
 	c.join_call_btn.set_label(crate::i18n::tr(if joinable_call_for_chat(s, jid).is_some_and(|c| c.voice_chat) {
 		"Join voice chat"
 	} else {
@@ -353,12 +381,20 @@ fn place_call_impl(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, video
 		join_group_call(state, parts, join);
 		return;
 	}
+	let callable = if video { can_video_call(&state.borrow(), &jid) } else { can_call(&state.borrow(), &jid) };
+	if !callable {
+		return;
+	}
 	state.borrow_mut().selected_chat = Some(jid.clone());
 	dial(state, parts, jid, video);
 }
 
 pub(crate) fn call_contact(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, jid: String, video: bool) {
-	if crate::ui_commands::blocking::stop_if_blocked_jid(state, parts, &jid) || !can_call(&state.borrow(), &jid) {
+	if crate::ui_commands::blocking::stop_if_blocked_jid(state, parts, &jid) {
+		return;
+	}
+	let callable = if video { can_video_call(&state.borrow(), &jid) } else { can_call(&state.borrow(), &jid) };
+	if !callable {
 		return;
 	}
 	dial(state, parts, jid, video);
@@ -639,7 +675,45 @@ pub(crate) fn clear_waiting_call(s: &mut AppState, parts: &WindowParts) {
 	crate::audio::stop_call_waiting_tone(s);
 	parts.call_parts.waiting_answer_btn.show(false);
 	parts.call_parts.waiting_decline_btn.show(false);
+	parts.call_parts.waiting_silence_btn.show(false);
+	parts.call_parts.waiting_silence_caller_btn.show(false);
 	parts.call_parts.frame.layout();
+	refresh_waiting_info(s, parts);
+}
+
+/// Rewrites the waiting call lines at the end of the call info box (adds,
+/// changes or removes them) and leaves the rest and the caret as they are.
+pub(crate) fn refresh_waiting_info(s: &AppState, parts: &WindowParts) {
+	let info = parts.call_parts.caller_info.get_value();
+	let marker = format!("\r\n{}", crate::i18n::tr_fmt("Call waiting: {}", &[&""]));
+	let base = info.find(&marker).map_or(info.as_str(), |at| &info[..at]);
+	let updated = s.call_info_with_waiting(base.to_string());
+	if updated != info {
+		let caret = parts.call_parts.caller_info.get_insertion_point();
+		parts.call_parts.caller_info.set_value(&updated);
+		parts.call_parts.caller_info.set_insertion_point(caret);
+	}
+}
+
+/// Quiets the waiting call (its tone stops, the caller still hears it ring);
+/// with `whole_caller`, also any more calls from them until this call ends.
+pub(crate) fn silence_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, whole_caller: bool) {
+	let mut s = state.borrow_mut();
+	let Some(waiting) = s.call_waiting.clone() else { return };
+	crate::backend::events::call_log(parts, &s, "silence waiting pressed", &waiting.id);
+	crate::audio::stop_call_waiting_tone(&mut s);
+	parts.call_parts.waiting_silence_btn.show(false);
+	let msg = if whole_caller {
+		s.silence_waiting_caller(&waiting.caller);
+		parts.call_parts.waiting_silence_caller_btn.show(false);
+		parts.call_parts.waiting_answer_btn.set_focus();
+		crate::i18n::tr_fmt("Calls from {} silenced until this call ends.", &[&waiting.name])
+	} else {
+		parts.call_parts.waiting_silence_caller_btn.set_focus();
+		crate::i18n::tr("Waiting call silenced.").to_string()
+	};
+	parts.call_parts.frame.layout();
+	announce_call(parts, &msg, Priority::High);
 }
 
 /// Ends the current call and answers the one waiting (WhatsApp's "End and
@@ -647,7 +721,7 @@ pub(crate) fn clear_waiting_call(s: &mut AppState, parts: &WindowParts) {
 /// incoming call marked to be answered at once.
 pub(crate) fn answer_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
 	let mut s = state.borrow_mut();
-	let Some((waiting_id, _)) = s.call_waiting.clone() else { return };
+	let Some(waiting_id) = s.call_waiting.as_ref().map(|w| w.id.clone()) else { return };
 	crate::backend::events::call_log(parts, &s, "end and answer pressed", &waiting_id);
 	let msg = serde_json::json!({
 		"action": "answer_waiting_call",
@@ -664,8 +738,12 @@ pub(crate) fn answer_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 /// Declines the waiting call and stays on the current one.
 pub(crate) fn decline_waiting_call(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
 	let mut s = state.borrow_mut();
-	let Some((waiting_id, _)) = s.call_waiting.clone() else { return };
+	let Some(waiting) = s.call_waiting.clone() else { return };
+	let waiting_id = waiting.id;
 	crate::backend::events::call_log(parts, &s, "decline waiting pressed", &waiting_id);
+	if s.settings.call_waiting_quiet_repeats {
+		s.silence_waiting_caller(&waiting.caller);
+	}
 	let msg = serde_json::json!({
 		"action": "decline_waiting_call",
 		"data": { "call_id": waiting_id }
@@ -952,6 +1030,7 @@ pub(crate) fn toggle_camera(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 		secs,
 		s.call_is_reconnecting,
 	);
+	let running_info = s.call_info_with_waiting(running_info);
 	parts.call_parts.caller_info.set_value(&running_info);
 	crate::calls::helpers::show_call_device_combos(&s, parts);
 	drop(s);

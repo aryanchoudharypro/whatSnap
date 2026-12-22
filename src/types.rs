@@ -159,8 +159,6 @@ pub enum UiCommand {
 	CloseLockedChats,
 	/// Lock the whole app now (Account, Lock App).
 	LockApp,
-	/// Account, App Lock: turn the app lock on or off.
-	AppLockSettings,
 	SearchInConversation(String),
 	ToggleSearchPanel,
 	CloseSearch,
@@ -362,6 +360,8 @@ pub enum UiCommand {
 	RejectCall,
 	AnswerWaitingCall,
 	DeclineWaitingCall,
+	SilenceWaitingCall,
+	SilenceWaitingCaller,
 	CallHotkey(crate::calls::hotkeys::CallHotkey),
 	MuteCall,
 	LeaveCall,
@@ -783,6 +783,10 @@ pub(crate) struct StatusItem {
 	pub(crate) text_color: u32,
 	pub(crate) font: i32,
 	pub(crate) mention_kind: String,
+	/// A followed channel's status: no replies or reactions, only a like.
+	pub(crate) channel: bool,
+	/// The server lets this account like channel statuses.
+	pub(crate) can_like: bool,
 }
 
 #[derive(Clone)]

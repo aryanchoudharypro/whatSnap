@@ -581,6 +581,17 @@ func (acc *Account) handlePrepareMedia(conn net.Conn, raw json.RawMessage) {
 	if err := json.Unmarshal(raw, &data); err != nil || data.MessageID == "" {
 		return
 	}
+	if isChannelStatusID(data.MessageID) {
+		go func() {
+			path, mediaType, mimetype, err := acc.prepareChannelStatusMedia(data.MessageID)
+			if err != nil {
+				acc.sendEvent(conn, "media_failed", map[string]string{"message_id": data.MessageID, "message": friendlyMediaError(err)})
+				return
+			}
+			acc.sendMediaReady(conn, data.MessageID, path, mediaType, mimetype, "")
+		}()
+		return
+	}
 	if acc.viewOnceState(data.MessageID) != 0 {
 		acc.sendEvent(conn, "media_failed", map[string]string{"message_id": data.MessageID, "message": "View once media opens outside the viewer."})
 		return

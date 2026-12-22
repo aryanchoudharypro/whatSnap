@@ -137,6 +137,13 @@ func (acc *Account) handleReactStatus(raw json.RawMessage) {
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return
 	}
+	// A channel's status takes only a like, as in WA Web.
+	if isChannelStatusID(data.ID) {
+		if data.Emoji == whatsmeow.StatusLikeEmoji || data.Emoji == "" {
+			acc.likeChannelStatus(data.ID, data.Emoji != "")
+		}
+		return
+	}
 	// The like is a real reaction, sent to the poster alone (WA Web's
 	// sendStatusReaction); the other emoji are quick replies in their chat.
 	if data.Emoji == whatsmeow.StatusLikeEmoji {
@@ -173,6 +180,10 @@ func (acc *Account) handleReactStatus(raw json.RawMessage) {
 func (acc *Account) handleLikeStatus(raw json.RawMessage) {
 	var data StatusTargetData
 	if err := json.Unmarshal(raw, &data); err != nil || data.ID == "" {
+		return
+	}
+	if isChannelStatusID(data.ID) {
+		acc.likeChannelStatus(data.ID, data.Liked)
 		return
 	}
 	acc.likeStatus(data.ID, data.Liked)

@@ -390,6 +390,7 @@ pub(crate) fn show_group_invite_link(
 		}
 	});
 	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 
 	link_field.set_focus();
 	link_field.set_selection(0, link_field.get_last_position());
@@ -579,6 +580,7 @@ pub(crate) fn show_channel_info(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 		}
 	});
 	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 
 	details_field.set_focus();
 	dialog.show_modal();

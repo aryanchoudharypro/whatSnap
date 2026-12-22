@@ -443,6 +443,20 @@ mod caller_info_tests {
 			"Call ended. Connection lost with Asha\r\nDuration: 2:00"
 		);
 	}
+
+	#[test]
+	fn waiting_call_info_names_the_caller_and_their_number() {
+		let number = whatsnap::phone::format_international("14155550100").unwrap_or_else(|| "+14155550100".to_string());
+		assert_eq!(
+			waiting_call_info_text("voice call from Asha", "Asha", Some("14155550100")),
+			format!("Call waiting: voice call from Asha\r\n{number}")
+		);
+		assert_eq!(
+			waiting_call_info_text("voice call from +1 415-555-0100", "+1 415-555-0100", Some("14155550100")),
+			"Call waiting: voice call from +1 415-555-0100"
+		);
+		assert_eq!(waiting_call_info_text("voice call from Asha", "Asha", None), "Call waiting: voice call from Asha");
+	}
 }
 
 pub(crate) fn incoming_call_description(
@@ -461,6 +475,36 @@ pub(crate) fn incoming_call_description(
 		(true, Some(group)) => format!("{prefix} {caller} {} {group}", crate::i18n::tr("in")),
 		_ => format!("{prefix} {caller}"),
 	}
+}
+
+/// The incoming call notification's text, such as "Voice call from Ana" or
+/// "Group video call from Ana in Family".
+pub(crate) fn incoming_call_toast_body(
+	is_group: bool,
+	is_video: bool,
+	caller: &str,
+	group_name: Option<&str>,
+) -> String {
+	match (is_group, is_video, group_name) {
+		(true, true, Some(group)) => crate::i18n::tr_fmt("Group video call from {} in {}", &[&caller, &group]),
+		(true, false, Some(group)) => crate::i18n::tr_fmt("Group voice call from {} in {}", &[&caller, &group]),
+		(true, true, None) => crate::i18n::tr_fmt("Group video call from {}", &[&caller]),
+		(true, false, None) => crate::i18n::tr_fmt("Group voice call from {}", &[&caller]),
+		(false, true, _) => crate::i18n::tr_fmt("Video call from {}", &[&caller]),
+		(false, false, _) => crate::i18n::tr_fmt("Voice call from {}", &[&caller]),
+	}
+}
+
+/// The call info box lines for a call waiting during this one: what it is,
+/// then the caller's number when their name isn't already the number.
+pub(crate) fn waiting_call_info_text(description: &str, name: &str, phone_digits: Option<&str>) -> String {
+	let mut text = crate::i18n::tr_fmt("Call waiting: {}", &[&description]);
+	let name_is_number = |digits: &str| name.chars().filter(char::is_ascii_digit).eq(digits.chars());
+	if let Some(digits) = phone_digits.filter(|d| !d.is_empty() && !name_is_number(d)) {
+		text.push_str("\r\n");
+		text.push_str(&whatsnap::phone::format_international(digits).unwrap_or_else(|| format!("+{digits}")));
+	}
+	text
 }
 
 /// Title of the call window, which NVDA reads when it takes focus.

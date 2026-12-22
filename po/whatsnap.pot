@@ -281,6 +281,9 @@ msgstr ""
 msgid "&Help"
 msgstr ""
 
+msgid "&Hide channel"
+msgstr ""
+
 msgid "&Ignore \"{}\""
 msgstr ""
 
@@ -312,6 +315,9 @@ msgid "&Leave group..."
 msgstr ""
 
 msgid "&Like"
+msgstr ""
+
+msgid "&Like latest update"
 msgstr ""
 
 msgid "&Lock Chat"
@@ -1202,7 +1208,7 @@ msgstr ""
 msgid "App Language"
 msgstr ""
 
-msgid "App Loc&k..."
+msgid "App Lock"
 msgstr ""
 
 msgid "App lock"
@@ -1211,19 +1217,7 @@ msgstr ""
 msgid "App lock couldn't be turned on."
 msgstr ""
 
-msgid "App lock is off."
-msgstr ""
-
-msgid "App lock is off. Turn it on with App Lock in the Account menu."
-msgstr ""
-
 msgid "App lock is on. Enter your password to use whatSnap."
-msgstr ""
-
-msgid "App lock is on. It locks {} without use."
-msgstr ""
-
-msgid "App lock is on. You can lock whatSnap with Lock App in the Account menu."
 msgstr ""
 
 msgid "Approve"
@@ -1326,9 +1320,6 @@ msgid "Australia"
 msgstr ""
 
 msgid "Austria"
-msgstr ""
-
-msgid "Auto-lock:"
 msgstr ""
 
 msgid "Automatically check unsaved phone numbers on WhatsApp while typing"
@@ -1547,6 +1538,9 @@ msgstr ""
 msgid "Call Link"
 msgstr ""
 
+msgid "Call Waiting"
+msgstr ""
+
 msgid "Call back"
 msgstr ""
 
@@ -1607,6 +1601,15 @@ msgstr ""
 msgid "Call waiting"
 msgstr ""
 
+msgid "Call waiting notifications: show a notification when someone calls while you're on a call"
+msgstr ""
+
+msgid "Call waiting sound: play the call waiting tone"
+msgstr ""
+
+msgid "Call waiting: {}"
+msgstr ""
+
 msgid "Call waiting: {}. {} ends this call and answers it, {} declines it."
 msgstr ""
 
@@ -1632,6 +1635,9 @@ msgid "Calls"
 msgstr ""
 
 msgid "Calls aren't available yet."
+msgstr ""
+
+msgid "Calls from {} silenced until this call ends."
 msgstr ""
 
 msgid "Cambodia"
@@ -1785,9 +1791,6 @@ msgid "Change the tag shown next to your name in this group"
 msgstr ""
 
 msgid "Change this poll's question for everyone"
-msgstr ""
-
-msgid "Change when it locks"
 msgstr ""
 
 msgid "Changing the channel picture..."
@@ -2181,6 +2184,9 @@ msgid "Confirm Delete"
 msgstr ""
 
 msgid "Confirm Delete Chat"
+msgstr ""
+
+msgid "Confirm password"
 msgstr ""
 
 msgid "Congo - Brazzaville"
@@ -2579,9 +2585,6 @@ msgstr ""
 msgid "Couldn't play the sticker's sound."
 msgstr ""
 
-msgid "Couldn't reach the transcription server: {}"
-msgstr ""
-
 msgid "Couldn't react to the status: {}"
 msgstr ""
 
@@ -2589,9 +2592,6 @@ msgid "Couldn't react: {}"
 msgstr ""
 
 msgid "Couldn't read the group's settings: {}"
-msgstr ""
-
-msgid "Couldn't read the voice message: {}"
 msgstr ""
 
 msgid "Couldn't receive video from"
@@ -2649,9 +2649,6 @@ msgid "Couldn't share your computer's sound: {}"
 msgstr ""
 
 msgid "Couldn't start the camera: {}"
-msgstr ""
-
-msgid "Couldn't start the voice chat: {}"
 msgstr ""
 
 msgid "Couldn't transcribe the voice message: {}"
@@ -2766,6 +2763,9 @@ msgid "Cuba"
 msgstr ""
 
 msgid "Curaçao"
+msgstr ""
+
+msgid "Current password"
 msgstr ""
 
 msgid "Current version: {} ({})"
@@ -3209,7 +3209,7 @@ msgstr ""
 msgid "Empty password. You will be logged out if your next attempt fails."
 msgstr ""
 
-msgid "Enable app lock"
+msgid "Enable app lock: ask for a password whenever whatSnap opens"
 msgstr ""
 
 msgid "Enabling this will keep the Locked Chats button permanently visible in the sidebar on this PC, even when hidden on your phone.\n\nAnyone who can see this screen will know you have locked chats (though opening them will still require your Secret Code or Windows Hello).\n\nDo you want to show the button on this PC?"
@@ -3638,6 +3638,12 @@ msgstr ""
 msgid "Group video call"
 msgstr ""
 
+msgid "Group video call from {}"
+msgstr ""
+
+msgid "Group video call from {} in {}"
+msgstr ""
+
 msgid "Group video call in"
 msgstr ""
 
@@ -3645,6 +3651,12 @@ msgid "Group video call with"
 msgstr ""
 
 msgid "Group voice call"
+msgstr ""
+
+msgid "Group voice call from {}"
+msgstr ""
+
+msgid "Group voice call from {} in {}"
 msgstr ""
 
 msgid "Group voice call in"
@@ -3705,6 +3717,9 @@ msgid "Haiti"
 msgstr ""
 
 msgid "Help"
+msgstr ""
+
+msgid "Hidden channels' status updates are listed last"
 msgstr ""
 
 msgid "Hide Locked Chats"
@@ -4112,6 +4127,9 @@ msgstr ""
 msgid "Like removed."
 msgstr ""
 
+msgid "Like the channel's latest status update"
+msgstr ""
+
 msgid "Liked."
 msgstr ""
 
@@ -4209,6 +4227,9 @@ msgid "Location (optional)"
 msgstr ""
 
 msgid "Lock Ap&p"
+msgstr ""
+
+msgid "Lock Automatically"
 msgstr ""
 
 msgid "Lock Chats Again When Idle For"
@@ -4772,6 +4793,9 @@ msgstr ""
 msgid "Navigation & Layout"
 msgstr ""
 
+msgid "Ne&w status update..."
+msgstr ""
+
 msgid "Ne&xt Spelling Error"
 msgstr ""
 
@@ -4842,6 +4866,9 @@ msgid "New question:"
 msgstr ""
 
 msgid "New reaction"
+msgstr ""
+
+msgid "New, hidden"
 msgstr ""
 
 msgid "New, muted"
@@ -5021,13 +5048,13 @@ msgstr ""
 msgid "No text to copy."
 msgstr ""
 
-msgid "No transcription server is set. Enter one in Settings, Chats."
-msgstr ""
-
 msgid "No unread chats"
 msgstr ""
 
 msgid "No unread messages"
+msgstr ""
+
+msgid "No views yet"
 msgstr ""
 
 msgid "No votes yet"
@@ -5243,6 +5270,9 @@ msgstr ""
 msgid "Open starting position in &maps"
 msgstr ""
 
+msgid "Open the channel"
+msgstr ""
+
 msgid "Open the chat at this message"
 msgstr ""
 
@@ -5367,9 +5397,6 @@ msgid "Password"
 msgstr ""
 
 msgid "Password can only contain letters, numbers and common punctuation."
-msgstr ""
-
-msgid "Password must be {}-{} characters and can only contain letters, numbers and common punctuation."
 msgstr ""
 
 msgid "Password must be {}-{} characters."
@@ -5781,9 +5808,6 @@ msgid "Re&port..."
 msgstr ""
 
 msgid "Re&quest again"
-msgstr ""
-
-msgid "Re-enter password"
 msgstr ""
 
 msgid "Rea&ct..."
@@ -6815,9 +6839,6 @@ msgstr ""
 msgid "Set Profile Photo (No photo set)..."
 msgstr ""
 
-msgid "Set password"
-msgstr ""
-
 msgid "Set tag"
 msgstr ""
 
@@ -6902,6 +6923,24 @@ msgstr ""
 msgid "Silence Unknown Callers"
 msgstr ""
 
+msgid "Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call"
+msgstr ""
+
+msgid "Silence this caller until this call ends"
+msgstr ""
+
+msgid "Silence waiting call"
+msgstr ""
+
+msgid "Silence {} until this call ends"
+msgstr ""
+
+msgid "Silenced call waiting: {}. {} ends this call and answers it, {} declines it."
+msgstr ""
+
+msgid "Silenced calls still show in the call window, and missed ones are kept in the Calls tab."
+msgstr ""
+
 msgid "Silenced unknown call from {}"
 msgstr ""
 
@@ -6948,6 +6987,9 @@ msgid "Sound &only"
 msgstr ""
 
 msgid "Sound files (*.wav;*.mp3;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.flac)|*.wav;*.mp3;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.flac|All files (*.*)|*.*"
+msgstr ""
+
+msgid "Sound from the call is getting through again."
 msgstr ""
 
 msgid "Sound from the call isn't getting through."
@@ -7421,28 +7463,7 @@ msgstr ""
 msgid "The time has to be at least {} minutes from now and no more than {} days ahead."
 msgstr ""
 
-msgid "The transcription server address isn't valid: {}"
-msgstr ""
-
 msgid "The transcription server address must start with https:// or http://."
-msgstr ""
-
-msgid "The transcription server refused the API key {}"
-msgstr ""
-
-msgid "The transcription server returned HTTP error {}"
-msgstr ""
-
-msgid "The transcription server returned an error {}"
-msgstr ""
-
-msgid "The transcription server took too long to answer."
-msgstr ""
-
-msgid "The transcription server's answer had no transcript in it."
-msgstr ""
-
-msgid "The transcription service found no speech in this voice message."
 msgstr ""
 
 msgid "The video couldn't be decoded. The file may be damaged."
@@ -7712,6 +7733,12 @@ msgstr ""
 msgid "Turks and Caicos Islands"
 msgstr ""
 
+msgid "Turn Off App Lock"
+msgstr ""
+
+msgid "Turn On App Lock"
+msgstr ""
+
 msgid "Turn camera off"
 msgstr ""
 
@@ -7724,16 +7751,10 @@ msgstr ""
 msgid "Turn off all sound processing in calls"
 msgstr ""
 
-msgid "Turn off app lock"
-msgstr ""
-
 msgid "Turn off link previews: links you send go without a preview, on all your devices"
 msgstr ""
 
 msgid "Turn on"
-msgstr ""
-
-msgid "Turn the app lock on or off, or change when it locks"
 msgstr ""
 
 msgid "Turn this voice message into text"
@@ -7790,10 +7811,16 @@ msgstr ""
 msgid "Un&block contact"
 msgstr ""
 
+msgid "Un&hide channel"
+msgstr ""
+
 msgid "Un&keep"
 msgstr ""
 
 msgid "Un&like"
+msgstr ""
+
+msgid "Un&like latest update"
 msgstr ""
 
 msgid "Un&lock chat"
@@ -8042,6 +8069,9 @@ msgstr ""
 msgid "Video call connected. Your camera is off."
 msgstr ""
 
+msgid "Video call from {}"
+msgstr ""
+
 msgid "Video call with"
 msgstr ""
 
@@ -8072,6 +8102,9 @@ msgstr ""
 msgid "View &GitHub Repository..."
 msgstr ""
 
+msgid "View &channel"
+msgstr ""
+
 msgid "View Message Text"
 msgstr ""
 
@@ -8097,9 +8130,6 @@ msgid "View once messages can't be forwarded."
 msgstr ""
 
 msgid "View once voice message sent."
-msgstr ""
-
-msgid "View once voice messages can't be transcribed."
 msgstr ""
 
 msgid "View reactions"
@@ -8129,6 +8159,9 @@ msgstr ""
 msgid "Viewed updates"
 msgstr ""
 
+msgid "Viewed, hidden"
+msgstr ""
+
 msgid "Viewed, muted"
 msgstr ""
 
@@ -8151,6 +8184,9 @@ msgid "Voice Messages"
 msgstr ""
 
 msgid "Voice call"
+msgstr ""
+
+msgid "Voice call from {}"
 msgstr ""
 
 msgid "Voice call with"
@@ -8241,6 +8277,9 @@ msgid "Wait for the call to connect before adding someone."
 msgstr ""
 
 msgid "Waiting call declined."
+msgstr ""
+
+msgid "Waiting call silenced."
 msgstr ""
 
 msgid "Waiting for someone in the call to let you in."
@@ -8346,9 +8385,6 @@ msgid "WhatsApp sends these at the time shown, even when this computer is off."
 msgstr ""
 
 msgid "When a message comes in"
-msgstr ""
-
-msgid "When enabled, you'll need to enter your password to unlock whatSnap. Notifications will not appear when your app is locked. If you forget the password, you have to log out and link again."
 msgstr ""
 
 msgid "When someone calls"
@@ -9161,6 +9197,9 @@ msgstr ""
 msgid "video call from"
 msgstr ""
 
+msgid "views, newest first: {}"
+msgstr ""
+
 msgid "voice call from"
 msgstr ""
 
@@ -9198,6 +9237,9 @@ msgid "whatSnap was logged out of WhatsApp: {}"
 msgstr ""
 
 msgid "whatSnap wasn't added to the Share menu, because that needs an administrator to approve it once. You can still send files with Send to in Explorer's menu."
+msgstr ""
+
+msgid "whatSnap will ask for this password when it opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again."
 msgstr ""
 
 msgid "yes"
@@ -9653,7 +9695,7 @@ msgstr ""
 msgid "{} videos"
 msgstr ""
 
-msgid "{} view"
+msgid "{} viewed this status update."
 msgstr ""
 
 msgid "{} views"
@@ -9704,7 +9746,13 @@ msgstr ""
 msgid "{}'s catalogue"
 msgstr ""
 
+msgid "{}'s status updates hidden."
+msgstr ""
+
 msgid "{}'s status updates muted."
+msgstr ""
+
+msgid "{}'s status updates shown again."
 msgstr ""
 
 msgid "{}'s status updates unmuted."

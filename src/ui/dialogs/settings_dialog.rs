@@ -18,6 +18,11 @@ pub const CATEGORY_CHATS: usize = 3;
 /// `AppState::open_settings_at`'s focus for the voice message transcription
 /// switch on the Chats page.
 pub const FOCUS_TRANSCRIPTION: &str = "transcription";
+/// `AppState::open_settings_at`'s focus for the Enable app lock check box.
+pub const FOCUS_APP_LOCK: &str = "app_lock";
+/// WA Web's auto-lock choices; the values are seconds.
+pub const APP_LOCK_DURATION_CHOICES: &[(&str, &str)] =
+	&[("After 1 minute", "60"), ("After 15 minutes", "900"), ("After 1 hour", "3600"), ("After 8 hours", "28800")];
 pub const CATEGORY_PERSONALIZATION: usize = 5;
 pub const CATEGORY_STORAGE: usize = 8;
 
@@ -174,6 +179,9 @@ pub struct SettingsDialogParts {
 	pub call_ringtone_check: CheckBox,
 	pub call_ringtone_picker: SoundPicker,
 	pub group_call_ringtone_picker: SoundPicker,
+	pub call_waiting_notifications_check: CheckBox,
+	pub call_waiting_tone_check: CheckBox,
+	pub call_waiting_quiet_repeats_check: CheckBox,
 	pub follow_dnd_check: CheckBox,
 	pub read_aloud_combo: ComboBox,
 
@@ -242,6 +250,8 @@ pub struct SettingsDialogParts {
 	pub chat_lock_hello_check: CheckBox,
 	pub chat_lock_always_show_sidebar_check: CheckBox,
 	pub chat_lock_auto_lock_combo: ComboBox,
+	pub app_lock_check: CheckBox,
+	pub app_lock_duration_combo: ComboBox,
 	pub chat_lock_on_minimize_check: CheckBox,
 	pub chat_lock_notify_check: CheckBox,
 
@@ -790,6 +800,14 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 	);
 
 	section_divider(&privacy_panel, &privacy_sizer);
+	section_header(&privacy_panel, &privacy_sizer, "App Lock");
+	let app_lock_check =
+		setting_switch(&privacy_panel, &privacy_sizer, "Enable app lock: ask for a password whenever whatSnap opens");
+	let app_lock_duration_combo =
+		visibility_combo(&privacy_panel, &privacy_sizer, "Lock Automatically", APP_LOCK_DURATION_CHOICES);
+	app_lock_duration_combo.set_selection(1);
+
+	section_divider(&privacy_panel, &privacy_sizer);
 	section_header(&privacy_panel, &privacy_sizer, "Chat Lock");
 	let chat_lock_hello_check = setting_switch(&privacy_panel, &privacy_sizer, CHAT_LOCK_HELLO_LABEL);
 	let chat_lock_auto_lock_combo =
@@ -1013,6 +1031,20 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 	let call_ringtone_check = notify_switch("Incoming call sounds: play the ringtone for incoming calls");
 	let call_ringtone_picker = sound_picker("Call ringtone", "Call Ringtone", Kind::Ringtone);
 	let group_call_ringtone_picker = sound_picker("Group call ringtone", "Group Call Ringtone", Kind::Ringtone);
+
+	section_divider(&notifications_panel, &notifications_sizer);
+	section_header(&notifications_panel, &notifications_sizer, "Call Waiting");
+	let call_waiting_notifications_check =
+		notify_switch("Call waiting notifications: show a notification when someone calls while you're on a call");
+	let call_waiting_tone_check = notify_switch("Call waiting sound: play the call waiting tone");
+	let call_waiting_quiet_repeats_check = notify_switch(
+		"Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call",
+	);
+	setting_note(
+		&notifications_panel,
+		&notifications_sizer,
+		"Silenced calls still show in the call window, and missed ones are kept in the Calls tab.",
+	);
 
 	section_divider(&notifications_panel, &notifications_sizer);
 	section_header(&notifications_panel, &notifications_sizer, "Quiet Hours");
@@ -1372,6 +1404,9 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		call_ringtone_check,
 		call_ringtone_picker,
 		group_call_ringtone_picker,
+		call_waiting_notifications_check,
+		call_waiting_tone_check,
+		call_waiting_quiet_repeats_check,
 		follow_dnd_check,
 		read_aloud_combo,
 		theme_combo,
@@ -1434,6 +1469,8 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		chat_lock_hello_check,
 		chat_lock_always_show_sidebar_check,
 		chat_lock_auto_lock_combo,
+		app_lock_check,
+		app_lock_duration_combo,
 		chat_lock_on_minimize_check,
 		chat_lock_notify_check,
 		backup_btn,
@@ -1618,6 +1655,24 @@ impl SettingsDialogParts {
 		}
 		self.read_receipts_check.enable(settings.is_some());
 		self.show_phone_protections(settings);
+	}
+
+	/// Shows where the app lock stands: the check box is ticked while it's
+	/// on, and the auto-lock time shown is the one in use.
+	pub fn show_app_lock(&self, enabled: bool, duration: u32) {
+		self.app_lock_check.set_value(enabled);
+		if enabled {
+			set_combo_from_value(&self.app_lock_duration_combo, APP_LOCK_DURATION_CHOICES, &duration.to_string());
+		}
+	}
+
+	/// The auto-lock time chosen, in seconds.
+	pub fn app_lock_duration(&self) -> u32 {
+		self.app_lock_duration_combo
+			.get_selection()
+			.and_then(|i| APP_LOCK_DURATION_CHOICES.get(i as usize))
+			.and_then(|(_, v)| v.parse().ok())
+			.unwrap_or(900)
 	}
 
 	pub fn show_blocked_count(&self, count: usize) {
@@ -1898,6 +1953,9 @@ impl SettingsDialogParts {
 		self.outgoing_sounds_check.set_value(settings.outgoing_sounds);
 		self.call_notifications_check.set_value(settings.call_notifications);
 		self.call_ringtone_check.set_value(settings.call_ringtone);
+		self.call_waiting_notifications_check.set_value(settings.call_waiting_notifications);
+		self.call_waiting_tone_check.set_value(settings.call_waiting_tone);
+		self.call_waiting_quiet_repeats_check.set_value(settings.call_waiting_quiet_repeats);
 		self.call_start_muted_check.set_value(settings.call_start_muted);
 		self.call_raw_audio_check.set_value(settings.call_raw_audio);
 		self.call_stereo_check.set_value(settings.call_stereo);
@@ -2137,6 +2195,9 @@ impl SettingsDialogParts {
 		settings.outgoing_sounds = self.outgoing_sounds_check.is_checked();
 		settings.call_notifications = self.call_notifications_check.is_checked();
 		settings.call_ringtone = self.call_ringtone_check.is_checked();
+		settings.call_waiting_notifications = self.call_waiting_notifications_check.is_checked();
+		settings.call_waiting_tone = self.call_waiting_tone_check.is_checked();
+		settings.call_waiting_quiet_repeats = self.call_waiting_quiet_repeats_check.is_checked();
 		settings.call_start_muted = self.call_start_muted_check.is_checked();
 		settings.call_raw_audio = self.call_raw_audio_check.is_checked();
 		settings.call_stereo = self.call_stereo_check.is_checked();

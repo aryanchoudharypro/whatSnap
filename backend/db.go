@@ -123,6 +123,7 @@ func (acc *Account) migrateDB() error {
 	if _, err := acc.db.Exec(`CREATE TABLE IF NOT EXISTS status_mutes (jid TEXT PRIMARY KEY)`); err != nil {
 		return err
 	}
+	acc.ensureChannelStatusTable()
 	if _, err := acc.db.Exec(`CREATE TABLE IF NOT EXISTS status_mentions (
 		status_id TEXT NOT NULL,
 		chat_jid TEXT NOT NULL,
@@ -361,6 +362,7 @@ func (acc *Account) migrateDB() error {
 		return err
 	}
 	acc.addColumnIfMissing(colCache, "blocked_contacts", "pn", "TEXT DEFAULT ''")
+	acc.addColumnIfMissing(colCache, "contacts_cache", "biz_cloud_api", "INTEGER")
 	acc.ensureTranscriptTable()
 
 	acc.purgeExpiredStatuses()
@@ -426,6 +428,11 @@ func statusRankSQL(col string) string {
 // ourselves. Using ON CONFLICT throughout means re-delivery / re-sync never
 // creates duplicate rows.
 func (acc *Account) saveMessage(sm StoredMessage) error {
+	return acc.patiently(func() error { return saveMessageWith(acc.db, sm) })
+}
+
+// saveMessageWith is saveMessage inside someone's transaction.
+func saveMessageWith(ex sqlExecer, sm StoredMessage) error {
 	sm.Text = ownStatusMentionText(sm.Text, sm.FromMe)
 	if sm.Status == "" {
 		sm.Status = "sent"
@@ -434,7 +441,7 @@ func (acc *Account) saveMessage(sm StoredMessage) error {
 	if sm.FromMe {
 		sentAt = sm.Timestamp
 	}
-	_, err := acc.db.Exec(`INSERT INTO messages
+	_, err := ex.Exec(`INSERT INTO messages
 			(id, jid, from_me, text, timestamp, sender_jid, raw, status, media_type, media_mimetype, media_filename, media_path, media_size, quoted_id, quoted_text, quoted_sender, sent_at, album_id, server_id, wire_sender)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
@@ -600,7 +607,11 @@ const batchSize = 500
 func (acc *Account) writeBatch(writes []func(tx sqlExecer)) {
 	for start := 0; start < len(writes); start += batchSize {
 		end := min(start+batchSize, len(writes))
-		tx, err := acc.beginStmtTx()
+		var tx *stmtTx
+		err := acc.patiently(func() (err error) {
+			tx, err = acc.beginStmtTx()
+			return err
+		})
 		if err != nil {
 			log.Println("Error starting batched write transaction:", err)
 			return
@@ -768,9 +779,49 @@ func (acc *Account) deleteMessageForMe(id, jid string) error {
 		acc.emptyChatPreview(jid)
 	} else {
 		acc.UpdateChatSnippet(jid)
+		acc.updateChatSortTime(jid)
 	}
 	acc.broadcastChats()
 	return nil
+}
+
+// updateChatSortTime puts a chat back at the time of its newest message that
+// moves chats, after messages were removed from it. Like WA Web
+// (WAWebChatUpdates updateSortTime: chat.t = getLastTimestampMsg(chat).t when
+// a message leaves chat.msgs): a chat left with no such message keeps its time.
+func (acc *Account) updateChatSortTime(jid string) {
+	rows, err := acc.db.Query(`SELECT timestamp, from_me, raw FROM messages
+		WHERE jid = ? AND (text != '' OR media_type != '' OR (raw IS NOT NULL AND length(raw) > 0))
+			AND NOT (COALESCE(media_type, '') = 'system' AND id GLOB '*' || ?)
+		ORDER BY timestamp DESC LIMIT 50`, jid, quietSystemSuffix)
+	if err != nil {
+		return
+	}
+	type candidate struct {
+		ts     int64
+		fromMe bool
+		raw    []byte
+	}
+	var candidates []candidate
+	for rows.Next() {
+		var c candidate
+		if rows.Scan(&c.ts, &c.fromMe, &c.raw) == nil {
+			candidates = append(candidates, c)
+		}
+	}
+	rows.Close()
+	for _, c := range candidates {
+		if c.fromMe && len(c.raw) > 0 {
+			msg := &waE2E.Message{}
+			if proto.Unmarshal(c.raw, msg) == nil && !sentMessageMovesChat(msg) {
+				continue
+			}
+		}
+		if c.ts > 0 {
+			acc.db.Exec(`UPDATE chats SET timestamp = ? WHERE jid = ?`, c.ts, jid)
+		}
+		return
+	}
 }
 
 func (acc *Account) markMessageStarred(id, jid string, starred bool) error {
@@ -1008,6 +1059,112 @@ func (acc *Account) backfillAlbumMessages() {
 }
 
 func (acc *Account) UpdateChatSnippet(jid string) {
+	acc.chatSnippetWrite(jid)(acc.db)
+}
+
+// UpdateChatSnippets refreshes many chats' previews, written together. Those
+// that are already right are not written at all.
+func (acc *Account) UpdateChatSnippets(jids []string) {
+	acc.writeBatch(acc.chatSnippetWrites(jids))
+}
+
+func (acc *Account) chatSnippetWrites(jids []string) []func(tx sqlExecer) {
+	stored := acc.storedPreviews()
+	writes := make([]func(tx sqlExecer), 0, len(jids))
+	for _, jid := range jids {
+		p := acc.chatPreviewNow(jid)
+		old, ok := stored[jid]
+		if !ok {
+			writes = append(writes, p.write(jid))
+		} else if !p.isStoredAs(old) {
+			writes = append(writes, p.writeOver(jid, old))
+		}
+	}
+	return writes
+}
+
+// chatPreview is what a chat's row in the chat list shows.
+type chatPreview struct {
+	snippet, sender string
+	fromMe          int
+	reaction        int
+	emoji           string
+}
+
+// isStoredAs reports whether writing p over old would change nothing.
+func (p chatPreview) isStoredAs(old chatPreview) bool {
+	if p.snippet == "" && p.reaction == 0 {
+		p.snippet = old.snippet
+	}
+	return p == old
+}
+
+func (p chatPreview) write(jid string) func(tx sqlExecer) {
+	return func(tx sqlExecer) {
+		if p.reaction == 1 {
+			tx.Exec(`UPDATE chats SET
+				preview_snippet = ?, preview_sender = ?, preview_from_me = ?,
+				preview_is_reaction = 1, preview_reaction_emoji = ?
+			WHERE jid = ?`, p.snippet, p.sender, p.fromMe, p.emoji, jid)
+			return
+		}
+		tx.Exec(`UPDATE chats SET
+			preview_snippet = COALESCE(NULLIF(?, ''), preview_snippet),
+			preview_sender = ?,
+			preview_from_me = ?,
+			preview_is_reaction = 0,
+			preview_reaction_emoji = ''
+		WHERE jid = ?`, p.snippet, p.sender, p.fromMe, jid)
+	}
+}
+
+// writeOver writes p unless the stored preview is no longer old: then a
+// message has come in meanwhile, with a newer preview.
+func (p chatPreview) writeOver(jid string, old chatPreview) func(tx sqlExecer) {
+	if p.snippet == "" && p.reaction == 0 {
+		p.snippet = old.snippet
+	}
+	return func(tx sqlExecer) {
+		tx.Exec(`UPDATE chats SET
+			preview_snippet = ?, preview_sender = ?, preview_from_me = ?,
+			preview_is_reaction = ?, preview_reaction_emoji = ?
+		WHERE jid = ? AND preview_snippet = ? AND preview_sender = ? AND preview_from_me = ?
+			AND preview_is_reaction = ? AND preview_reaction_emoji = ?`,
+			p.snippet, p.sender, p.fromMe, p.reaction, p.emoji,
+			jid, old.snippet, old.sender, old.fromMe, old.reaction, old.emoji)
+	}
+}
+
+// storedPreviews are the previews in the chat list now. A row with a NULL in
+// it is left out, so it gets written.
+func (acc *Account) storedPreviews() map[string]chatPreview {
+	m := map[string]chatPreview{}
+	rows, err := acc.db.Query(`SELECT jid, preview_snippet, preview_sender, preview_from_me, preview_is_reaction, preview_reaction_emoji FROM chats
+		WHERE preview_snippet IS NOT NULL AND preview_sender IS NOT NULL AND preview_from_me IS NOT NULL
+			AND preview_is_reaction IS NOT NULL AND preview_reaction_emoji IS NOT NULL`)
+	if err != nil {
+		return m
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var jid string
+		var p chatPreview
+		if rows.Scan(&jid, &p.snippet, &p.sender, &p.fromMe, &p.reaction, &p.emoji) == nil {
+			m[jid] = p
+		}
+	}
+	return m
+}
+
+// chatSnippetWrite reads what a chat's preview should be and returns the
+// write that stores it.
+func (acc *Account) chatSnippetWrite(jid string) func(tx sqlExecer) {
+	return acc.chatPreviewNow(jid).write(jid)
+}
+
+// chatPreviewNow reads what a chat's preview should be. An empty snippet
+// leaves the stored one.
+func (acc *Account) chatPreviewNow(jid string) chatPreview {
 	var msgText, msgSender string
 	var msgFromMe, msgDeleted int
 	var msgTS int64
@@ -1028,11 +1185,7 @@ func (acc *Account) UpdateChatSnippet(jid string) {
 		if reactorJID == "me" {
 			fromMe = 1
 		}
-		acc.db.Exec(`UPDATE chats SET
-				preview_snippet = ?, preview_sender = ?, preview_from_me = ?,
-				preview_is_reaction = 1, preview_reaction_emoji = ?
-			WHERE jid = ?`, reactedText, reactorJID, fromMe, emoji, jid)
-		return
+		return chatPreview{reactedText, reactorJID, fromMe, 1, emoji}
 	}
 
 	snippet := ""
@@ -1047,13 +1200,7 @@ func (acc *Account) UpdateChatSnippet(jid string) {
 			snippet = msgText
 		}
 	}
-	acc.db.Exec(`UPDATE chats SET
-			preview_snippet = COALESCE(NULLIF(?, ''), preview_snippet),
-			preview_sender = ?,
-			preview_from_me = ?,
-			preview_is_reaction = 0,
-			preview_reaction_emoji = ''
-		WHERE jid = ?`, snippet, msgSender, msgFromMe, jid)
+	return chatPreview{snippet, msgSender, msgFromMe, 0, ""}
 }
 
 // clearChatPreview empties a chat row's preview after Clear chat left no
@@ -1088,9 +1235,7 @@ func (acc *Account) UpdateAllChatSnippets() {
 		}
 	}
 	rows.Close()
-	for _, jid := range jids {
-		acc.UpdateChatSnippet(jid)
-	}
+	acc.UpdateChatSnippets(jids)
 }
 
 func (acc *Account) setMessageMediaPath(id, path string) error {

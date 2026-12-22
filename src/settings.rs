@@ -104,6 +104,13 @@ pub struct Settings {
 	/// `call_ringtone`. Only this computer has these.
 	pub call_ringtone_sound: String,
 	pub group_call_ringtone_sound: String,
+	/// Settings > Notifications > Call Waiting: a notification and the call
+	/// waiting tone when someone calls during a call. Only this computer has these.
+	pub call_waiting_notifications: bool,
+	pub call_waiting_tone: bool,
+	/// A caller whose waiting call you declined or missed rings quietly
+	/// (no tone, no notification) if they call again during the same call.
+	pub call_waiting_quiet_repeats: bool,
 	/// Start calls with microphone muted by default.
 	pub call_start_muted: bool,
 	/// Settings > Input & Output > Calls: no sound processing in calls at
@@ -258,6 +265,9 @@ impl Default for Settings {
 			call_ringtone: true,
 			call_ringtone_sound: String::new(),
 			group_call_ringtone_sound: String::new(),
+			call_waiting_notifications: true,
+			call_waiting_tone: true,
+			call_waiting_quiet_repeats: true,
 			call_start_muted: false,
 			call_raw_audio: false,
 			call_stereo: false,

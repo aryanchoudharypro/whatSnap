@@ -9,7 +9,8 @@ const AUDIO_HEALTH_GRACE: std::time::Duration = std::time::Duration::from_secs(5
 const AUDIO_HEALTH_QUIET: std::time::Duration = std::time::Duration::from_secs(60);
 
 thread_local! {
-	static AUDIO_HEALTH_SAID: std::cell::Cell<Option<(bool, std::time::Instant)>> = const { std::cell::Cell::new(None) };
+	/// The last audio warning said: its call, whether it was a stall, and when.
+	static AUDIO_HEALTH_SAID: std::cell::RefCell<Option<(String, bool, std::time::Instant)>> = const { std::cell::RefCell::new(None) };
 }
 
 pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) -> bool {
@@ -81,6 +82,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 							0,
 							false,
 						);
+						let running_info = s.call_info_with_waiting(running_info);
 						parts.call_parts.caller_info.set_value(&running_info);
 						parts.call_parts.caller_info.show(true);
 						let title = crate::calls::helpers::format_call_window_title(
@@ -201,6 +203,20 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				if state.borrow().active_call_id.as_deref() != Some(call_id) {
 					return true;
 				}
+				// Sound is getting through again: said only after a warning
+				// was said in this call.
+				if data.get("recovered").and_then(|r| r.as_bool()).unwrap_or(false) {
+					let warned =
+						AUDIO_HEALTH_SAID.with(|said| said.borrow_mut().take_if(|(id, _, _)| *id == call_id).is_some());
+					if warned {
+						announce_call(
+							parts,
+							crate::i18n::tr("Sound from the call is getting through again."),
+							Priority::High,
+						);
+					}
+					return true;
+				}
 				if state.borrow().call_reconnect_sink.is_some() {
 					return true;
 				}
@@ -218,12 +234,12 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				let stalled = data.get("stalled").and_then(|s| s.as_bool()).unwrap_or(false);
 				let now = std::time::Instant::now();
 				let repeat = AUDIO_HEALTH_SAID.with(|said| {
-					let last = said.get();
-					let repeat = last.is_some_and(|(was_stalled, at)| {
-						was_stalled == stalled && now.duration_since(at) < AUDIO_HEALTH_QUIET
+					let mut said = said.borrow_mut();
+					let repeat = said.as_ref().is_some_and(|(id, was_stalled, at)| {
+						id == call_id && *was_stalled == stalled && now.duration_since(*at) < AUDIO_HEALTH_QUIET
 					});
 					if !repeat {
-						said.set(Some((stalled, now)));
+						*said = Some((call_id.to_string(), stalled, now));
 					}
 					repeat
 				});
@@ -470,6 +486,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 							secs,
 							s.call_is_reconnecting,
 						);
+						let running_info = s.call_info_with_waiting(running_info);
 						parts.call_parts.caller_info.set_value(&running_info);
 						crate::calls::helpers::show_call_device_combos(&s, parts);
 					}
@@ -879,7 +896,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				}
 				let caller = data.get("caller").and_then(|c| c.as_str()).unwrap_or("Unknown");
 				let chat_jid = data.get("chat_jid").and_then(|j| j.as_str());
-				let (name, _) = crate::calls::helpers::resolve_call_peer_name_and_phone(
+				let (name, phone) = crate::calls::helpers::resolve_call_peer_name_and_phone(
 					&s.contacts,
 					&s.all_contacts,
 					caller,
@@ -900,32 +917,68 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						s.display_names.get(group_jid).or_else(|| s.contacts.get(group_jid)).cloned()
 					});
 				let description = incoming_call_description(is_group, is_video, &name, group_name.as_deref());
-				s.call_waiting = Some((call_id.to_string(), description.clone()));
+				let caller_key = {
+					let jid = chat_jid.unwrap_or(caller);
+					match jid.split_once('@') {
+						Some((user, server)) => format!("{}@{server}", user.split_once(':').map_or(user, |(u, _)| u)),
+						None => jid.to_string(),
+					}
+				};
+				let silenced = s.waiting_caller_silenced(&caller_key);
+				s.call_waiting = Some(crate::WaitingCall {
+					id: call_id.to_string(),
+					description: description.clone(),
+					caller: caller_key,
+					name: name.clone(),
+					phone,
+				});
 				parts.call_parts.waiting_answer_btn.show(true);
 				parts.call_parts.waiting_decline_btn.show(true);
+				parts.call_parts.waiting_silence_btn.show(!silenced);
+				parts
+					.call_parts
+					.waiting_silence_caller_btn
+					.set_label(&crate::i18n::tr_fmt("Silence {} until this call ends", &[&name]));
+				parts.call_parts.waiting_silence_caller_btn.show(!silenced);
 				parts.call_parts.frame.layout();
-				if s.settings.call_ringtone {
+				crate::ui_commands::calls::refresh_waiting_info(&s, parts);
+				if !silenced && s.settings.call_waiting_tone {
 					crate::audio::start_call_waiting_tone(&mut s);
 				}
 				if s.call_hotkeys.is_none() {
 					let (call_hotkeys, _) = crate::calls::hotkeys::start(&s.ui_tx, &s.keymap);
 					s.call_hotkeys = call_hotkeys;
 				}
-				if s.settings.notifications_enabled && s.settings.call_notifications {
-					let mut body = description.clone();
-					if let Some(first) = body.get_mut(..1) {
-						first.make_ascii_uppercase();
-					}
+				if !silenced && s.settings.notifications_enabled && s.settings.call_waiting_notifications {
+					let body = crate::calls::helpers::incoming_call_toast_body(
+						is_group,
+						is_video,
+						&name,
+						group_name.as_deref(),
+					);
 					show_toast_notification(crate::i18n::tr("Call waiting"), &body);
 				}
 				let chord = |id| s.keymap.global_chord(id).map(|c| c.to_shortcut_string()).unwrap_or_default();
 				let answer_key = chord(crate::keymap::incoming_call::ANSWER);
 				let decline_key = chord(crate::keymap::incoming_call::REJECT);
-				let msg = crate::i18n::tr_fmt(
-					"Call waiting: {}. {} ends this call and answers it, {} declines it.",
-					&[&description, &answer_key, &decline_key],
-				);
-				announce_call(parts, &msg, Priority::High);
+				let (msg, priority) = if silenced {
+					(
+						crate::i18n::tr_fmt(
+							"Silenced call waiting: {}. {} ends this call and answers it, {} declines it.",
+							&[&description, &answer_key, &decline_key],
+						),
+						Priority::Medium,
+					)
+				} else {
+					(
+						crate::i18n::tr_fmt(
+							"Call waiting: {}. {} ends this call and answers it, {} declines it.",
+							&[&description, &answer_key, &decline_key],
+						),
+						Priority::High,
+					)
+				};
+				announce_call(parts, &msg, priority);
 			}
 		}
 		"call_waiting_ended" => {
@@ -934,9 +987,13 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 			{
 				let mut s = state.borrow_mut();
 				call_log(parts, &s, "waiting ended", call_id);
-				let Some((waiting_id, description)) = s.call_waiting.clone() else { return true };
-				if waiting_id != call_id {
+				let Some(waiting) = s.call_waiting.clone() else { return true };
+				if waiting.id != call_id {
 					return true;
+				}
+				let description = waiting.description;
+				if s.settings.call_waiting_quiet_repeats {
+					s.silence_waiting_caller(&waiting.caller);
 				}
 				crate::ui_commands::calls::clear_waiting_call(&mut s, parts);
 				let msg = crate::i18n::tr_fmt("Missed {}.", &[&description]);
@@ -951,7 +1008,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				if let Some(call_id) = data.get("call_id").and_then(|c| c.as_str()) {
 					let mut s = state.borrow_mut();
 					call_log(parts, &s, "incoming", call_id);
-					if s.call_waiting.as_ref().is_some_and(|(id, _)| id == call_id) {
+					if s.call_waiting.as_ref().is_some_and(|w| w.id == call_id) {
 						crate::ui_commands::calls::clear_waiting_call(&mut s, parts);
 					}
 					s.active_call_id = Some(call_id.to_string());
@@ -1006,7 +1063,6 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					let is_video = data.get("is_video").and_then(|v| v.as_bool()).unwrap_or(false);
 					let silenced = data.get("silenced").and_then(|v| v.as_bool()).unwrap_or(false) && !answer_now;
 					s.call_last_target = Some((chat_jid.unwrap_or(caller).to_string(), is_video));
-					let description = incoming_call_description(is_group, is_video, &name, group_name.as_deref());
 					s.call_video = CallVideo {
 						is_video,
 						peer_name: if is_group { None } else { Some(name.clone()) },
@@ -1083,24 +1139,12 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						announce_call(parts, &msg, Priority::High);
 					}
 					if !silenced && s.settings.notifications_enabled && s.settings.call_notifications {
-						let toast_body = if crate::i18n::is_indonesian()
-							&& (description.starts_with("group ")
-								|| description.starts_with("video call ")
-								|| description.starts_with("voice call "))
-						{
-							let kind = if is_video { "Panggilan video" } else { "Panggilan suara" };
-							match (is_group, group_name.as_deref()) {
-								(true, Some(group)) => format!("{kind} grup dari {name} di {group}"),
-								(true, None) => format!("{kind} grup dari {name}"),
-								(false, _) => format!("{kind} dari {name}"),
-							}
-						} else {
-							let mut body = description.clone();
-							if let Some(first) = body.get_mut(..1) {
-								first.make_ascii_uppercase();
-							}
-							body
-						};
+						let toast_body = crate::calls::helpers::incoming_call_toast_body(
+							is_group,
+							is_video,
+							&name,
+							group_name.as_deref(),
+						);
 						show_toast_notification(crate::i18n::tr("Incoming call"), &toast_body);
 					}
 					if !answer_now {
@@ -1228,6 +1272,7 @@ fn refresh_ad_hoc_call_name(s: &crate::AppState, parts: &WindowParts) {
 		secs,
 		s.call_is_reconnecting,
 	);
+	let info = s.call_info_with_waiting(info);
 	let caret = parts.call_parts.caller_info.get_insertion_point();
 	parts.call_parts.caller_info.set_value(&info);
 	parts.call_parts.caller_info.set_insertion_point(caret);

@@ -249,7 +249,7 @@ pub(crate) fn blocklist_received(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 		d.info_field.set_value(&text);
 		let callable = crate::ui_commands::calls::can_call(&s, jid);
 		d.voice_call_btn.show(callable);
-		d.video_call_btn.show(callable);
+		d.video_call_btn.show(crate::ui_commands::calls::can_video_call(&s, jid));
 		d.info_panel.layout();
 	}
 }
@@ -361,8 +361,7 @@ pub(crate) fn info_line(s: &AppState, jid: &str) -> &'static str {
 }
 
 fn blocked_info_line() -> &'static str {
-	let line = crate::i18n::tr("Blocked: Yes\n");
-	if crate::i18n::is_indonesian() && line == "Blocked: Yes\n" { "Diblokir: Ya\n" } else { line }
+	crate::i18n::tr("Blocked: Yes\n")
 }
 
 // The details field starts with Name and Phone; change only the block line

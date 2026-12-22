@@ -26,6 +26,8 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 								text_color: it.get("textColor").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
 								font: it.get("font").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
 								mention_kind: it.get("mentionKind").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+								channel: it.get("channel").and_then(|v| v.as_bool()).unwrap_or(false),
+								can_like: it.get("canLike").and_then(|v| v.as_bool()).unwrap_or(false),
 							});
 						}
 					}
@@ -75,7 +77,12 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 					text_color: data.get("textColor").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
 					font: data.get("font").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
 					mention_kind: data.get("mentionKind").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+					channel: data.get("channel").and_then(|v| v.as_bool()).unwrap_or(false),
+					can_like: data.get("canLike").and_then(|v| v.as_bool()).unwrap_or(false),
 				};
+				if s.status_groups.iter().any(|g| g.items.iter().any(|it| it.id == item.id)) {
+					return true;
+				}
 				if let Some(group) = s.status_groups.iter_mut().find(|g| g.poster_jid == poster_jid) {
 					if group.poster_name == group.poster_jid && !poster_name.is_empty() && poster_name != poster_jid {
 						group.poster_name = poster_name;

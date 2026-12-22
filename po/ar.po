@@ -10633,7 +10633,19 @@ msgstr ""
 msgid "Save the file as"
 msgstr ""
 
-msgid "App Loc&k..."
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 1 minute"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 8 hours"
+msgstr ""
+
+msgid "App Lock"
 msgstr ""
 
 msgid "App lock"
@@ -10642,25 +10654,28 @@ msgstr ""
 msgid "App lock couldn't be turned on."
 msgstr ""
 
-msgid "App lock is off."
-msgstr ""
-
-msgid "App lock is off. Turn it on with App Lock in the Account menu."
-msgstr ""
-
 msgid "App lock is on. Enter your password to use whatSnap."
 msgstr ""
 
-msgid "App lock is on. It locks {} without use."
+msgid "Call Waiting"
 msgstr ""
 
-msgid "App lock is on. You can lock whatSnap with Lock App in the Account menu."
+msgid "Call waiting notifications: show a notification when someone calls while you're on a call"
 msgstr ""
 
-msgid "Auto-lock:"
+msgid "Call waiting sound: play the call waiting tone"
 msgstr ""
 
-msgid "Change when it locks"
+msgid "Call waiting: {}"
+msgstr ""
+
+msgid "Calls from {} silenced until this call ends."
+msgstr ""
+
+msgid "Confirm password"
+msgstr ""
+
+msgid "Current password"
 msgstr ""
 
 msgid "Empty password. Try again."
@@ -10669,7 +10684,7 @@ msgstr ""
 msgid "Empty password. You will be logged out if your next attempt fails."
 msgstr ""
 
-msgid "Enable app lock"
+msgid "Enable app lock: ask for a password whenever whatSnap opens"
 msgstr ""
 
 msgid "Exit"
@@ -10693,6 +10708,9 @@ msgstr ""
 msgid "Lock Ap&p"
 msgstr ""
 
+msgid "Lock Automatically"
+msgstr ""
+
 msgid "Lock whatSnap until the app lock password is entered"
 msgstr ""
 
@@ -10711,9 +10729,6 @@ msgstr ""
 msgid "Password can only contain letters, numbers and common punctuation."
 msgstr ""
 
-msgid "Password must be {}-{} characters and can only contain letters, numbers and common punctuation."
-msgstr ""
-
 msgid "Password must be {}-{} characters."
 msgstr ""
 
@@ -10726,81 +10741,117 @@ msgstr ""
 msgid "Pinned messages"
 msgstr ""
 
-msgid "Re-enter password"
-msgstr ""
-
-msgid "Set password"
-msgstr ""
-
 msgid "Show this message in the chat"
+msgstr ""
+
+msgid "Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call"
+msgstr ""
+
+msgid "Silence this caller until this call ends"
+msgstr ""
+
+msgid "Silence waiting call"
+msgstr ""
+
+msgid "Silence {} until this call ends"
+msgstr ""
+
+msgid "Silenced call waiting: {}. {} ends this call and answers it, {} declines it."
+msgstr ""
+
+msgid "Silenced calls still show in the call window, and missed ones are kept in the Calls tab."
+msgstr ""
+
+msgid "Sound from the call is getting through again."
 msgstr ""
 
 msgid "To turn off App lock, enter your existing password."
 msgstr ""
 
-msgid "Turn off app lock"
+msgid "Turn Off App Lock"
 msgstr ""
 
-msgid "Turn the app lock on or off, or change when it locks"
+msgid "Turn On App Lock"
 msgstr ""
 
 msgid "Unlock"
 msgstr ""
 
-msgid "When enabled, you'll need to enter your password to unlock whatSnap. Notifications will not appear when your app is locked. If you forget the password, you have to log out and link again."
+msgid "Waiting call silenced."
 msgstr ""
 
 msgid "whatSnap Locked"
 msgstr ""
 
+msgid "whatSnap will ask for this password when it opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again."
+msgstr ""
+
 msgid "{} pinned messages"
 msgstr ""
 
-msgid "After 1 hour"
+msgid "&Hide channel"
 msgstr ""
 
-msgid "After 1 minute"
+msgid "&Like latest update"
 msgstr ""
 
-msgid "After 15 minutes"
+msgid "Group video call from {}"
+msgstr "مكالمة فيديو جماعية من {}"
+
+msgid "Group video call from {} in {}"
+msgstr "مكالمة فيديو جماعية من {} في {}"
+
+msgid "Group voice call from {}"
+msgstr "مكالمة صوتية جماعية من {}"
+
+msgid "Group voice call from {} in {}"
+msgstr "مكالمة صوتية جماعية من {} في {}"
+
+msgid "Hidden channels' status updates are listed last"
 msgstr ""
 
-msgid "After 8 hours"
+msgid "Like the channel's latest status update"
 msgstr ""
 
-msgid "Couldn't reach the transcription server: {}"
+msgid "Ne&w status update..."
 msgstr ""
 
-msgid "Couldn't read the voice message: {}"
+msgid "New, hidden"
 msgstr ""
 
-msgid "Couldn't start the voice chat: {}"
+msgid "No views yet"
 msgstr ""
 
-msgid "No transcription server is set. Enter one in Settings, Chats."
+msgid "Open the channel"
 msgstr ""
 
-msgid "The transcription server address isn't valid: {}"
+msgid "Un&hide channel"
 msgstr ""
 
-msgid "The transcription server refused the API key {}"
+msgid "Un&like latest update"
 msgstr ""
 
-msgid "The transcription server returned HTTP error {}"
+msgid "Video call from {}"
+msgstr "مكالمة فيديو من {}"
+
+msgid "View &channel"
 msgstr ""
 
-msgid "The transcription server returned an error {}"
+msgid "Viewed, hidden"
 msgstr ""
 
-msgid "The transcription server took too long to answer."
+msgid "Voice call from {}"
+msgstr "مكالمة صوتية من {}"
+
+msgid "views, newest first: {}"
 msgstr ""
 
-msgid "The transcription server's answer had no transcript in it."
+msgid "{} viewed this status update."
 msgstr ""
 
-msgid "The transcription service found no speech in this voice message."
+msgid "{}'s status updates hidden."
 msgstr ""
 
-msgid "View once voice messages can't be transcribed."
+msgid "{}'s status updates shown again."
 msgstr ""
 

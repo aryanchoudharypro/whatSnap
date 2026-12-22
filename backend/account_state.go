@@ -44,6 +44,8 @@ type Account struct {
 	chatBroadcastTimer        *time.Timer
 	chatBroadcastPendingSince time.Time
 	businessNameLookups       sync.Map
+	businessKindLookups       sync.Map
+	businessCalling           businessCallingCache
 	joinableCallsMu           sync.Mutex
 	joinableCalls             []map[string]interface{}
 	liveCallsMu               sync.Mutex
@@ -91,6 +93,7 @@ type Account struct {
 	joinedGroups           map[string]bool
 	subgroupParents        sync.Map
 	convertStoredVotesOnce sync.Once
+	businessKindsOnce      sync.Once
 	pendingGroupDeletes    sync.Map
 	sentGroupHistory       sync.Map
 	groupListMu            sync.Mutex

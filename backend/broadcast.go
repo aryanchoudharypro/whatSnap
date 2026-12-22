@@ -156,6 +156,12 @@ type ChatListEntry struct {
 	AdminsOnly           bool
 	NotMember            bool
 	IsBusiness           bool
+	// Calls the chat doesn't take: a Cloud API business without calling, or
+	// without video calling, and the countries a business's calls are
+	// limited to (the UI checks the user's own number against them).
+	NoCalls       bool     `json:",omitempty"`
+	NoVideoCalls  bool     `json:",omitempty"`
+	CallCountries []string `json:",omitempty"`
 	// What else the chat list's search finds a person's chat by: push and
 	// business names, and their phone number's digits (also for a LID chat).
 	SearchNames []string `json:",omitempty"`
@@ -176,6 +182,7 @@ func (acc *Account) buildChatsList() []ChatListEntry {
 	}
 
 	businessJIDs := acc.businessContactJIDs()
+	cloudAPIJIDs := acc.cloudAPIBusinessJIDs()
 	mentionAllMuted := map[string]bool{}
 	if muteRows, muteErr := acc.db.Query(`SELECT jid FROM chats WHERE COALESCE(muted, 0) = 1 AND (mention_all_mute_ms = -1 OR mention_all_mute_ms > ?)`, time.Now().UnixMilli()); muteErr == nil {
 		for muteRows.Next() {
@@ -344,6 +351,11 @@ func (acc *Account) buildChatsList() []ChatListEntry {
 		}
 		chatIsLocked := isLocked == 1 || (twinJID != "" && lockedJIDs[twinJID])
 
+		isBusiness := errJid == nil && acc.isBusinessChat(parsedJID, businessJIDs)
+		var callLimits businessCallLimits
+		if isBusiness && len(cloudAPIJIDs) > 0 {
+			callLimits = acc.callLimits(parsedJID, cloudAPIJIDs)
+		}
 		chats = append(chats, ChatListEntry{
 			JID:                  jid,
 			TwinJID:              twinJID,
@@ -376,7 +388,10 @@ func (acc *Account) buildChatsList() []ChatListEntry {
 			ChannelRole:          strings.ToLower(channelRole),
 			AdminsOnly:           adminsOnly == 1,
 			NotMember:            strings.HasSuffix(jid, "@g.us") && isCommunity == 0 && acc.knownNotMember(jid),
-			IsBusiness:           errJid == nil && acc.isBusinessChat(parsedJID, businessJIDs),
+			IsBusiness:           isBusiness,
+			NoCalls:              callLimits.noCalls,
+			NoVideoCalls:         callLimits.noVideoCalls,
+			CallCountries:        callLimits.countries,
 			SearchNames:          searchKeys.names,
 			Phone:                searchKeys.phone,
 		})

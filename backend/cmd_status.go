@@ -154,9 +154,12 @@ func (acc *Account) handleGetStatuses(conn net.Conn) {
 			return si[len(si)-1]["timestamp"].(int64) > sj[len(sj)-1]["timestamp"].(int64)
 		})
 
-		acc.sendEvent(conn, "statuses", map[string]interface{}{"groups": result})
-		if channels := acc.channelStatusGroups(); len(channels) > 0 {
-			acc.sendEvent(conn, "statuses", map[string]interface{}{"groups": append(result, channels...)})
+		// Channel statuses come from what is stored (kept current by the
+		// statuses channels push), so the list arrives once; only when
+		// asking the channels again turns up something new is it sent again.
+		acc.sendEvent(conn, "statuses", map[string]interface{}{"groups": append(result, acc.channelStatusGroups()...)})
+		if acc.refreshChannelStatuses(false) {
+			acc.sendEvent(conn, "statuses", map[string]interface{}{"groups": append(result, acc.channelStatusGroups()...)})
 		}
 	}()
 }
@@ -426,6 +429,10 @@ func (acc *Account) handlePostMediaStatus(raw json.RawMessage) {
 func (acc *Account) handleMarkStatusViewed(raw json.RawMessage) {
 	var data MarkStatusViewedData
 	if err := json.Unmarshal(raw, &data); err != nil || data.ID == "" || data.PosterJID == "" || data.PosterJID == "me" {
+		return
+	}
+	if isChannelStatusID(data.ID) {
+		acc.markChannelStatusViewed(data.ID)
 		return
 	}
 	acc.db.Exec("UPDATE messages SET viewed = 1 WHERE id = ? AND jid = 'status@broadcast'", data.ID)

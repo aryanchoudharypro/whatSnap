@@ -275,7 +275,12 @@ fn pipe_loop(ui_tx: UiCommandSender, alive: Arc<AtomicBool>, out_rx: Arc<Mutex<m
 			while live() {
 				match buf_reader.read_line(&mut line) {
 					Ok(0) => {
-						crate::backend::events::ui_timing_log("Backend pipe: closed by the backend; reconnecting");
+						// At Exit whatSnap asks the backend to stop, which closes the pipe.
+						crate::backend::events::ui_timing_log(if backend.stopped.load(Ordering::SeqCst) {
+							"Backend pipe: closed because whatSnap is exiting"
+						} else {
+							"Backend pipe: closed by the backend; reconnecting"
+						});
 						break;
 					}
 					Ok(_) => {

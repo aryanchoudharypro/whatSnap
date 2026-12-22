@@ -289,6 +289,7 @@ fn list_dialog(
 	dialog.set_sizer(outer, true);
 	dialog.center();
 	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 	buttons.push(close_btn);
 	(dialog, list_label, list, announcer, buttons)
 }

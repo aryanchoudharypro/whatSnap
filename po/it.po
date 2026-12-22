@@ -10372,8 +10372,20 @@ msgstr "Riprova l'invio"
 msgid "Save the file as"
 msgstr "Salva il file con nome"
 
-msgid "App Loc&k..."
-msgstr "Bl&occo app..."
+msgid "After 1 hour"
+msgstr "Dopo 1 ora"
+
+msgid "After 1 minute"
+msgstr "Dopo 1 minuto"
+
+msgid "After 15 minutes"
+msgstr "Dopo 15 minuti"
+
+msgid "After 8 hours"
+msgstr "Dopo 8 ore"
+
+msgid "App Lock"
+msgstr "Blocco app"
 
 msgid "App lock"
 msgstr "Blocco app"
@@ -10381,26 +10393,29 @@ msgstr "Blocco app"
 msgid "App lock couldn't be turned on."
 msgstr "Impossibile attivare il blocco app."
 
-msgid "App lock is off."
-msgstr "Il blocco app è disattivato."
-
-msgid "App lock is off. Turn it on with App Lock in the Account menu."
-msgstr "Il blocco app è disattivato. Attivalo con Blocco app nel menu Account."
-
 msgid "App lock is on. Enter your password to use whatSnap."
 msgstr "Il blocco app è attivo. Inserisci la password per usare whatSnap."
 
-msgid "App lock is on. It locks {} without use."
-msgstr "Il blocco app è attivo. whatSnap si blocca {} senza attività."
+msgid "Call Waiting"
+msgstr "Chiamata in attesa"
 
-msgid "App lock is on. You can lock whatSnap with Lock App in the Account menu."
-msgstr "Il blocco app è attivo. Puoi bloccare whatSnap con Blocca app nel menu Account."
+msgid "Call waiting notifications: show a notification when someone calls while you're on a call"
+msgstr "Notifiche delle chiamate in attesa: mostra una notifica quando qualcuno ti chiama mentre sei in chiamata"
 
-msgid "Auto-lock:"
-msgstr "Blocco automatico:"
+msgid "Call waiting sound: play the call waiting tone"
+msgstr "Suono delle chiamate in attesa: riproduci il tono di chiamata in attesa"
 
-msgid "Change when it locks"
-msgstr "Cambia quando si blocca"
+msgid "Call waiting: {}"
+msgstr "Chiamata in attesa: {}"
+
+msgid "Calls from {} silenced until this call ends."
+msgstr "Chiamate da {} silenziate fino alla fine di questa chiamata."
+
+msgid "Confirm password"
+msgstr "Conferma password"
+
+msgid "Current password"
+msgstr "Password attuale"
 
 msgid "Empty password. Try again."
 msgstr "Password vuota. Riprova."
@@ -10408,8 +10423,8 @@ msgstr "Password vuota. Riprova."
 msgid "Empty password. You will be logged out if your next attempt fails."
 msgstr "Password vuota. Se anche il prossimo tentativo non riesce, verrai disconnesso."
 
-msgid "Enable app lock"
-msgstr "Attiva il blocco app"
+msgid "Enable app lock: ask for a password whenever whatSnap opens"
+msgstr "Attiva il blocco app: chiedi una password ogni volta che whatSnap si apre"
 
 msgid "Exit"
 msgstr "Esci"
@@ -10432,6 +10447,9 @@ msgstr "Password errata. Se anche il prossimo tentativo non riesce, verrai disco
 msgid "Lock Ap&p"
 msgstr "B&locca app"
 
+msgid "Lock Automatically"
+msgstr "Blocca automaticamente"
+
 msgid "Lock whatSnap until the app lock password is entered"
 msgstr "Blocca whatSnap finché non viene inserita la password del blocco app"
 
@@ -10450,9 +10468,6 @@ msgstr "Password"
 msgid "Password can only contain letters, numbers and common punctuation."
 msgstr "La password può contenere solo lettere, numeri e punteggiatura comune."
 
-msgid "Password must be {}-{} characters and can only contain letters, numbers and common punctuation."
-msgstr "La password deve avere {}-{} caratteri e può contenere solo lettere, numeri e punteggiatura comune."
-
 msgid "Password must be {}-{} characters."
 msgstr "La password deve avere {}-{} caratteri."
 
@@ -10465,47 +10480,119 @@ msgstr "Messaggio fissato"
 msgid "Pinned messages"
 msgstr "Messaggi fissati"
 
-msgid "Re-enter password"
-msgstr "Inserisci di nuovo la password"
-
-msgid "Set password"
-msgstr "Imposta password"
-
 msgid "Show this message in the chat"
 msgstr "Mostra questo messaggio nella chat"
+
+msgid "Silence repeated calls: no sound or notification when someone you declined or missed calls again during the same call"
+msgstr "Silenzia le chiamate ripetute: nessun suono o notifica quando qualcuno che hai rifiutato o a cui non hai risposto richiama durante la stessa chiamata"
+
+msgid "Silence this caller until this call ends"
+msgstr "Silenzia chi chiama fino alla fine di questa chiamata"
+
+msgid "Silence waiting call"
+msgstr "Silenzia la chiamata in attesa"
+
+msgid "Silence {} until this call ends"
+msgstr "Silenzia {} fino alla fine di questa chiamata"
+
+msgid "Silenced call waiting: {}. {} ends this call and answers it, {} declines it."
+msgstr "Chiamata silenziata in attesa: {}. {} chiude questa chiamata e risponde, {} la rifiuta."
+
+msgid "Silenced calls still show in the call window, and missed ones are kept in the Calls tab."
+msgstr "Le chiamate silenziate compaiono comunque nella finestra della chiamata, e quelle perse restano nella scheda Chiamate."
+
+msgid "Sound from the call is getting through again."
+msgstr "L'audio della chiamata ora arriva di nuovo."
 
 msgid "To turn off App lock, enter your existing password."
 msgstr "Per disattivare il blocco app, inserisci la password attuale."
 
-msgid "Turn off app lock"
-msgstr "Disattiva il blocco app"
+msgid "Turn Off App Lock"
+msgstr "Disattiva blocco app"
 
-msgid "Turn the app lock on or off, or change when it locks"
-msgstr "Attiva o disattiva il blocco app, o cambia quando si blocca"
+msgid "Turn On App Lock"
+msgstr "Attiva blocco app"
 
 msgid "Unlock"
 msgstr "Sblocca"
 
-msgid "When enabled, you'll need to enter your password to unlock whatSnap. Notifications will not appear when your app is locked. If you forget the password, you have to log out and link again."
-msgstr "Se attivato, dovrai inserire la password per sbloccare whatSnap. Le notifiche non compaiono quando l'app è bloccata. Se dimentichi la password, devi disconnetterti e collegare di nuovo whatSnap."
+msgid "Waiting call silenced."
+msgstr "Chiamata in attesa silenziata."
 
 msgid "whatSnap Locked"
 msgstr "whatSnap bloccato"
 
+msgid "whatSnap will ask for this password when it opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again."
+msgstr "whatSnap chiederà questa password quando si apre. Le notifiche non compaiono mentre è bloccato. Se dimentichi la password, devi disconnetterti e collegare di nuovo whatSnap."
+
 msgid "{} pinned messages"
 msgstr "{} messaggi fissati"
 
-msgid "After 1 hour"
-msgstr "Dopo 1 ora"
+msgid "&Hide channel"
+msgstr "&Nascondi canale"
 
-msgid "After 1 minute"
-msgstr "Dopo 1 minuto"
+msgid "&Like latest update"
+msgstr "&Mi piace all'ultimo aggiornamento"
 
-msgid "After 15 minutes"
-msgstr "Dopo 15 minuti"
+msgid "Group video call from {}"
+msgstr "Videochiamata di gruppo da {}"
 
-msgid "After 8 hours"
-msgstr "Dopo 8 ore"
+msgid "Group video call from {} in {}"
+msgstr "Videochiamata di gruppo da {} in {}"
+
+msgid "Group voice call from {}"
+msgstr "Chiamata vocale di gruppo da {}"
+
+msgid "Group voice call from {} in {}"
+msgstr "Chiamata vocale di gruppo da {} in {}"
+
+msgid "Hidden channels' status updates are listed last"
+msgstr "Gli aggiornamenti di stato dei canali nascosti sono elencati per ultimi"
+
+msgid "Like the channel's latest status update"
+msgstr "Metti mi piace all'ultimo aggiornamento di stato del canale"
+
+msgid "Ne&w status update..."
+msgstr "Nu&ovo aggiornamento di stato..."
+
+msgid "New, hidden"
+msgstr "Nuovo, nascosto"
+
+msgid "No views yet"
+msgstr "Ancora nessuna visualizzazione"
+
+msgid "Open the channel"
+msgstr "Apri il canale"
+
+msgid "Un&hide channel"
+msgstr "Mostra di &nuovo il canale"
+
+msgid "Un&like latest update"
+msgstr "&Togli mi piace all'ultimo aggiornamento"
+
+msgid "Video call from {}"
+msgstr "Videochiamata da {}"
+
+msgid "View &channel"
+msgstr "Vedi &canale"
+
+msgid "Viewed, hidden"
+msgstr "Visto, nascosto"
+
+msgid "Voice call from {}"
+msgstr "Chiamata vocale da {}"
+
+msgid "views, newest first: {}"
+msgstr "visualizzazioni, dalla più recente: {}"
+
+msgid "{} viewed this status update."
+msgstr "{} ha visto questo aggiornamento di stato."
+
+msgid "{}'s status updates hidden."
+msgstr "Aggiornamenti di stato di {} nascosti."
+
+msgid "{}'s status updates shown again."
+msgstr "Aggiornamenti di stato di {} di nuovo visibili."
 
 msgid "Couldn't reach the transcription server: {}"
 msgstr "Impossibile raggiungere il server di trascrizione: {}"
@@ -10542,4 +10629,7 @@ msgstr "Il servizio di trascrizione non ha trovato parole in questo messaggio vo
 
 msgid "View once voice messages can't be transcribed."
 msgstr "I messaggi vocali a visualizzazione singola non si possono trascrivere."
+
+msgid "The request is too large. Try sending less text or fewer items at once."
+msgstr "La richiesta è troppo grande. Prova a inviare meno testo o meno elementi alla volta."
 

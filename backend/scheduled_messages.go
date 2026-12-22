@@ -344,8 +344,10 @@ func (acc *Account) handleScheduledReveal(v *events.ScheduledMessageReveal) {
 	} else if at.IsZero() {
 		at = time.Now()
 	}
-	acc.eventHandler(acc.revealedMessageEvent(rec, inner, at, false))
-	acc.deleteScheduled(rec.MsgID)
+	// Its only copy goes once the message itself is stored.
+	if acc.eventHandler(acc.revealedMessageEvent(rec, inner, at, false)) {
+		acc.deleteScheduled(rec.MsgID)
+	}
 }
 
 func (acc *Account) sameChat(notified types.JID, rec *scheduledRecord) bool {
@@ -396,8 +398,10 @@ func (acc *Account) handleScheduledPost(v *events.ScheduledMessagePost) {
 	if rec.ScheduledAt > 0 {
 		at = time.Unix(rec.ScheduledAt, 0)
 	}
-	acc.eventHandler(acc.revealedMessageEvent(rec, inner, at, true))
-	acc.deleteScheduled(rec.MsgID)
+	// Its only copy goes once the message itself is stored.
+	if acc.eventHandler(acc.revealedMessageEvent(rec, inner, at, true)) {
+		acc.deleteScheduled(rec.MsgID)
+	}
 	acc.scheduledChanged(rec.ChatJID)
 }
 

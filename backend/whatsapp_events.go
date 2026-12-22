@@ -934,7 +934,10 @@ func (acc *Account) resetHistorySyncProgress() {
 	acc.resetRecentSyncProgress()
 }
 
-func (acc *Account) eventHandler(evt interface{}) {
+// eventHandler reports false for a message that could not be stored: whatsmeow
+// then sends no receipt for it, and WhatsApp delivers it again.
+func (acc *Account) eventHandler(evt interface{}) (handled bool) {
+	handled = true
 	// whatsmeow calls this synchronously from its one event-dispatch
 	// goroutine, so an unrecovered panic here doesn't just drop one event -
 	// it's fatal to the whole process (silently, since the runtime's panic
@@ -1544,9 +1547,7 @@ func (acc *Account) eventHandler(evt interface{}) {
 			}
 			loopTook := time.Since(chunkStart)
 			tailStart := time.Now()
-			for _, j := range syncedJIDs {
-				acc.UpdateChatSnippet(j)
-			}
+			acc.UpdateChatSnippets(syncedJIDs)
 			if v.Data.GetSyncType() != waHistorySync.HistorySync_ON_DEMAND {
 				acc.scheduleHistorySyncRefresh()
 			}
@@ -1602,6 +1603,7 @@ func (acc *Account) eventHandler(evt interface{}) {
 		unwrappedMsg := unwrapMessage(v.Message)
 		if v.Info.VerifiedName != nil && !v.Info.IsFromMe && !v.Info.IsGroup {
 			go acc.markBusinessContact(v.Info.Chat)
+			go acc.recordBusinessKind(v.Info.Chat, v.Info.VerifiedName)
 		}
 		if setting, toggle := limitSharingInMessage(v.Message); setting != nil {
 			chat, _ := acc.resolveLIDChat(v)
@@ -1634,6 +1636,10 @@ func (acc *Account) eventHandler(evt interface{}) {
 			}
 		}
 		if acc.hideInRestrictedChat(v) {
+			return
+		}
+		if v.Info.Chat.Server == types.NewsletterServer && v.Info.StanzaTag == "status" {
+			acc.receiveChannelStatus(v)
 			return
 		}
 		if v.Info.Chat.Server == types.NewsletterServer {
@@ -1919,7 +1925,17 @@ func (acc *Account) eventHandler(evt interface{}) {
 			if chatJID.Server == types.NewsletterServer {
 				isChannelVal = 1
 			}
-			_, err := acc.db.Exec(`INSERT INTO chats (jid, timestamp, unread_count, preview_snippet, preview_sender, preview_from_me, wire_jid, unread_mentions, is_channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			mediaType, mimetype, filename, mediaSize := mediaInfoFromMessage(v.Message)
+			quotedID, quotedText, quotedSender := acc.quotedPreview(v.Message)
+			status := ""
+			if v.Info.IsFromMe {
+				status = "sent"
+			}
+			rawBytes, _ := proto.Marshal(v.Message)
+			// The chat's preview and the message are one write, so the chat
+			// list never shows a message that the chat itself doesn't have.
+			err := acc.writeTogether(func(tx sqlExecer) error {
+				if _, err := tx.Exec(`INSERT INTO chats (jid, timestamp, unread_count, preview_snippet, preview_sender, preview_from_me, wire_jid, unread_mentions, is_channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(jid) DO UPDATE SET
 					timestamp=`+chatTimeAfter(movesChat)+`,
 					unread_count=chats.unread_count + excluded.unread_count,
@@ -1931,9 +1947,24 @@ func (acc *Account) eventHandler(evt interface{}) {
 					preview_reaction_emoji='',
 					wire_jid=COALESCE(NULLIF(excluded.wire_jid, ''), chats.wire_jid),
 					is_channel=MAX(COALESCE(chats.is_channel, 0), excluded.is_channel)`,
-				jid, ts, increment, text, senderJID.String(), v.Info.IsFromMe, wireChat(v.Info.Chat, chatJID), mentions, isChannelVal)
+					jid, ts, increment, text, senderJID.String(), v.Info.IsFromMe, wireChat(v.Info.Chat, chatJID), mentions, isChannelVal); err != nil {
+					return err
+				}
+				if v.Info.ID == "" {
+					return nil
+				}
+				return saveMessageWith(tx, StoredMessage{
+					ID: v.Info.ID, JID: jid, SenderJID: senderJID.String(), WireSender: wireSender(chatJID, v.Info.Sender, senderJID),
+					FromMe: v.Info.IsFromMe, Text: text, Timestamp: ts, Raw: rawBytes, Status: status,
+					MediaType: mediaType, MediaMimetype: mimetype, MediaFilename: filename, MediaSize: mediaSize,
+					QuotedID: quotedID, QuotedText: quotedText, QuotedSender: quotedSender,
+					AlbumID: albumID, ServerID: int64(v.Info.ServerID),
+				})
+			})
 			if err != nil {
-				fmt.Println("Error updating chat timestamp:", err)
+				log.Printf("Message %s not stored, so it stays unacknowledged to come again: %v", v.Info.ID, err)
+				handled = false
+				return
 			}
 			if chatJID.Server == types.GroupServer {
 				var name string
@@ -1943,23 +1974,7 @@ func (acc *Account) eventHandler(evt interface{}) {
 				}
 			}
 			if v.Info.ID != "" {
-				mediaType, mimetype, filename, mediaSize := mediaInfoFromMessage(v.Message)
-				quotedID, quotedText, quotedSender := acc.quotedPreview(v.Message)
-				status := ""
-				if v.Info.IsFromMe {
-					status = "sent"
-				}
-				rawBytes, _ := proto.Marshal(v.Message)
-				err := acc.saveMessage(StoredMessage{
-					ID: v.Info.ID, JID: jid, SenderJID: senderJID.String(), WireSender: wireSender(chatJID, v.Info.Sender, senderJID),
-					FromMe: v.Info.IsFromMe, Text: text, Timestamp: ts, Raw: rawBytes, Status: status,
-					MediaType: mediaType, MediaMimetype: mimetype, MediaFilename: filename, MediaSize: mediaSize,
-					QuotedID: quotedID, QuotedText: quotedText, QuotedSender: quotedSender,
-					AlbumID: albumID, ServerID: int64(v.Info.ServerID),
-				})
-				if err != nil {
-					fmt.Println("Error inserting message from live event:", err)
-				} else {
+				{
 					if v.Info.ServerStoreTime > 0 {
 						acc.db.Exec(`UPDATE messages SET server_sts = ? WHERE id = ?`, v.Info.ServerStoreTime, v.Info.ID)
 					}
@@ -1977,6 +1992,9 @@ func (acc *Account) eventHandler(evt interface{}) {
 			}
 			acc.broadcastChats()
 		}()
+		if !handled {
+			return
+		}
 		if text != "" {
 			chatJID, senderJID := acc.resolveLIDChat(v)
 			if isIgnoredChatJID(chatJID.String()) && !acc.isFollowedChannelPost(chatJID.String()) {
@@ -2119,6 +2137,12 @@ func (acc *Account) eventHandler(evt interface{}) {
 		acc.forgetChannelRefreshes()
 		acc.convertStoredVotesOnce.Do(func() { go acc.runOnce("convert_stored_poll_votes_v1", acc.convertStoredPollVotes) })
 		acc.recheckChatLIDsOnce.Do(func() { go acc.recheckChatLIDs() })
+		acc.businessKindsOnce.Do(func() {
+			go func() {
+				time.Sleep(15 * time.Second)
+				acc.lookUpBusinessKinds()
+			}()
+		})
 		acc.learnKeepArchivedOnce.Do(func() {
 			go func() {
 				time.Sleep(10 * time.Second)
@@ -2720,6 +2744,7 @@ func (acc *Account) eventHandler(evt interface{}) {
 		// their next message or profile view brings the new username.
 		log.Printf("Username side-sub notification (hash %d chars) skipped", len(v.Hash))
 	}
+	return
 }
 
 func (acc *Account) joinedNamesList(jids []types.JID) string {
@@ -2915,6 +2940,7 @@ func (acc *Account) scheduleHistorySyncRefresh() {
 		acc.populateChatsFromStore()
 		log.Printf("History sync refresh (snippets, contacts, groups) took %s", time.Since(start).Round(time.Millisecond))
 		acc.lookUpBusinessNames()
+		acc.lookUpBusinessKinds()
 	})
 }
 
@@ -3092,6 +3118,13 @@ func (acc *Account) historyStubText(webMsg *waWeb.WebMessageInfo) string {
 			return fmt.Sprintf("%s removed options from a poll", actor)
 		}
 		return "Options were removed from a poll"
+	case waWeb.WebMessageInfo_BLOCK_CONTACT:
+		// The phone keeps its own block notices and sends them in history;
+		// WA Web shows them from params[0] ("true" blocked, else unblocked).
+		if len(params) > 0 && params[0] == "true" {
+			return "You blocked this contact."
+		}
+		return "You unblocked this contact."
 	case waWeb.WebMessageInfo_POLL_ADDED_OPTION_REMOVED:
 		if actor != "" {
 			return fmt.Sprintf("%s removed an option that was added to a poll", actor)
@@ -3295,9 +3328,15 @@ func (acc *Account) populateChatsFromStoreOnce() {
 		entry.isBusiness = entry.isBusiness || contact.BusinessName != ""
 	}
 
+	// Almost nothing changes between two runs. What is already right is
+	// sorted out here, by reading, so it doesn't hold up incoming messages.
+	stored := acc.storedContactNames()
 	var contactWrites []func(tx sqlExecer)
 	for _, jidStr := range order {
 		entry := merged[jidStr]
+		if stored.contactIsRight(jidStr, entry.name, entry.phone, entry.isBusiness) && stored.chatNameIsRight(jidStr, entry.name, entry.nameRank > 0) {
+			continue
+		}
 		// An unresolved "lid" identity (GetPNForLID above came up empty - the
 		// mapping to the person's phone number isn't known yet) is sometimes
 		// a duplicate of that same person's phone-number contact and
@@ -3323,6 +3362,9 @@ func (acc *Account) populateChatsFromStoreOnce() {
 	}
 	for _, lidJIDStr := range resolvedLIDJIDs {
 		lidJIDStr := lidJIDStr
+		if !stored.mayHaveContact(lidJIDStr) {
+			continue
+		}
 		contactWrites = append(contactWrites, func(tx sqlExecer) {
 			tx.Exec(`DELETE FROM contacts_cache WHERE jid = ?`, lidJIDStr)
 		})

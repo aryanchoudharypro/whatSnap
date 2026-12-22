@@ -97,6 +97,7 @@ pub fn ask_channel_details(
 		dialog.end_modal(ID_OK);
 	});
 	cancel_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 
 	name_field.set_focus();
 	name_field.set_selection(0, name_field.get_last_position());
@@ -279,6 +280,7 @@ pub fn show_channel_followers(
 		}
 	});
 	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 
 	list.set_focus();
 	dialog.show_modal();
@@ -326,6 +328,7 @@ pub fn show_channel_people(parent: &dyn WxWidget, title: &str, summary: &str, gr
 	dialog.set_sizer(outer, true);
 	dialog.center();
 	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 	list.set_focus();
 	dialog.show_modal();
 	dialog.destroy();
@@ -394,6 +397,7 @@ pub fn show_pending_admin_invites(
 		}
 	});
 	close_btn.on_click(move |_| dialog.end_modal(ID_CANCEL));
+	crate::ui::keys::escape_cancels_anywhere(dialog);
 	list.set_focus();
 	dialog.show_modal();
 	dialog.destroy();

@@ -787,7 +787,6 @@ pub const MENU_ID_SETTINGS: i32 = 6001;
 pub const MENU_ID_LOGOUT: i32 = 6002;
 pub const MENU_ID_ACCOUNTS: i32 = 6063;
 pub const MENU_ID_LOCK_APP: i32 = 6099;
-pub const MENU_ID_APP_LOCK: i32 = 6100;
 pub const MENU_ID_CHECK_UPDATES: i32 = 6061;
 pub const MENU_ID_RECONNECT: i32 = 6003;
 pub const MENU_ID_NAV_CONVERSATIONS: i32 = 6010;
@@ -1060,7 +1059,8 @@ fn conversation_item_applies(s: &crate::AppState, jid: &str, id: i32) -> bool {
 		}
 		MENU_ID_BUSINESS_CATALOG => is_person && s.business_jids.contains(jid),
 		MENU_ID_BLOCK_CHAT => is_person,
-		MENU_ID_VOICE_CALL | MENU_ID_VIDEO_CALL => crate::ui_commands::calls::can_call(s, jid),
+		MENU_ID_VOICE_CALL => crate::ui_commands::calls::can_call(s, jid),
+		MENU_ID_VIDEO_CALL => crate::ui_commands::calls::can_video_call(s, jid),
 		MENU_ID_PINNED_MESSAGES => !is_broadcast,
 		MENU_ID_DISAPPEARING | MENU_ID_STAR_MESSAGE | MENU_ID_LOCK_CHAT | MENU_ID_ARCHIVE_CHAT => !is_channel,
 		MENU_ID_REPORT_CHAT | MENU_ID_CHAT_PRIVACY | MENU_ID_ANNOUNCE_STATUS => !is_channel && !is_broadcast,
@@ -1269,11 +1269,13 @@ fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 			label_with_shortcut(s, voice, "voice_call"),
 			tr("Start a voice call with this conversation"),
 		));
-		entries.push(item(
-			MENU_ID_VIDEO_CALL,
-			label_with_shortcut(s, video, "video_call"),
-			tr("Start a video call with this conversation"),
-		));
+		if crate::ui_commands::calls::can_video_call(s, jid) {
+			entries.push(item(
+				MENU_ID_VIDEO_CALL,
+				label_with_shortcut(s, video, "video_call"),
+				tr("Start a video call with this conversation"),
+			));
+		}
 		entries.push(MenuEntry::Line);
 	}
 	entries.push(item(
@@ -1349,11 +1351,6 @@ fn build_menu_bar(tab_order: &[usize], with_edit: bool) -> MenuBar {
 			MENU_ID_LOCK_APP,
 			&default_menu_label(MENU_ID_LOCK_APP),
 			crate::i18n::tr("Lock whatSnap until the app lock password is entered"),
-		)
-		.append_item(
-			MENU_ID_APP_LOCK,
-			crate::i18n::tr("App Loc&k..."),
-			crate::i18n::tr("Turn the app lock on or off, or change when it locks"),
 		)
 		.append_item(MENU_ID_SETTINGS, &default_menu_label(MENU_ID_SETTINGS), crate::i18n::tr("Open settings"))
 		.append_item(
@@ -2389,6 +2386,14 @@ pub fn bind_input_handlers(
 	parts.call_parts.waiting_decline_btn.on_click(move |_| {
 		let _ = tx_waiting_decline.send(UiCommand::DeclineWaitingCall);
 	});
+	let tx_waiting_silence = ui_tx.clone();
+	parts.call_parts.waiting_silence_btn.on_click(move |_| {
+		let _ = tx_waiting_silence.send(UiCommand::SilenceWaitingCall);
+	});
+	let tx_waiting_silence_caller = ui_tx.clone();
+	parts.call_parts.waiting_silence_caller_btn.on_click(move |_| {
+		let _ = tx_waiting_silence_caller.send(UiCommand::SilenceWaitingCaller);
+	});
 	let tx_callback = ui_tx.clone();
 	parts.call_parts.callback_btn.on_click(move |_| {
 		let _ = tx_callback.send(UiCommand::RedialCall);
@@ -2549,6 +2554,13 @@ pub fn bind_input_handlers(
 			let is_video = s.call_video.video_call || s.call_video.is_video || s.call_video.local_camera_on;
 			let is_group = s.call_participants.len() > 1 || s.call_video.peer_name.is_none();
 			let ad_hoc_group = s.call_video.ad_hoc_group;
+			let running_info = s.call_info_with_waiting(crate::calls::helpers::call_running_info_text(
+				direction,
+				is_video,
+				&peer_name,
+				secs,
+				is_reconnecting,
+			));
 			drop(s);
 
 			// The heading never carries the clock: the duration lives in the
@@ -2562,8 +2574,6 @@ pub fn bind_input_handlers(
 			});
 			call_status_label.set_label(status);
 
-			let running_info =
-				crate::calls::helpers::call_running_info_text(direction, is_video, &peer_name, secs, is_reconnecting);
 			// Rewriting the read-only box every second would reset a screen
 			// reader's caret while the user reads it, so refresh it only every
 			// 30 seconds and keep the caret where it was.
@@ -2929,6 +2939,7 @@ pub fn bind_input_handlers(
 		settings_parts_open.show_own_username(&s.own_username, s.conn_online);
 		s.app_prefs = None;
 		settings_parts_open.show_app_prefs(None);
+		crate::ui_commands::app_lock::show_in_settings(&settings_parts_open);
 		settings_parts_open.select_category(open_category);
 		settings_parts_open.match_theme();
 
@@ -2956,6 +2967,8 @@ pub fn bind_input_handlers(
 			settings_parts_open.accounts_list.set_focus();
 		} else if open_focus.as_deref() == Some(crate::ui::dialogs::settings_dialog::FOCUS_TRANSCRIPTION) {
 			settings_parts_open.transcription_check.set_focus();
+		} else if open_focus.as_deref() == Some(crate::ui::dialogs::settings_dialog::FOCUS_APP_LOCK) {
+			settings_parts_open.app_lock_check.set_focus();
 		}
 		autostart_check.set_value(crate::platform::autostart::is_enabled());
 		crate::ui::show_modal_again(&settings_dialog);
@@ -3467,7 +3480,12 @@ pub fn bind_input_handlers(
 		} else if id == MENU_ID_VOICE_CALL || id == MENU_ID_VIDEO_CALL {
 			let s = state_call_menu.borrow();
 			let Some(jid) = s.selected_chat.as_deref() else { return };
-			if !crate::ui_commands::calls::can_call(&s, jid) {
+			let callable = if id == MENU_ID_VIDEO_CALL {
+				crate::ui_commands::calls::can_video_call(&s, jid)
+			} else {
+				crate::ui_commands::calls::can_call(&s, jid)
+			};
+			if !callable {
 				return;
 			}
 			let command = if crate::ui_commands::calls::joinable_call_for_chat(&s, jid).is_some() {
@@ -5341,13 +5359,11 @@ pub fn bind_input_handlers(
 	});
 	crate::ui_commands::message_extras::bind_pin_bar(state, parts);
 	crate::ui_commands::app_lock::start_auto_lock(state, parts);
+	crate::ui_commands::app_lock::bind_settings(state, parts);
 	let tx_app_lock = ui_tx.clone();
 	parts.frame.on_menu_selected(move |evt| match evt.get_id() {
 		MENU_ID_LOCK_APP => {
 			let _ = tx_app_lock.send(UiCommand::LockApp);
-		}
-		MENU_ID_APP_LOCK => {
-			let _ = tx_app_lock.send(UiCommand::AppLockSettings);
 		}
 		_ => {}
 	});
