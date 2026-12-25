@@ -12,7 +12,7 @@
 //!   concealed, less whatever was already made up while waiting for it;
 //! - a packet whose time has been fully made up already is dropped;
 //! - speech after a pause starts as much later as the network's packets come
-//!   late (the 95th percentile, like NetEQ's target level), so it has a cushion;
+//!   late (the 98th percentile, as WhatsApp's server sets NetEQ), so it has a cushion;
 //! - a jump in timestamps with no gap in the sequence numbers is the peer
 //!   not sending (DTX while it is silent, or while it is busy with video),
 //!   not loss, so nothing is rebuilt or made up for it. WhatsApp's own jitter
@@ -249,7 +249,8 @@ impl OpusJitter {
 
 	/// Measures how late the packet with this timestamp comes, before `push`.
 	/// `now` is in ms, on any clock. As in NetEQ, which sets its target level to
-	/// the 95th percentile of the arrival delays.
+	/// a percentile of the arrival delays, the 98th in WhatsApp's calls
+	/// (voip_settings neteq_underrun_quantile).
 	pub(crate) fn note_arrival(&mut self, now: i64, timestamp: u32) {
 		let at = self.extend(timestamp);
 		let transit = now - (at / (RTP_RATE as u64 / 1000)) as i64;
@@ -263,7 +264,7 @@ impl OpusJitter {
 		let mut sorted: Vec<i64> = self.transit.iter().copied().collect();
 		sorted.sort_unstable();
 		self.last_delay = transit - sorted[0];
-		self.cushion = (sorted[(sorted.len() - 1) * 19 / 20] - sorted[0]).min(MAX_CUSHION);
+		self.cushion = (sorted[(sorted.len() - 1) * 49 / 50] - sorted[0]).min(MAX_CUSHION);
 	}
 
 	/// How much noise to play before the packet at `first`, which ends a
