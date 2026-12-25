@@ -360,6 +360,8 @@ struct CaptureDsp {
 	opus: Option<crate::audio::libopus::Encoder>,
 	/// The packet-loss percentage last given to `opus`.
 	applied_loss_percent: i32,
+	/// The bitrate last handed to the encoder; 0 for not known.
+	applied_bitrate: i32,
 	slices_since_mic_check: u32,
 	/// Mic checks since the last echo diagnostics line.
 	checks_since_echo_report: u32,
@@ -462,10 +464,57 @@ pub(crate) fn set_call_packet_loss_percent(percent: i32) {
 	CALL_PACKET_LOSS_PERCENT.store(percent.clamp(0, MAX_PLANNED_LOSS_PERCENT), Ordering::Relaxed);
 }
 
+/// The connection as the backend last measured it, for `slow_call_ceiling`:
+/// the round trip to the other side (0 while unknown), the same smoothed, and
+/// whether the other side's reports stopped coming.
+static CALL_ROUND_TRIP_MS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static CALL_SMOOTHED_ROUND_TRIP_MS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static CALL_REPORTS_STALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn set_call_connection(round_trip_ms: u32, smoothed_round_trip_ms: u32, reports_stalled: bool) {
+	CALL_ROUND_TRIP_MS.store(round_trip_ms, Ordering::Relaxed);
+	CALL_SMOOTHED_ROUND_TRIP_MS.store(smoothed_round_trip_ms, Ordering::Relaxed);
+	CALL_REPORTS_STALLED.store(reports_stalled, Ordering::Relaxed);
+}
+
+/// The most our audio takes while our video shares a slow connection with it,
+/// from the server's rc_dyn rules for a video call. A voice call has no such
+/// rules. `total_bps` is audio and video together.
+fn slow_call_ceiling(
+	total_bps: u32,
+	round_trip_ms: u32,
+	smoothed_ms: u32,
+	stalled: bool,
+	loss_percent: i32,
+) -> Option<i32> {
+	if stalled || (total_bps <= 75_000 && round_trip_ms >= 1500) {
+		return Some(6_000);
+	}
+	(total_bps <= 60_000 && smoothed_ms >= 300 && loss_percent <= 1).then_some(15_000)
+}
+
+/// The bitrate for the call as it is now: `call_bitrate`, held down while the
+/// connection is too slow for our video beside it.
+fn current_call_bitrate(rate: u32, stereo: bool) -> i32 {
+	let loss = CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed);
+	let bitrate = call_bitrate(rate, loss, stereo);
+	let ceiling = crate::calls::video_send::sending_bitrate().and_then(|video| {
+		slow_call_ceiling(
+			video + bitrate as u32,
+			CALL_ROUND_TRIP_MS.load(Ordering::Relaxed),
+			CALL_SMOOTHED_ROUND_TRIP_MS.load(Ordering::Relaxed),
+			CALL_REPORTS_STALLED.load(Ordering::Relaxed),
+			loss,
+		)
+	});
+	ceiling.map_or(bitrate, |ceiling| bitrate.min(ceiling))
+}
+
 fn new_call_opus_encoder() -> Option<crate::audio::libopus::Encoder> {
 	// WhatsApp's own encoder starts at 0% expected loss and follows what the
 	// peer's reports measure, see `set_call_packet_loss_percent`.
 	CALL_PACKET_LOSS_PERCENT.store(0, Ordering::Relaxed);
+	set_call_connection(0, 0, false);
 	CALL_SEND_RATE.store(NETWORK_SAMPLE_RATE, Ordering::Relaxed);
 	CALL_SEND_DTX.store(false, Ordering::Relaxed);
 	MIC_SILENT.store(false, Ordering::Relaxed);
@@ -503,7 +552,7 @@ fn call_opus_encoder(rate: u32, stereo: bool) -> Option<crate::audio::libopus::E
 	if stereo {
 		encoder.set_force_channels(2).ok()?;
 	}
-	let bitrate = call_bitrate(rate, CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed), stereo);
+	let bitrate = current_call_bitrate(rate, stereo);
 	encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(bitrate)).ok()?;
 	encoder.set_complexity(OPUS_COMPLEXITY).ok()?;
 	if wide {
@@ -653,6 +702,7 @@ impl CaptureDsp {
 			send_buf: Vec::with_capacity(FRAME_SAMPLES * 4 + OPUS_MAX_PACKET),
 			opus: new_call_opus_encoder(),
 			applied_loss_percent: 0,
+			applied_bitrate: 0,
 			slices_since_mic_check: 0,
 			checks_since_echo_report: 0,
 			logged_echo_delay: None,
@@ -711,6 +761,7 @@ impl CaptureDsp {
 		if let Some(encoder) = call_opus_encoder(rate, false) {
 			self.opus = Some(encoder);
 			self.applied_loss_percent = CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed);
+			self.applied_bitrate = 0;
 			self.stereo_encoder = false;
 			self.stereo_on = false;
 		}
@@ -734,6 +785,7 @@ impl CaptureDsp {
 				&& let Some(encoder) = call_opus_encoder(self.send_rate, false)
 			{
 				self.opus = Some(encoder);
+				self.applied_bitrate = 0;
 				self.stereo_encoder = false;
 				self.stereo_on = false;
 				log_line("call audio: back to the mono encoder");
@@ -746,6 +798,7 @@ impl CaptureDsp {
 			self.stereo_encoder = true;
 			self.stereo_on = true;
 			self.applied_loss_percent = CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed);
+			self.applied_bitrate = 0;
 			log_line("call audio: sending stereo");
 			return true;
 		}
@@ -753,8 +806,6 @@ impl CaptureDsp {
 			self.stereo_on = want;
 			if let Some(encoder) = self.opus.as_mut() {
 				let _ = encoder.set_force_channels(if want { 2 } else { 1 });
-				let bitrate = call_bitrate(self.send_rate, self.applied_loss_percent, want);
-				let _ = encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(bitrate));
 			}
 			log_line(if want { "call audio: sending stereo" } else { "call audio: nothing stereo to send, mono" });
 		}
@@ -860,14 +911,16 @@ impl CaptureDsp {
 			if planned_loss != self.applied_loss_percent {
 				if let Some(encoder) = self.opus.as_mut() {
 					let _ = encoder.set_packet_loss_perc(planned_loss);
-					let before = call_bitrate(self.send_rate, self.applied_loss_percent, self.stereo_on);
-					let now = call_bitrate(self.send_rate, planned_loss, self.stereo_on);
-					if now != before {
-						let _ = encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(now));
-						log_line(&format!("call audio: {now} bit/s for {planned_loss}% loss"));
-					}
 				}
 				self.applied_loss_percent = planned_loss;
+			}
+			let bitrate = current_call_bitrate(self.send_rate, self.stereo_on);
+			if bitrate != self.applied_bitrate {
+				if let Some(encoder) = self.opus.as_mut() {
+					let _ = encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(bitrate));
+				}
+				log_line(&format!("call audio: {bitrate} bit/s ({planned_loss}% loss)"));
+				self.applied_bitrate = bitrate;
 			}
 			let wide = match self.high_band.as_mut() {
 				Some(high_band) => {
@@ -1791,6 +1844,12 @@ mod tests {
 		assert_eq!(call_bitrate(48_000, 0, false), OPUS_FB_BITRATE);
 		assert_eq!(call_bitrate(16_000, 0, true), OPUS_STEREO_BITRATE);
 		assert_eq!(call_bitrate(48_000, 0, true), OPUS_FB_BITRATE);
+		// Beside our video on a slow connection.
+		assert_eq!(slow_call_ceiling(1_000_000, 2_000, 2_000, false, 0), None, "room for both");
+		assert_eq!(slow_call_ceiling(75_000, 1_500, 200, false, 5), Some(6_000));
+		assert_eq!(slow_call_ceiling(60_000, 100, 300, false, 1), Some(15_000));
+		assert_eq!(slow_call_ceiling(60_000, 100, 300, false, 4), None, "lost packets, not a long queue");
+		assert_eq!(slow_call_ceiling(1_000_000, 0, 0, true, 0), Some(6_000), "the reports stopped");
 	}
 
 	#[test]

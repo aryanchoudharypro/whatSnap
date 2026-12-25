@@ -10,4 +10,5 @@ pub mod swb_uplink;
 pub mod video_devices;
 pub mod video_receive;
 pub mod video_send;
+pub(crate) mod video_shape;
 pub mod wgc_capture;
