@@ -12,7 +12,7 @@ import (
 // connections is not by itself a locking failure: busy_timeout serializes
 // competing immediate write transactions while WAL allows concurrent readers.
 func TestSQLiteConcurrentImmediateWrites(t *testing.T) {
-	db, err := openSQLite(filepath.Join(t.TempDir(), "contention.db"))
+	db, err := openSQLite(filepath.Join(t.TempDir(), "contention.db"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
