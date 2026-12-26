@@ -3430,7 +3430,7 @@ pub fn bind_input_handlers(
 		} else if id == MENU_ID_HELP_GITHUB {
 			crate::platform::shell_open::open_url("https://github.com/aryanchoudharypro/whatsnap");
 		} else if id == MENU_ID_HELP_ABOUT {
-			let version = crate::platform::display_version();
+			let version = env!("CARGO_PKG_VERSION");
 			let os = std::env::consts::OS;
 			let arch = std::env::consts::ARCH;
 			let info = crate::i18n::tr_fmt(

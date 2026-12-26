@@ -516,7 +516,7 @@ pub fn build_settings_dialog(parent: &impl WxWidget) -> SettingsDialogParts {
 		"Verbose backend logging, for troubleshooting connection issues (takes effect next time whatSnap starts)",
 	);
 	let commit: String = env!("WHATSNAP_COMMIT_HASH").chars().take(7).collect();
-	let version_text = crate::i18n::tr_fmt("Current version: {} ({})", &[&crate::platform::display_version(), &commit]);
+	let version_text = crate::i18n::tr_fmt("Current version: {} ({})", &[&env!("CARGO_PKG_VERSION"), &commit]);
 	let version_label = StaticText::builder(&general_panel).with_label(&version_text).build();
 	theme::style_muted_label(&version_label);
 	general_sizer.add(&version_label, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 8);

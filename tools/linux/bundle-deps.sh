@@ -9,6 +9,7 @@ BIN=${1:-target/release/whatSnap}
 OUT=${2:-dist/whatSnap-linux-$(uname -m)}
 BACKEND="$(dirname "$BIN")/backend/backend"
 
+rm -rf "$OUT/lib"
 mkdir -p "$OUT/lib" "$OUT/backend"
 cp "$BIN" "$OUT/whatSnap.bin"
 cp "$BACKEND" "$OUT/backend/backend"
@@ -30,7 +31,7 @@ done
 
 # In the program rather than LD_LIBRARY_PATH, so that autostart and restarts,
 # which start whatSnap.bin itself, find the libraries too, and the programs
-# whatSnap opens (browser, ffmpeg, DNF) keep the system's. DT_RPATH, not
+# whatSnap opens (browser, ffmpeg) keep the system's. DT_RPATH, not
 # DT_RUNPATH, because it also covers what the bundled libraries load.
 patchelf --force-rpath --set-rpath '$ORIGIN/lib' "$OUT/whatSnap.bin"
 
