@@ -42,6 +42,8 @@ pub(crate) fn sending_bitrate() -> Option<u32> {
 
 pub(crate) fn set_peer_downlink(_bps: u64) {}
 
+pub(crate) fn reset_for_new_call() {}
+
 pub struct CallVideoSendState {
 	preferred_device: Arc<Mutex<Option<String>>>,
 	force_keyframe: Arc<AtomicBool>,
