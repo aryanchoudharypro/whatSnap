@@ -26,6 +26,8 @@ pub mod toast;
 #[cfg(target_os = "windows")]
 pub mod toast_activator;
 pub mod tray;
+#[cfg(target_os = "linux")]
+mod rpm_update;
 pub mod update_check;
 #[cfg_attr(not(target_os = "windows"), path = "windows_hello_linux.rs")]
 pub mod windows_hello;

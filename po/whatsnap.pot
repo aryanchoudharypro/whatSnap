@@ -2330,6 +2330,9 @@ msgstr ""
 msgid "Costa Rica"
 msgstr ""
 
+msgid "Could not check for updates. Check your internet connection and try again."
+msgstr ""
+
 msgid "Could not load voice message"
 msgstr ""
 
@@ -3117,6 +3120,9 @@ msgid "Downloading album of {} files..."
 msgstr ""
 
 msgid "Downloading file before copying to clipboard..."
+msgstr ""
+
+msgid "Downloading update..."
 msgstr ""
 
 msgid "Downloading {}"
@@ -5088,6 +5094,9 @@ msgid "No votes yet"
 msgstr ""
 
 msgid "No votes yet."
+msgstr ""
+
+msgid "No whatSnap update is available."
 msgstr ""
 
 msgid "No {} chats"
@@ -7512,6 +7521,15 @@ msgid "The time has to be at least {} minutes from now and no more than {} days 
 msgstr ""
 
 msgid "The transcription server address must start with https:// or http://."
+msgstr ""
+
+msgid "The update could not be downloaded, so nothing was installed: {}"
+msgstr ""
+
+msgid "The update is installed. whatSnap will restart by itself to use it."
+msgstr ""
+
+msgid "The update was canceled or failed."
 msgstr ""
 
 msgid "The video couldn't be decoded. The file may be damaged."
