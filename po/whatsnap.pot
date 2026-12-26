@@ -899,6 +899,9 @@ msgstr ""
 msgid "A poll needs at least two options, one per line."
 msgstr ""
 
+msgid "A whatSnap update is available. Install it with DNF now? You may be asked to authenticate."
+msgstr ""
+
 msgid "AM"
 msgstr ""
 
@@ -1934,6 +1937,9 @@ msgstr ""
 msgid "Checked contacts won't see your status updates"
 msgstr ""
 
+msgid "Checking for updates..."
+msgstr ""
+
 msgid "Checking {} on WhatsApp..."
 msgstr ""
 
@@ -2325,6 +2331,9 @@ msgid "Copy text"
 msgstr ""
 
 msgid "Costa Rica"
+msgstr ""
+
+msgid "Could not check for Linux updates. Check your connection or package manager and try again."
 msgstr ""
 
 msgid "Could not load voice message"
@@ -2802,6 +2811,9 @@ msgid "Côte d’Ivoire"
 msgstr ""
 
 msgid "D&elete"
+msgstr ""
+
+msgid "DNF finished. whatSnap will restart automatically to use the updated files."
 msgstr ""
 
 msgid "Dark"
@@ -5087,6 +5099,9 @@ msgstr ""
 msgid "No votes yet."
 msgstr ""
 
+msgid "No whatSnap update is available."
+msgstr ""
+
 msgid "No {} chats"
 msgstr ""
 
@@ -5313,6 +5328,9 @@ msgid "Open this location in Google Maps"
 msgstr ""
 
 msgid "Open whatSnap to install it."
+msgstr ""
+
+msgid "Open whatSnap to review the update."
 msgstr ""
 
 msgid "Open whatSnap's GitHub repository in your browser"
@@ -7508,6 +7526,9 @@ msgstr ""
 msgid "The transcription server address must start with https:// or http://."
 msgstr ""
 
+msgid "The update was canceled or failed. You can retry in your system package manager."
+msgstr ""
+
 msgid "The video couldn't be decoded. The file may be damaged."
 msgstr ""
 
@@ -8007,6 +8028,9 @@ msgid "Upcoming video call"
 msgstr ""
 
 msgid "Upcoming voice call"
+msgstr ""
+
+msgid "Update this build from the source you installed it from."
 msgstr ""
 
 msgid "Updates & Troubleshooting"
@@ -9275,6 +9299,9 @@ msgstr ""
 msgid "whatSnap update available"
 msgstr ""
 
+msgid "whatSnap updates"
+msgstr ""
+
 msgid "whatSnap v{} ({}-{})\n\nA fast, lightweight, and accessible WhatsApp companion client for Windows.\n\nRepository:\nhttps://github.com/aryanchoudharypro/whatsnap\n\nIssue Tracker:\nhttps://github.com/aryanchoudharypro/whatsnap/issues\n\nPress F1 to read the user manual."
 msgstr ""
 
@@ -9285,6 +9312,9 @@ msgid "whatSnap wasn't added to the Share menu, because that needs an administra
 msgstr ""
 
 msgid "whatSnap will ask for this password when it opens. Notifications don't appear while it's locked. If you forget the password, you have to log out and link again."
+msgstr ""
+
+msgid "whatSnap {} is available. Open the Linux release page to download the archive?"
 msgstr ""
 
 msgid "yes"

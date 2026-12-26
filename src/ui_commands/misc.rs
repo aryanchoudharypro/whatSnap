@@ -48,7 +48,11 @@ pub(crate) fn exit_app(_state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) 
 }
 
 pub(crate) fn restart_app(_state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
-	if let Err(err) = crate::platform::single_instance::spawn_restarted_copy() {
+	restart(parts, false);
+}
+
+fn restart(parts: &Rc<WindowParts>, hidden: bool) {
+	if let Err(err) = crate::platform::single_instance::spawn_restarted_copy(hidden) {
 		use wxdragon::prelude::*;
 		let msg = crate::i18n::tr_fmt(
 			"Couldn't restart whatSnap automatically:\n{}\n\nPlease close and reopen the app manually.",
@@ -61,6 +65,42 @@ pub(crate) fn restart_app(_state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 		return;
 	}
 	crate::platform::tray::quit_app(&parts.tray_icon, &[parts.frame, parts.call_parts.frame]);
+}
+
+/// A DNF upgrade replaced the running executable on disk. Restart onto the
+/// new copy, unless something is in flight that a restart would cut off; the
+/// watcher asks again every so often, so a call or unsent text only delays
+/// the restart, never loses it. Unsent composer text counts as in flight:
+/// it lives only in this copy. So does an open dialog or menu, which holds GTK's
+/// input grab. A copy hidden in the tray comes back hidden.
+#[cfg(target_os = "linux")]
+pub(crate) fn restart_after_binary_replaced(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	if crate::platform::quit::is_quitting() {
+		return;
+	}
+	unsafe extern "C" {
+		fn gtk_grab_get_current() -> *mut std::ffi::c_void;
+	}
+	if !unsafe { gtk_grab_get_current() }.is_null() {
+		return;
+	}
+	let busy = {
+		let s = state.borrow();
+		s.active_call_id.is_some()
+			|| s.active_call_audio.is_some()
+			|| s.call_is_incoming
+			|| s.call_placing
+			|| s.call_is_reconnecting
+			|| s.is_voice_recording
+			|| s.is_voice_preview_playing
+			|| s.is_pairing_active
+			|| s.pending_send_files.is_some()
+			|| s.pending_send_text.is_some()
+			|| !parts.conversations_parts.message_field.get_value().trim().is_empty()
+	};
+	if !busy {
+		restart(parts, crate::platform::tray::is_hidden_to_tray());
+	}
 }
 
 /// Asks once per change, so a dialog already open isn't stacked again when

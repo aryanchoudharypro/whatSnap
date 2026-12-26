@@ -680,6 +680,9 @@ fn main() {
 
 		audio::device_watch::start(ui_tx.clone());
 
+		#[cfg(target_os = "linux")]
+		platform::update_check::watch_running_binary(ui_tx.clone());
+
 		#[cfg(target_os = "windows")]
 		{
 			let ui_tx_contrast = ui_tx.clone();
@@ -1551,11 +1554,21 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::PeerVideo(event) => ui_commands::calls::peer_video(state, parts, event),
 		UiCommand::SystemAudioFailed(reason) => ui_commands::calls::system_audio_failed(state, parts, reason),
 		UiCommand::MicHealth(silent) => ui_commands::calls::mic_health(state, parts, silent),
+		#[cfg(target_os = "linux")]
+		UiCommand::LinuxUpdate(outcome) => {
+			let tx = state.borrow().ui_tx.clone();
+			platform::update_check::show(&parts.frame, &tx, outcome);
+		}
+		#[cfg(target_os = "linux")]
+		UiCommand::BinaryReplaced => ui_commands::misc::restart_after_binary_replaced(state, parts),
 		UiCommand::UpdateAvailableInTray(_version) => {
 			if state.borrow().pending_update_check && !parts.frame.is_shown() {
 				crate::ui::chat_ui::show_toast_notification(
 					crate::i18n::tr("whatSnap update available"),
+					#[cfg(not(target_os = "linux"))]
 					crate::i18n::tr("Open whatSnap to install it."),
+					#[cfg(target_os = "linux")]
+					crate::i18n::tr("Open whatSnap to review the update."),
 				);
 			}
 		}
