@@ -170,11 +170,13 @@ pub(crate) fn activate_window(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 		return;
 	}
 	crate::platform::tray::restore_main_window(&parts.frame);
+	#[cfg(target_os = "linux")]
+	crate::platform::tray::take_keyboard(&parts.frame);
 	// wx's raise only reorders windows; taking the keyboard from another app
 	// needs the foreground, which the notification click or the launch that
 	// handed off to us allowed.
 	#[cfg(target_os = "windows")]
-	crate::platform::focus::bring_to_front(windows::Win32::Foundation::HWND(parts.frame.get_handle().cast()));
+	crate::platform::focus::bring_to_front(crate::platform::native::HWND(parts.frame.get_handle().cast()));
 	handle_ui_command(UiCommand::SetPresence(true), state, parts);
 }
 
@@ -247,10 +249,20 @@ pub(crate) fn window_hidden(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 	apply_presence(&mut s);
 }
 
+#[cfg(target_os = "windows")]
 fn last_input_tick() -> u32 {
 	use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 	let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
 	if unsafe { GetLastInputInfo(&mut info) }.as_bool() { info.dwTime } else { 0 }
+}
+
+/// No cross-desktop "last input" clock on Linux, so the tick always
+/// advances: presence never goes unavailable for idleness there, only
+/// for the window losing focus or being hidden.
+#[cfg(not(target_os = "windows"))]
+fn last_input_tick() -> u32 {
+	static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+	START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u32
 }
 
 pub(crate) fn presence_tick(s: &mut AppState) {

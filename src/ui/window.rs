@@ -19,9 +19,14 @@ use crate::{
 /// where it picked the first emoji. GetKeyState follows the queue, so it says
 /// "held" until that release has been read.
 pub(crate) fn enter_key_held() -> bool {
-	use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_RETURN};
-	let state = unsafe { GetKeyState(i32::from(VK_RETURN.0)) };
-	state as u16 & 0x8000 != 0
+	#[cfg(target_os = "windows")]
+	{
+		use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_RETURN};
+		let state = unsafe { GetKeyState(i32::from(VK_RETURN.0)) };
+		state as u16 & 0x8000 != 0
+	}
+	#[cfg(not(target_os = "windows"))]
+	false
 }
 
 /// "1 message selected", spoken and shown as the selection changes.
@@ -125,18 +130,23 @@ fn prompt_forward_item(
 }
 
 fn set_dialog_owner(dialog: &impl WxWidget, owner: &impl WxWidget) {
-	let dialog_handle = dialog.get_handle();
-	let owner_handle = owner.get_handle();
-	if dialog_handle.is_null() || owner_handle.is_null() {
-		return;
+	#[cfg(target_os = "windows")]
+	{
+		let dialog_handle = dialog.get_handle();
+		let owner_handle = owner.get_handle();
+		if dialog_handle.is_null() || owner_handle.is_null() {
+			return;
+		}
+		unsafe {
+			windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(
+				windows::Win32::Foundation::HWND(dialog_handle),
+				windows::Win32::UI::WindowsAndMessaging::GWLP_HWNDPARENT,
+				owner_handle as isize,
+			);
+		}
 	}
-	unsafe {
-		windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(
-			windows::Win32::Foundation::HWND(dialog_handle),
-			windows::Win32::UI::WindowsAndMessaging::GWLP_HWNDPARENT,
-			owner_handle as isize,
-		);
-	}
+	#[cfg(not(target_os = "windows"))]
+	let _ = (dialog, owner);
 }
 
 fn wire_media_list(
@@ -477,7 +487,7 @@ pub struct WindowParts {
 	pub group_data_dialog: crate::ui::group_data::GroupDataDialogParts,
 	pub conversations_parts: crate::ui::conversations::ConversationsPanelParts,
 	pub settings_dialog: crate::ui::dialogs::settings_dialog::SettingsDialogParts,
-	pub tray_icon: Rc<TaskBarIcon>,
+	pub tray_icon: Rc<crate::platform::tray::TrayIcon>,
 }
 
 impl LoginControls {
@@ -883,10 +893,20 @@ enum ReturnSpot {
 }
 
 fn restore_focus(handle: usize) -> bool {
-	let hwnd = windows::Win32::Foundation::HWND(handle as *mut std::ffi::c_void);
-	unsafe {
-		windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(hwnd)).as_bool()
-			&& windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(Some(hwnd)).is_ok()
+	#[cfg(target_os = "windows")]
+	{
+		let hwnd = windows::Win32::Foundation::HWND(handle as *mut std::ffi::c_void);
+		unsafe {
+			windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(hwnd)).as_bool()
+				&& windows::Win32::UI::Input::KeyboardAndMouse::SetFocus(Some(hwnd)).is_ok()
+		}
+	}
+	// No widget object can be rebuilt from a raw handle here; the caller
+	// falls back to restoring the pane that had focus.
+	#[cfg(not(target_os = "windows"))]
+	{
+		let _ = handle;
+		false
 	}
 }
 
@@ -1637,7 +1657,10 @@ pub fn build_main_window() -> WindowParts {
 	let conversation_data_dialog = crate::ui::conversation_data::build_conversation_data_dialog(&frame);
 	let group_data_dialog = crate::ui::group_data::build_group_data_dialog(&frame);
 	let settings_dialog = crate::ui::dialogs::settings_dialog::build_settings_dialog(&frame);
-	let tray_icon = Rc::new(TaskBarIcon::builder().build());
+	let tray_icon = TaskBarIcon::builder().build();
+	#[cfg(target_os = "linux")]
+	let tray_icon = crate::platform::tray::TrayIcon::new(tray_icon);
+	let tray_icon = Rc::new(tray_icon);
 
 	let conv_panel = crate::ui::conversations::build_conversations_panel(&content_panel);
 
@@ -1713,6 +1736,19 @@ pub fn build_main_window() -> WindowParts {
 		settings_dialog,
 		tray_icon,
 	}
+}
+
+/// Borrow the app state from a message-list event handler, or skip
+/// the event when the state is already mutably borrowed. wx events
+/// on the list can fire reentrantly while the state is held:
+/// applying a conversation page sets the list's selection and
+/// focus, and on GTK that dispatches the selection event
+/// synchronously, so a plain borrow() in the handler panics with
+/// "RefCell already mutably borrowed". Skipping is safe: the code
+/// holding the borrow refreshes the same UI itself before
+/// releasing it.
+fn borrow_state_for_event<T>(state: &std::cell::RefCell<T>) -> Option<std::cell::Ref<'_, T>> {
+	state.try_borrow().ok()
 }
 
 pub fn bind_input_handlers(
@@ -2714,6 +2750,8 @@ pub fn bind_input_handlers(
 	});
 
 	let tray_icon = parts.tray_icon.clone();
+	#[cfg(target_os = "linux")]
+	tray_icon.connect(ui_tx.clone());
 	let tray_bitmap = theme::build_app_icon(32);
 	// Whether an Enter release still to come has already been dealt with, so
 	// the chat list mustn't open a chat on it. See its uses on the chat list.
@@ -3175,7 +3213,7 @@ pub fn bind_input_handlers(
 				}
 			} else {
 				let chat = state_chat_menu.borrow().selected_chat.clone();
-				let focused = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetFocus() }.0 as usize;
+				let focused = crate::ui::media_player::focused_window() as usize;
 				let panes: [(ReturnPane, &dyn CursorList); 3] = [
 					(ReturnPane::Nav, &nav_list_for_focus_menu),
 					(ReturnPane::Chats, &conv_list_for_focus_menu),
@@ -4663,11 +4701,7 @@ pub fn bind_input_handlers(
 				});
 			}
 			Err(problem) => {
-				unsafe {
-					let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-						windows::Win32::UI::WindowsAndMessaging::MB_OK,
-					);
-				}
+				crate::platform::native::beep(crate::platform::native::Beep::Default);
 				MessageDialog::builder(&poll_dlg, problem, crate::i18n::tr("Poll"))
 					.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
 					.build()
@@ -4697,12 +4731,8 @@ pub fn bind_input_handlers(
 		let surname = surname_field.get_value().trim().to_string();
 		let phone = phone_field.get_value();
 		if name.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MB_OK,
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(dlg.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Default);
+			let owner = crate::platform::native::HWND(dlg.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(&dlg, crate::i18n::tr("Name is required."), crate::i18n::tr("Error"))
 					.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
@@ -4714,12 +4744,8 @@ pub fn bind_input_handlers(
 		}
 		let clean_phone: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
 		if clean_phone.len() < 7 {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MB_OK,
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(dlg.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Default);
+			let owner = crate::platform::native::HWND(dlg.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&dlg,
@@ -4762,12 +4788,8 @@ pub fn bind_input_handlers(
 	parts.new_group_dialog.ok_btn.on_click(move |_| {
 		let name = name_ctrl.get_value().trim().to_string();
 		if name.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(group_dialog.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(group_dialog.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&group_dialog,
@@ -4815,12 +4837,8 @@ pub fn bind_input_handlers(
 			}
 		}
 		if unique_participants.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(group_dialog.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(group_dialog.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&group_dialog,
@@ -5045,12 +5063,8 @@ pub fn bind_input_handlers(
 		let participants: Vec<String> = ams.checked_jids.iter().cloned().collect();
 		drop(s);
 		if participants.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(add_members_dialog_ok.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(add_members_dialog_ok.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&add_members_dialog_ok,
@@ -5174,12 +5188,8 @@ pub fn bind_input_handlers(
 		let contact_jids: Vec<String> = acs.checked_jids.iter().cloned().collect();
 		drop(s);
 		if contact_jids.is_empty() {
-			unsafe {
-				let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-					windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE(0x00000030),
-				);
-			}
-			let owner = windows::Win32::Foundation::HWND(attach_contact_dialog_ok.get_handle());
+			crate::platform::native::beep(crate::platform::native::Beep::Warning);
+			let owner = crate::platform::native::HWND(attach_contact_dialog_ok.get_handle().cast());
 			crate::platform::focus::show_modal_and_refocus(owner, false, || {
 				MessageDialog::builder(
 					&attach_contact_dialog_ok,
@@ -6819,11 +6829,7 @@ pub fn bind_input_handlers(
 						let in_channel =
 							state_clone.borrow().selected_chat.as_ref().is_some_and(|j| j.ends_with("@newsletter"));
 						if !msg.is_editable(now, in_channel) {
-							unsafe {
-								let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-									windows::Win32::UI::WindowsAndMessaging::MB_ICONHAND,
-								);
-							}
+							crate::platform::native::beep(crate::platform::native::Beep::Error);
 							let still_eligible_otherwise =
 								msg.from_me && !msg.is_deleted && !msg.is_voice() && msg.edit_text().is_some();
 							let reason = if still_eligible_otherwise {
@@ -7108,11 +7114,7 @@ pub fn bind_input_handlers(
 
 							if let Some(target_idx) = target {
 								msgs_list_play.set_selection(target_idx as u32, true);
-								unsafe {
-									let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-										windows::Win32::UI::WindowsAndMessaging::MB_OK,
-									);
-								}
+								crate::platform::native::beep(crate::platform::native::Beep::Default);
 							} else if !msg.quoted_id.is_empty() {
 								// Not loaded here: it may be further back in this
 								// chat, or in another one (a private reply quotes
@@ -7122,11 +7124,7 @@ pub fn bind_input_handlers(
 									quoted_id: msg.quoted_id.clone(),
 								});
 							} else {
-								unsafe {
-									let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-										windows::Win32::UI::WindowsAndMessaging::MB_ICONASTERISK,
-									);
-								}
+								crate::platform::native::beep(crate::platform::native::Beep::Info);
 							}
 						}
 					}
@@ -7178,11 +7176,7 @@ pub fn bind_input_handlers(
 						if now.duration_since(last_right_arrow.get()) < std::time::Duration::from_millis(600) {
 							last_right_arrow.set(now - std::time::Duration::from_secs(10));
 							msgs_list_play.set_selection(idx as u32, true);
-							unsafe {
-								let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-									windows::Win32::UI::WindowsAndMessaging::MB_OK,
-								);
-							}
+							crate::platform::native::beep(crate::platform::native::Beep::Default);
 						} else {
 							last_right_arrow.set(now);
 							let reply = match &s.display_items[idx] {
@@ -7499,11 +7493,7 @@ pub fn bind_input_handlers(
 						let in_channel =
 							state_play.borrow().selected_chat.as_ref().is_some_and(|j| j.ends_with("@newsletter"));
 						if !msg.is_editable(now, in_channel) {
-							unsafe {
-								let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-									windows::Win32::UI::WindowsAndMessaging::MB_ICONHAND,
-								);
-							}
+							crate::platform::native::beep(crate::platform::native::Beep::Error);
 							let still_eligible_otherwise =
 								msg.from_me && !msg.is_deleted && !msg.is_voice() && msg.edit_text().is_some();
 							let reason = if still_eligible_otherwise {
@@ -7895,7 +7885,7 @@ pub fn bind_input_handlers(
 			return;
 		}
 		let (older_stored, newer_stored) = {
-			let s = state_scroll.borrow();
+			let Some(s) = borrow_state_for_event(&state_scroll) else { return };
 			(s.older_unloaded > 0, !s.messages_at_latest)
 		};
 		let count = list_scroll.get_count();
@@ -7915,7 +7905,7 @@ pub fn bind_input_handlers(
 		if let Ok(idx) = i32::try_from(idx) {
 			const PREFETCH_ROWS: i32 = 50;
 			let (older_stored, newer_stored) = {
-				let s = state_sel.borrow();
+				let Some(s) = borrow_state_for_event(&state_sel) else { return };
 				(s.older_unloaded > 0, !s.messages_at_latest)
 			};
 			let count = conv_parts_sel.messages_list.get_count() as i32;
@@ -7925,7 +7915,7 @@ pub fn bind_input_handlers(
 				let _ = tx_sel.send(UiCommand::LoadNewerMessages);
 			}
 		}
-		let s = state_sel.borrow();
+		let Some(s) = borrow_state_for_event(&state_sel) else { return };
 		let need_layout = crate::ui::message_display::update_action_buttons(&s, &conv_parts_sel);
 
 		if need_layout {
@@ -7983,7 +7973,7 @@ pub fn bind_input_handlers(
 	let state_select_paging = state.clone();
 	parts.conversations_parts.messages_select_list.on_selection_changed(move |idx| {
 		let (older_stored, newer_stored, count) = {
-			let s = state_select_paging.borrow();
+			let Some(s) = borrow_state_for_event(&state_select_paging) else { return };
 			(s.older_unloaded > 0, !s.messages_at_latest, s.selection_rows.len() as u32)
 		};
 		if idx == 0 && older_stored {
@@ -8377,5 +8367,31 @@ fn keypad_tone(key_code: Option<i32>, shift: bool) -> Option<char> {
 		code @ NUMPAD0..=NUMPAD9 if !shift => Some((b'0' + (code - NUMPAD0) as u8) as char),
 		NUMPAD_MULTIPLY => Some('*'),
 		_ => None,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use std::cell::RefCell;
+
+	use super::borrow_state_for_event;
+
+	// Regression: the message list's selection handler fired while
+	// apply_conversation_messages held the state mutably borrowed
+	// (applying a page sets the selection and focus, which dispatches
+	// the event synchronously on GTK) and panicked on a plain
+	// borrow(). The handler must skip the event instead.
+	#[test]
+	fn event_borrow_skips_while_state_is_mutably_borrowed() {
+		let state = RefCell::new(0);
+		let _held = state.borrow_mut();
+		assert!(borrow_state_for_event(&state).is_none());
+	}
+
+	#[test]
+	fn event_borrow_reads_state_when_free() {
+		let state = RefCell::new(41);
+		let borrowed = borrow_state_for_event(&state).expect("state is not borrowed");
+		assert_eq!(*borrowed, 41);
 	}
 }

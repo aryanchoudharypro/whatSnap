@@ -167,7 +167,7 @@ pub(crate) fn prepare_contact_picker(state: &Rc<RefCell<AppState>>, parts: &Rc<W
 		&& let Some(blocked) = state.borrow().blocked_contacts.clone()
 		&& blocked.dialog.is_shown()
 	{
-		crate::platform::focus::bring_to_front(windows::Win32::Foundation::HWND(blocked.dialog.get_handle()));
+		crate::platform::focus::bring_to_front(crate::platform::native::HWND(blocked.dialog.get_handle().cast()));
 	}
 }
 
@@ -198,7 +198,7 @@ fn return_to_call_window(parts: &Rc<WindowParts>, added: bool) {
 		return;
 	}
 	parts.call_parts.frame.iconize(false);
-	crate::platform::focus::bring_to_front(windows::Win32::Foundation::HWND(parts.call_parts.frame.get_handle()));
+	crate::platform::focus::bring_to_front(crate::platform::native::HWND(parts.call_parts.frame.get_handle().cast()));
 	parts.call_parts.add_participant_btn.set_focus();
 	if added {
 		crate::calls::helpers::announce_call(parts, crate::i18n::tr("Adding to call..."), live_region::Priority::High);

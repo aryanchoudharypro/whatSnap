@@ -164,11 +164,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				parts.pairing_code_display.set_value(code);
 				println!("{{'data': {{'qrcode': {{'pairingCode': '{}'}}}}}}", code);
 				crate::ui::window::switch_login_view(parts, crate::ui::window::LoginView::Pairing);
-				unsafe {
-					let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-						windows::Win32::UI::WindowsAndMessaging::MB_OK,
-					);
-				}
+				crate::platform::native::beep(crate::platform::native::Beep::Default);
 				let msg = crate::i18n::tr_fmt("Pairing code updated: {}", &[&code]);
 				crate::platform::announce::announce(parts.pairing_announcer, &msg);
 			}
@@ -199,11 +195,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				} else {
 					parts.login_panel.layout();
 				}
-				unsafe {
-					let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-						windows::Win32::UI::WindowsAndMessaging::MB_OK,
-					);
-				}
+				crate::platform::native::beep(crate::platform::native::Beep::Default);
 				crate::platform::announce::announce(parts.qrcode_announcer, crate::i18n::tr("QR code updated"));
 			}
 		}
@@ -227,7 +219,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				if parts.settings_dialog.dialog.is_shown() {
 					let online = state.borrow().conn_online;
 					parts.settings_dialog.show_own_photo(&crate::ui::owner_draw::own_jid(), online);
-					let dlg_hwnd = windows::Win32::Foundation::HWND(parts.settings_dialog.dialog.get_handle());
+					let dlg_hwnd = crate::platform::native::HWND(parts.settings_dialog.dialog.get_handle().cast());
 					crate::platform::focus::show_modal_and_refocus(dlg_hwnd, false, || {
 						MessageDialog::builder(&parts.settings_dialog.dialog, &translated, crate::i18n::tr("Error"))
 							.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
@@ -237,7 +229,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				} else {
 					// This one arrives on its own, so whatSnap is brought forward
 					// for it, and the keyboard goes back to the window afterwards.
-					let frame = windows::Win32::Foundation::HWND(parts.frame.get_handle());
+					let frame = crate::platform::native::HWND(parts.frame.get_handle().cast());
 					crate::platform::focus::show_modal_and_refocus(frame, true, || {
 						MessageDialog::builder(&parts.frame, &translated, crate::i18n::tr("Error"))
 							.with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
