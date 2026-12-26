@@ -359,6 +359,11 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 		if event == "" {
 			return
 		}
+		// On a group call the app names whose camera it is.
+		name := ""
+		if !vs.From.IsEmpty() {
+			name = acc.callPersonName(vs.From, types.EmptyJID)
+		}
 		if event == "upgrade_requested" {
 			// WA's engine accepts a peer's switch to video by itself
 			// (handle_peer_video_auto_accept_upgrade in the voip wasm), and
@@ -370,6 +375,8 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 					acc.broadcastEvent("call_video_state", map[string]string{
 						"call_id":    call.ID(),
 						"peer_video": "upgrade_failed",
+						"jid":        vs.From.String(),
+						"name":       name,
 					})
 				}
 			}()
@@ -377,6 +384,8 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 		acc.broadcastEvent("call_video_state", map[string]string{
 			"call_id":    call.ID(),
 			"peer_video": event,
+			"jid":        vs.From.String(),
+			"name":       name,
 		})
 	})
 	var peerMuted atomic.Bool
@@ -578,6 +587,11 @@ func (acc *Account) initCallClient() {
 		}
 
 		acc.attachCallHandlers(call)
+		if call.State() == meowcaller.CallPhaseEnded {
+			// The caller gave up meanwhile; the end went out before the app
+			// knew the call, and would never come again.
+			return
+		}
 		acc.broadcastEvent("incoming_call", payload)
 	})
 }
@@ -878,11 +892,11 @@ func (acc *Account) handleMuteCall(data []byte) {
 	if !exists {
 		return
 	}
-	go func() {
-		if err := call.SetMuted(req.Muted); err != nil {
-			log.Println("Failed to announce mute state:", err)
-		}
-	}()
+	// Here and not in a goroutine: a quick mute and unmute must reach the call
+	// in the order they were pressed.
+	if err := call.SetMuted(req.Muted); err != nil {
+		log.Println("Failed to announce mute state:", err)
+	}
 }
 
 func (acc *Account) handleSetVideo(data []byte) {
