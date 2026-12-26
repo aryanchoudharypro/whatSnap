@@ -388,13 +388,15 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 			"name":       name,
 		})
 	})
-	var peerMuted atomic.Bool
+	// A muted peer, or one who took a phone call, is quiet without anything
+	// being wrong.
+	var peerMuted, peerInterrupted atomic.Bool
 	call.OnMuteState(func(muted bool) { peerMuted.Store(muted) })
 	// Set once a warning went out, so the stats loop below can say when
 	// sound gets through again.
 	var audioAlarmed atomic.Bool
 	call.OnAudioHealth(func(health meowcaller.AudioHealth) {
-		if peerMuted.Load() {
+		if peerMuted.Load() || peerInterrupted.Load() {
 			return
 		}
 		audioAlarmed.Store(true)
@@ -502,10 +504,18 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 	}()
 	// The peer's phone took the audio for a call of its own, or gave it back,
 	// and the peer's battery ran low.
-	call.OnPeerInterruption(func(interrupted bool) {
+	call.OnPeerInterruption(func(user types.JID, interrupted bool) {
+		// The app knows who a 1:1 call is with; in a group it needs telling.
+		name := ""
+		if _, group := call.GroupState(); !group {
+			peerInterrupted.Store(interrupted)
+		} else if !user.IsEmpty() {
+			name = acc.callPersonName(user, types.EmptyJID)
+		}
 		acc.broadcastEvent("call_peer_interrupted", map[string]interface{}{
 			"call_id":     call.ID(),
 			"interrupted": interrupted,
+			"name":        name,
 		})
 	})
 	call.OnPeerBatteryLow(func() {

@@ -262,7 +262,10 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 				let call_id = data.get("call_id").and_then(|c| c.as_str()).unwrap_or("");
 				let s = state.borrow();
 				if s.active_call_id.as_deref() == Some(call_id) {
-					let name = if s.call_peer_name.is_empty() {
+					let named = data.get("name").and_then(|n| n.as_str()).unwrap_or("");
+					let name = if !named.is_empty() {
+						named.to_string()
+					} else if s.call_peer_name.is_empty() {
 						crate::i18n::tr("The other person").to_string()
 					} else {
 						s.call_peer_name.clone()
