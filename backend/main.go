@@ -18,7 +18,6 @@ import (
 
 	"net"
 
-	"github.com/Microsoft/go-winio"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store"
@@ -35,7 +34,7 @@ var (
 	wsClients = make(map[net.Conn]bool)
 	wsMutex   sync.Mutex
 
-	pipeFlag       = flag.String("pipe", "", "Named pipe to listen on")
+	pipeFlag       = flag.String("pipe", "", "Named pipe (Windows) or Unix socket to listen on")
 	verboseLogFlag = flag.Bool("verbose-logging", false,
 		"Log every WhatsApp protocol frame and SQL query (DEBUG level) instead of just warnings/errors")
 )
@@ -211,16 +210,9 @@ func main() {
 		log.Fatal("Must provide --pipe argument for IPC")
 	}
 
-	pipeCfg := &winio.PipeConfig{}
-	if sddl, err := currentUserPipeSDDL(); err != nil {
-		log.Println("Falling back to default pipe ACL:", err)
-	} else {
-		pipeCfg.SecurityDescriptor = sddl
-	}
-
-	listener, err := winio.ListenPipe(pipePath, pipeCfg)
+	listener, err := listenIPC(pipePath)
 	if err != nil {
-		log.Fatal("Failed to create named pipe:", err)
+		log.Fatal("Failed to open the IPC channel:", err)
 	}
 	defer listener.Close()
 

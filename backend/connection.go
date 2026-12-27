@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
-	"golang.org/x/sys/windows"
 )
 
 const connBackoffMax = 900 * time.Second
@@ -200,13 +199,9 @@ func describeConnError(err error) string {
 // watchNetworkChanges reconnects every account that lost its socket as soon
 // as Windows reports an address change, instead of waiting out its backoff.
 func watchNetworkChanges() {
-	proc := windows.NewLazySystemDLL("iphlpapi.dll").NewProc("NotifyAddrChange")
-	if proc.Find() != nil {
-		return
-	}
 	for {
-		if r, _, _ := proc.Call(0, 0); r != 0 {
-			log.Println("NotifyAddrChange failed:", r)
+		if err := waitForAddressChange(); err != nil {
+			log.Println("Couldn't watch for network changes:", err)
 			return
 		}
 		time.Sleep(2 * time.Second)

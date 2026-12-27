@@ -202,15 +202,33 @@ impl<'a> SlowUiLog<'a> {
 	}
 }
 
+#[cfg(windows)]
 fn tick_now() -> u32 {
 	unsafe { windows::Win32::System::SystemInformation::GetTickCount() }
 }
 
+#[cfg(not(windows))]
+fn tick_now() -> u32 {
+	// No GetTickCount off Windows: milliseconds from a process-wide
+	// monotonic epoch, wrapping like GetTickCount does.
+	static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+	EPOCH.get_or_init(std::time::Instant::now).elapsed().as_millis() as u32
+}
+
 /// When the user last pressed a key or used the mouse, in GetTickCount ticks.
+#[cfg(windows)]
 fn last_input_tick() -> Option<u32> {
 	use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 	let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
 	unsafe { GetLastInputInfo(&mut info) }.as_bool().then_some(info.dwTime)
+}
+
+/// No global last-input time is available to an app off Windows (Wayland
+/// exposes none), so the slow-UI log cannot tell a dialog wait from a
+/// freeze there and reports the wait as slow.
+#[cfg(not(windows))]
+fn last_input_tick() -> Option<u32> {
+	None
 }
 
 impl Drop for SlowUiLog<'_> {
@@ -270,11 +288,7 @@ pub(crate) fn process_websocket_message(raw: String, state: &Rc<RefCell<AppState
 						let mut s = state.borrow_mut();
 						s.search_target_id = None;
 						s.search_target_text = None;
-						unsafe {
-							let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(
-								windows::Win32::UI::WindowsAndMessaging::MB_ICONASTERISK,
-							);
-						}
+						crate::platform::native::beep(crate::platform::native::Beep::Info);
 						return;
 					}
 					if !page.load_more {

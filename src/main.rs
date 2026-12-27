@@ -617,15 +617,21 @@ fn main() {
 		.and_then(|p| p.parent().map(|d| d.to_path_buf()))
 		.unwrap_or_else(|| std::env::current_dir().unwrap());
 
-	let candidate_paths = [
-		exe_dir.join("backend").join("backend.exe"),
-		exe_dir.join("backend.exe"),
-		exe_dir.join("backend/backend.exe"),
-		std::path::PathBuf::from("backend").join("backend.exe"),
-		std::path::PathBuf::from("backend/backend.exe"),
+	let backend_name = if cfg!(target_os = "windows") { "backend.exe" } else { "backend" };
+	let mut candidate_paths = vec![
+		exe_dir.join("backend").join(backend_name),
+		exe_dir.join(backend_name),
+		exe_dir.join("backend").join(backend_name),
+		std::path::PathBuf::from("backend").join(backend_name),
+		std::path::PathBuf::from("backend").join(backend_name),
 		std::path::PathBuf::from("backend").join("whantv_backend.exe"),
 		std::path::PathBuf::from("backend/whantv_backend.exe"),
 	];
+	// Installed layout: the app in /usr/lib/whatsnap with its backend
+	// beside it is already covered by the exe_dir entries; this covers
+	// a launcher run from elsewhere with the backend installed there.
+	#[cfg(not(target_os = "windows"))]
+	candidate_paths.push(std::path::PathBuf::from("/usr/lib/whatsnap").join(backend_name));
 
 	let mut backend_exe = None;
 	for candidate in &candidate_paths {
@@ -679,6 +685,9 @@ fn main() {
 		let ui_tx = UiCommandSender::new(ui_tx_raw, ui_waker.clone());
 
 		audio::device_watch::start(ui_tx.clone());
+
+		#[cfg(target_os = "linux")]
+		platform::binary_watch::start(ui_tx.clone());
 
 		#[cfg(target_os = "windows")]
 		{
@@ -1541,7 +1550,7 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::SilenceWaitingCall => ui_commands::calls::silence_waiting_call(state, parts, false),
 		UiCommand::SilenceWaitingCaller => ui_commands::calls::silence_waiting_call(state, parts, true),
 		UiCommand::CallHotkey(hotkey) => ui_commands::calls::call_hotkey(state, parts, hotkey),
-		UiCommand::LeaveCall => ui_commands::calls::leave_call(state, parts),
+		UiCommand::LeaveCall(source) => ui_commands::calls::leave_call(state, parts, source),
 		UiCommand::ToggleCamera => ui_commands::calls::toggle_camera(state, parts),
 		UiCommand::ToggleCallDeviceSettings => ui_commands::calls::toggle_call_device_settings(state, parts),
 		UiCommand::CameraFailed(reason) => ui_commands::calls::camera_failed(state, parts, reason),
@@ -1551,6 +1560,8 @@ pub(crate) fn handle_ui_command(cmd: UiCommand, state: &Rc<RefCell<AppState>>, p
 		UiCommand::PeerVideo(event) => ui_commands::calls::peer_video(state, parts, event),
 		UiCommand::SystemAudioFailed(reason) => ui_commands::calls::system_audio_failed(state, parts, reason),
 		UiCommand::MicHealth(silent) => ui_commands::calls::mic_health(state, parts, silent),
+		#[cfg(target_os = "linux")]
+		UiCommand::BinaryReplaced => ui_commands::misc::restart_after_binary_replaced(state, parts),
 		UiCommand::UpdateAvailableInTray(_version) => {
 			if state.borrow().pending_update_check && !parts.frame.is_shown() {
 				crate::ui::chat_ui::show_toast_notification(

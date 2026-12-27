@@ -104,7 +104,7 @@ pub(crate) fn show(parent: &impl WxWidget, path: &str, title: &str, save_name: &
 			} else if keys::is_letter(code, 'f') {
 				#[cfg(target_os = "windows")]
 				{
-					let hwnd = windows::Win32::Foundation::HWND(dialog.get_handle());
+					let hwnd = crate::platform::native::HWND(dialog.get_handle().cast());
 					let is_max = unsafe { windows::Win32::UI::WindowsAndMessaging::IsZoomed(hwnd).as_bool() };
 					let cmd = if is_max {
 						windows::Win32::UI::WindowsAndMessaging::SW_RESTORE

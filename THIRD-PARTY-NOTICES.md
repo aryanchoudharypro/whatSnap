@@ -20,6 +20,7 @@ BSD, Zlib, or dual MIT/Apache-2.0):
 | nnnoiseless (RNNoise) | BSD-3-Clause |
 | qrcode, serde, serde_json, windows | MIT / Apache-2.0 |
 | wx-utils, key-chord | MIT |
+| ksni (Linux tray icon) | Unlicense |
 | Fedra's timeline list (adapted in `src/ui/message_list.rs`) | MIT |
 | libphonenumber metadata (generated into `src/phone_data.rs`) | Apache-2.0 |
 | Emoji names and groups (`src/ui/emoji.txt`, from unicode-emoji-json, built on Unicode's emoji-test.txt) | MIT / Unicode License v3 |
@@ -38,7 +39,7 @@ backend binary as a whole must be distributed under GPLv3, and complete
 corresponding source must be offered to anyone who receives it. The public
 repository satisfies that obligation.
 
-A copy of `go.mau.fi/libsignal` v0.2.2 with one small change (debug logging that
+A copy of `go.mau.fi/libsignal` v0.2.3 with one small change (debug logging that
 is discarded anyway is skipped) lives in `backend/third_party/libsignal`, with its
 own GPLv3 LICENSE; see `PATCHED.md` there.
 

@@ -274,12 +274,12 @@ pub(crate) fn block_result(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 	let style = MessageDialogStyle::OK | MessageDialogStyle::IconError;
 	let parent = active_modal_parent(&state.borrow(), parts);
 	if let Some(dialog) = parent {
-		let owner = windows::Win32::Foundation::HWND(dialog.get_handle());
+		let owner = crate::platform::native::HWND(dialog.get_handle().cast());
 		crate::platform::focus::show_modal_and_refocus(owner, false, || {
 			MessageDialog::builder(&dialog, &message, title).with_style(style).build().show_modal()
 		});
 	} else {
-		let owner = windows::Win32::Foundation::HWND(parts.frame.get_handle());
+		let owner = crate::platform::native::HWND(parts.frame.get_handle().cast());
 		crate::platform::focus::show_modal_and_refocus(owner, false, || {
 			MessageDialog::builder(&parts.frame, &message, title).with_style(style).build().show_modal()
 		});

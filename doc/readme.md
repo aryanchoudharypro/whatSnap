@@ -12,7 +12,7 @@ Using a third-party client may go against the WhatsApp Terms of Service. WhatsAp
 You use whatSnap at your own risk. If you can't afford to lose your WhatsApp account, don't use whatSnap with it. whatSnap comes as is, with no warranty. Its authors and contributors are not responsible for anything that happens to your account, your data, or your device because you used it, including restrictions, bans, and lost messages.
 
 ## System Requirements
-- Windows 10 or 11, on x64 or arm64.
+- Windows 10 or 11, on x64 or arm64. A Linux version is in preview, for x64.
 - WhatsApp on your phone. whatSnap is a linked device, so you need a phone with WhatsApp to link it the first time.
 
 ## Core Features
@@ -37,7 +37,7 @@ You use whatSnap at your own risk. If you can't afford to lose your WhatsApp acc
   - whatSnap connects again by itself if your network drops during a call.
 - Several WhatsApp accounts in one window. Every account stays connected and alerts you, and you switch between them with `Ctrl+Shift+A`.
 - A status viewer and a video player in the app.
-- Emoji and stickers, including the WhatsApp sticker store and your favorite stickers.
+- Emoji, stickers and GIFs, including the WhatsApp sticker store, your favorite stickers, and GIF search with the same categories as WhatsApp Web.
 - Spell checking in the message box, with the Windows spell checker.
 - Chat lists and filters, chat lock, mute, pin, archive, export, and report.
 - Settings that sync with WhatsApp Web and WhatsApp for Windows.
@@ -54,13 +54,19 @@ The release has these files:
 - `whatSnap_setup.exe` installs whatSnap. The installer can add a desktop icon, and it can add whatSnap to the Windows Share menu.
 - `whatSnap.zip` is the portable version. Extract it to a folder, then run `whatSnap.exe`. Keep the `backend` folder next to `whatSnap.exe`.
 - `whatSnap_setup-arm64.exe` and `whatSnap-arm64.zip` are the same for Windows on ARM computers.
+- `whatSnap.AppImage` is the preview for Linux on x64 computers. It runs on most distributions from 2022 or later. Save it in your home folder, allow it to run (in the file's properties, or with `chmod +x whatSnap.AppImage`), then open it.
+- `whatSnap.tar.gz` is the same as a folder. Extract it to a folder of its own in your home folder, then run `whatSnap` there.
+
+There was also a `whatSnap.rpm` for a short time. It gets no more updates: remove it with `sudo dnf remove whatsnap`, then use the AppImage. Your account and settings stay.
+
+Video calls, sharing the screen or the computer's sound, video playback, spell checking, and replying from a notification aren't available on Linux yet.
 
 ## Updating
 whatSnap checks for a new version when it starts. When there is one, it shows what changed and asks if you want to update. If you say yes, whatSnap downloads the update, closes, installs it, and starts again. You don't need to link your phone again.
 
 To check yourself, use `Help -> Check for Updates...`. To turn off the check at startup, use the General tab of the settings. Since version 0.2.0, whatSnap always updates to the newest Development Build; there is no stable channel to choose.
 
-whatSnap installs an update only when its signature is correct. A portable copy updates the files in its own folder. An installed copy runs the new installer.
+whatSnap installs an update only when its signature is correct. A portable copy updates the files in its own folder, and an AppImage replaces itself. On Linux, a copy in a folder you can't write to is updated from where you installed it. An installed copy runs the new installer.
 
 ## Server flags
 WhatsApp turns new features on account by account, using feature flags its server sends to each linked device. To see them, use `Help -> Export Server Flags...` and choose where to save the text file. The file lists the flags that differ from WhatsApp Web's defaults first, so features your account got early stand out. Then come flags WhatsApp Web doesn't know yet, then the ones that match the defaults.
@@ -328,7 +334,7 @@ New messages in the open chat are read aloud. To stop this for all chats, turn o
 - To edit, press `E` on your message. In the message box, when it is empty, `Up Arrow` edits your last message, like WhatsApp on phones and Windows. Only your very last message can be edited this way, and only while WhatsApp still lets you edit it. To turn this off, use `Up Arrow in an empty message box edits your last message` on the Chats tab of the settings. To stop editing, press `Escape`, or use `Cancel edit`.
 - To mention someone in a group, type `@` and the first letters of their name.
 - When you type a link, whatSnap shows its preview above the message box once you stop typing, like WA Web. Press `Shift+Tab` in the message box to reach it: it reads "Link preview:", the title and description, then "Remove". Press it to send the message without the preview. The message box grows as you type, up to six lines.
-- `Alt+Shift+E` opens the emoji panel. `Alt+Shift+S` opens the stickers. In the emoji panel, `Down Arrow` in the search field goes to the results.
+- `Alt+Shift+E` opens the emoji panel. `Alt+Shift+S` opens the stickers. The `GIFs` tab of the same window (`Ctrl+Tab` moves between the tabs) has trending GIFs, categories and a search. `Enter` on a GIF sends it. What you search for goes to GIPHY or Klipy, as in WhatsApp Web. In the emoji and GIF tabs, `Down Arrow` in the search field goes to the results.
 - To find an emoji while you type, like WA Web, type `:` and at least two letters of its name, for example `:smi`. You can type more than one word, with one space between them, for example `:white cane`. A list of up to 10 emoji shows below the message box. Use `Up Arrow` and `Down Arrow` to choose, and `Enter` or `Tab` to put it in. `Escape` closes the list.
 - To format text like WA Web, select it and press `Ctrl+B` for bold, `Ctrl+I` for italic, `Ctrl+Shift+X` for strikethrough, or `Ctrl+Shift+I` for inline code. Press the same keys again to take the formatting off. With nothing selected, the keys put the two marks with the cursor between them. whatSnap writes WhatsApp's own marks, like `*bold*` and `_italic_`, which everyone sees formatted.
 
@@ -432,7 +438,7 @@ To call, open a chat and use `Call` or `Video call`. You can also call from the 
 
 When you call someone, the call window shows the name of the person you call and their phone number, if whatSnap knows it. Below that it shows how the call is going, like WhatsApp does: `Calling...` until their phone gets the call, then `Ringing...`, and `Connecting...` when they answer.
 
-When a call comes in, the call window opens and whatSnap plays the ringtone. Press `Alt+Shift+Y` to answer, or `Alt+Shift+N` to decline. These two shortcuts work from all programs, but only while a call rings. If another program uses one of them, whatSnap tells you. `Dismiss` (or `Escape`) closes the call window and silences the ringtone, but the call keeps ringing: a bar at the top of the main window then offers `Open call window`, `Answer` and `Decline`. When a call ends, the call window stays with `Call back` and `Close`.
+When a call comes in, the call window opens and whatSnap plays the ringtone. Press `Alt+Shift+Y` to answer, or `Alt+Shift+N` to decline. These two shortcuts work from all programs, but only while a call rings. If another program uses one of them, whatSnap tells you. `Dismiss` (or `Escape`) closes the call window and silences the ringtone, but the call keeps ringing: a bar at the top of the main window then offers `Open call window`, `Answer` and `Decline`. When a call ends, the call window stays with `Call back` and `Close`. The call window works while a dialog such as Contact Info or Settings is open, so you can answer, decline or end a call without closing the dialog first.
 
 If someone calls while you're already on a call, the call isn't declined: whatSnap says who is calling and plays the call waiting tone (two short beeps). Focus stays where it was. The call info box adds the waiting call below your current one, with the caller's name and number. The call window then shows `End call and answer`, `Decline waiting call`, `Silence waiting call` (stops the tone, the call keeps ringing for the caller) and `Silence (name) until this call ends` (also keeps any more calls from that person quiet until your current call ends). `Alt+Shift+Y` and `Alt+Shift+N` answer or decline the waiting call. If your current call ends first, the waiting call rings as a normal call. If the caller gives up, whatSnap tells you that you missed it. Silenced, declined and missed waiting calls stay in the Calls tab. A silenced call is still announced, more quietly, and still shows its buttons. Only one call can wait; a third caller hears that you're busy. The Call Waiting settings are in the Notifications tab.
 

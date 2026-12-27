@@ -116,6 +116,10 @@ pub enum UiCommand {
 	AccountStopped(String),
 	/// A removed account's logout took too long: stop it anyway.
 	FinishAccountRemoval(String),
+	/// The executable on disk was replaced under the running copy (a package
+	/// upgrade): restart onto the new binary once nothing is in flight.
+	#[cfg(target_os = "linux")]
+	BinaryReplaced,
 	ExitApp,
 	RestartApp,
 	/// Windows High Contrast was turned on or off: offer a restart.
@@ -364,7 +368,8 @@ pub enum UiCommand {
 	SilenceWaitingCaller,
 	CallHotkey(crate::calls::hotkeys::CallHotkey),
 	MuteCall,
-	LeaveCall,
+	/// Ends the current call; says what asked, for the log.
+	LeaveCall(&'static str),
 	ToggleCamera,
 	ToggleScreenShare,
 	ToggleCallDeviceSettings,
@@ -814,6 +819,8 @@ pub(crate) struct CallVideo {
 	/// shown under their name while it rings.
 	pub(crate) peer_phone: Option<String>,
 	pub(crate) peer_camera_on: Option<bool>,
+	/// Who has the camera on in a group call, by JID.
+	pub(crate) group_cameras: std::collections::HashSet<String>,
 	pub(crate) local_camera_on: bool,
 	/// Whether we're sharing the screen. Over the call's one video stream
 	/// this and `local_camera_on` are never both true; a dual-stream share

@@ -116,7 +116,7 @@ static RICH_PREFIX_TEXTS: [&str; 11] = [
 ];
 
 /// Error and status messages said exactly like this.
-static BACKEND_TEXTS: [&str; 131] = [
+static BACKEND_TEXTS: [&str; 132] = [
 	"Invalid call link",
 	"This call is full.",
 	"Please update WhatsApp to join this call.",
@@ -209,6 +209,7 @@ static BACKEND_TEXTS: [&str; 131] = [
 	"That status update isn't here any more.",
 	"That isn't a sticker that can be added to favorites.",
 	"Couldn't load this sticker pack.",
+	"Couldn't send the GIF.",
 	"WhatsApp error 479: Failed to delete for everyone. The message key mismatch or the revoke time limit expired.",
 	"WhatsApp doesn't allow Nobody for Groups privacy.",
 	"Couldn't change that privacy setting on WhatsApp.",
@@ -251,7 +252,7 @@ static BACKEND_TEXTS: [&str; 131] = [
 ];
 
 /// "Something failed: {}" errors, the reason kept as it is.
-static ERROR_PREFIX_TEXTS: [&str; 88] = [
+static ERROR_PREFIX_TEXTS: [&str; 89] = [
 	"Failed to answer call: {}",
 	"Failed to delete chat: {}",
 	"Failed to clear chat: {}",
@@ -340,6 +341,7 @@ static ERROR_PREFIX_TEXTS: [&str; 88] = [
 	"The transcription server refused the API key {}",
 	"The transcription server returned an error {}",
 	"The transcription server returned HTTP error {}",
+	"Couldn't clear the chats of the account used before, so the login was stopped: {}",
 ];
 
 /// `you` when WhatsApp names the user ("You left"), else `other` with the name

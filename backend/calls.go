@@ -74,7 +74,7 @@ func newCallDiagnosticsOptions() []meowcaller.Option {
 
 func (acc *Account) recordIncomingGroupCallJID(evt interface{}) {
 	offer, ok := evt.(*events.CallOffer)
-	if !ok || offer.Data == nil || offer.Offline || offer.Ended {
+	if !ok || offer.Data == nil || offer.OfferExpired(offer.Group != nil) || offer.Ended {
 		return
 	}
 	if name, _ := offer.Data.Attrs["username"].(string); name != "" && offer.From.Server == types.HiddenUserServer && acc.usernameDisplayEnabled() {
@@ -180,6 +180,12 @@ func peerVideoEvent(raw int) string {
 		return "upgrade_cancelled"
 	}
 	return ""
+}
+
+// callConnection is what the frontend sizes the call's audio by, next to loss.
+type callConnection struct {
+	roundTripMs, smoothedMs uint32
+	stalled                 bool
 }
 
 // attachCallHandlers wires the callbacks shared by incoming and outgoing
@@ -300,7 +306,10 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 	call.OnInviteRefused(func(user types.JID, code string) {
 		log.Println("Server refused the call invite for", user, "code", code)
 		message := "Couldn't add " + acc.resolveDisplayName(user) + ": WhatsApp didn't let this call reach them."
-		if code == "427" {
+		switch code {
+		case meowcaller.InviteUnanswered:
+			message = "Couldn't add " + acc.resolveDisplayName(user) + ": WhatsApp didn't answer. Try again."
+		case "427":
 			// WA Web's NackGroupCallNotEnabled dialog (WAWebVoipNackHandlers).
 			message = acc.resolveDisplayName(user) + " can't join WhatsApp group calls right now."
 		}
@@ -350,6 +359,11 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 		if event == "" {
 			return
 		}
+		// On a group call the app names whose camera it is.
+		name := ""
+		if !vs.From.IsEmpty() {
+			name = acc.callPersonName(vs.From, types.EmptyJID)
+		}
 		if event == "upgrade_requested" {
 			// WA's engine accepts a peer's switch to video by itself
 			// (handle_peer_video_auto_accept_upgrade in the voip wasm), and
@@ -361,6 +375,8 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 					acc.broadcastEvent("call_video_state", map[string]string{
 						"call_id":    call.ID(),
 						"peer_video": "upgrade_failed",
+						"jid":        vs.From.String(),
+						"name":       name,
 					})
 				}
 			}()
@@ -368,15 +384,19 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 		acc.broadcastEvent("call_video_state", map[string]string{
 			"call_id":    call.ID(),
 			"peer_video": event,
+			"jid":        vs.From.String(),
+			"name":       name,
 		})
 	})
-	var peerMuted atomic.Bool
+	// A muted peer, or one who took a phone call, is quiet without anything
+	// being wrong.
+	var peerMuted, peerInterrupted atomic.Bool
 	call.OnMuteState(func(muted bool) { peerMuted.Store(muted) })
 	// Set once a warning went out, so the stats loop below can say when
 	// sound gets through again.
 	var audioAlarmed atomic.Bool
 	call.OnAudioHealth(func(health meowcaller.AudioHealth) {
-		if peerMuted.Load() {
+		if peerMuted.Load() || peerInterrupted.Load() {
 			return
 		}
 		audioAlarmed.Store(true)
@@ -411,8 +431,9 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 	// can size the video bitrate (WhatsApp's own stack adapts it the same way).
 	go func() {
 		last := uint32(0)
-		var lastVideoLoss uint32
+		var lastVideoReports uint32
 		var lastRelayBitrate, lastPeerDownlink uint64
+		var lastConnection callConnection
 		var lastDecoded uint32
 		ticks := 0
 		ticker := time.NewTicker(2 * time.Second)
@@ -447,27 +468,54 @@ func (acc *Account) attachCallHandlers(call *meowcaller.Call) {
 				lastPeerDownlink = dl
 				acc.broadcastEvent("call_peer_downlink", map[string]interface{}{"call_id": call.ID(), "bps": dl})
 			}
-			if stats.PeerReportedVideoLossPercent != lastVideoLoss || stats.RelayEstimatedBitrateBps != lastRelayBitrate {
-				lastVideoLoss, lastRelayBitrate = stats.PeerReportedVideoLossPercent, stats.RelayEstimatedBitrateBps
+			// Every new report counts, not only a changed loss: each one moves
+			// the bitrate a step, and a clean call reports 0% all along, so
+			// waiting for a change left the video at its low starting bitrate.
+			if stats.PeerVideoReports != lastVideoReports || stats.RelayEstimatedBitrateBps != lastRelayBitrate {
+				lastVideoReports, lastRelayBitrate = stats.PeerVideoReports, stats.RelayEstimatedBitrateBps
 				acc.broadcastEvent("call_video_feedback", map[string]interface{}{
 					"call_id":           call.ID(),
-					"loss_percent":      lastVideoLoss,
+					"loss_percent":      stats.PeerReportedVideoLossPercent,
 					"relay_bitrate_bps": lastRelayBitrate,
+					"round_trip_ms":     stats.PeerRoundTripMs,
+				})
+			}
+			// What the audio is turned down by while our video shares a slow
+			// connection with it. In a group nobody reports on everyone.
+			_, group := call.GroupState()
+			if conn := (callConnection{
+				roundTripMs: stats.PeerRoundTripMs, smoothedMs: stats.PeerRoundTripSmoothedMs,
+				stalled: stats.PeerReportsStalled && !group,
+			}); conn != lastConnection {
+				lastConnection = conn
+				acc.broadcastEvent("call_connection", map[string]interface{}{
+					"call_id":                call.ID(),
+					"round_trip_ms":          conn.roundTripMs,
+					"smoothed_round_trip_ms": conn.smoothedMs,
+					"reports_stalled":        conn.stalled,
 				})
 			}
 			if ticks++; ticks%15 == 0 {
-				log.Printf("[CALL STATS] %s audio_loss=%d%% video_loss=%d%% relay_remb=%d relay_rtcp=%d/%d rejected video_resent=%d carried_audio=%d",
-					call.ID(), stats.PeerReportedLossPercent, stats.PeerReportedVideoLossPercent, stats.RelayEstimatedBitrateBps,
+				log.Printf("[CALL STATS] %s audio_loss=%d%% video_loss=%d%% rtt=%dms relay_remb=%d relay_rtcp=%d/%d rejected video_resent=%d carried_audio=%d",
+					call.ID(), stats.PeerReportedLossPercent, stats.PeerReportedVideoLossPercent, stats.PeerRoundTripMs, stats.RelayEstimatedBitrateBps,
 					stats.RelayRTCPReceived, stats.RelayRTCPRejected, stats.VideoPacketsResent, stats.CarriedAudioFrames)
 			}
 		}
 	}()
 	// The peer's phone took the audio for a call of its own, or gave it back,
 	// and the peer's battery ran low.
-	call.OnPeerInterruption(func(interrupted bool) {
+	call.OnPeerInterruption(func(user types.JID, interrupted bool) {
+		// The app knows who a 1:1 call is with; in a group it needs telling.
+		name := ""
+		if _, group := call.GroupState(); !group {
+			peerInterrupted.Store(interrupted)
+		} else if !user.IsEmpty() {
+			name = acc.callPersonName(user, types.EmptyJID)
+		}
 		acc.broadcastEvent("call_peer_interrupted", map[string]interface{}{
 			"call_id":     call.ID(),
 			"interrupted": interrupted,
+			"name":        name,
 		})
 	})
 	call.OnPeerBatteryLow(func() {
@@ -501,6 +549,7 @@ func (acc *Account) initCallClient() {
 	acc.callClient.SetDualStreamScreenShare(dualStreamScreenShare.Load())
 	acc.callClient.SetProtectIP(acc.protectIPInCalls())
 	acc.callClient.SetCallerIsContact(acc.isSavedContact)
+	acc.callClient.SetIgnoreOffer(acc.callOfferRestricted)
 	acc.watchJoinableCalls(acc.callClient)
 	acc.watchWaves(acc.callClient)
 	acc.recheckOngoingCalls()
@@ -548,6 +597,11 @@ func (acc *Account) initCallClient() {
 		}
 
 		acc.attachCallHandlers(call)
+		if call.State() == meowcaller.CallPhaseEnded {
+			// The caller gave up meanwhile; the end went out before the app
+			// knew the call, and would never come again.
+			return
+		}
 		acc.broadcastEvent("incoming_call", payload)
 	})
 }
@@ -848,11 +902,11 @@ func (acc *Account) handleMuteCall(data []byte) {
 	if !exists {
 		return
 	}
-	go func() {
-		if err := call.SetMuted(req.Muted); err != nil {
-			log.Println("Failed to announce mute state:", err)
-		}
-	}()
+	// Here and not in a goroutine: a quick mute and unmute must reach the call
+	// in the order they were pressed.
+	if err := call.SetMuted(req.Muted); err != nil {
+		log.Println("Failed to announce mute state:", err)
+	}
 }
 
 func (acc *Account) handleSetVideo(data []byte) {

@@ -467,6 +467,12 @@ impl Fonts {
 		for span in spans {
 			let face = Face::from_style(span.style);
 			for word in span.text.split_inclusive(' ') {
+				// One raw line can wrap into more lines than a message
+				// ever shows; stop there and let wrap_formatted's
+				// truncation mark it, instead of wrapping it all first.
+				if lines.len() > MAX_LINES {
+					return;
+				}
 				let word_w = self.width(dc, face, word);
 				let trimmed_w = word_w - if word.ends_with(' ') { self.char_width(dc, face, ' ') } else { 0 };
 
@@ -491,6 +497,9 @@ impl Fonts {
 
 				// Word longer than a line breaks where it must
 				for c in word.chars() {
+					if lines.len() > MAX_LINES {
+						return;
+					}
 					let w = self.char_width(dc, face, c);
 					if current_w + w > room(lines) && !current_spans.is_empty() {
 						trim_end_spans(&mut current_spans);

@@ -306,7 +306,7 @@ func lockKeyFile(dbPath string, password []byte, duration int) error {
 	if f.Lock != nil {
 		return nil
 	}
-	key, err := dpapiUnprotect(f.Protected)
+	key, err := unprotectForUser(f.Protected)
 	if err != nil {
 		return err
 	}
@@ -325,7 +325,7 @@ func unlockKeyFiles(password []byte) {
 		if err != nil {
 			continue
 		}
-		protected, err := dpapiProtect(key)
+		protected, err := protectForUser(key)
 		if err != nil {
 			log.Printf("Couldn't protect the database key of %s: %v", p, err)
 			continue

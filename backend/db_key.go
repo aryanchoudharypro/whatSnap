@@ -13,9 +13,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"unsafe"
-
-	"golang.org/x/sys/windows"
 )
 
 // Each account's database is encrypted as a whole with a random 256-bit key
@@ -25,7 +22,8 @@ import (
 // (WAWebDbEncryptionKey, WebEncKeySalt).
 //
 // The key lives in session.db.key beside the database:
-//   - app lock off: protected with Windows DPAPI for the signed-in user;
+//   - app lock off: protected for the signed-in user, with DPAPI on Windows and
+//     with the file's permissions elsewhere (see protectForUser);
 //   - app lock on: also sealed with AES-GCM under a key made from the
 //     password (PBKDF2-SHA256, 600,000 rounds, as WA Web).
 //
@@ -45,7 +43,7 @@ const (
 
 type dbKeyFile struct {
 	Version int `json:"v"`
-	// Protected is the database key under DPAPI, while the app lock is off.
+	// Protected is the database key protected for the user, while the app lock is off.
 	Protected []byte     `json:"protected,omitempty"`
 	Lock      *dbKeyLock `json:"lock,omitempty"`
 }
@@ -54,7 +52,7 @@ type dbKeyLock struct {
 	Salt       []byte `json:"salt"`
 	Iterations int    `json:"iterations"`
 	Nonce      []byte `json:"nonce"`
-	// Sealed is DPAPI(AES-GCM(password key, database key)).
+	// Sealed is protectForUser(AES-GCM(password key, database key)).
 	Sealed   []byte `json:"sealed"`
 	Tries    int    `json:"tries"`
 	Duration int    `json:"duration"`
@@ -90,29 +88,6 @@ func writeKeyFile(dbPath string, f *dbKeyFile) error {
 	return os.Rename(tmp, keyFilePath(dbPath))
 }
 
-func dpapiProtect(data []byte) ([]byte, error) {
-	in := windows.DataBlob{Size: uint32(len(data)), Data: &data[0]}
-	var out windows.DataBlob
-	if err := windows.CryptProtectData(&in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
-		return nil, err
-	}
-	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
-	return bytes.Clone(unsafe.Slice(out.Data, out.Size)), nil
-}
-
-func dpapiUnprotect(data []byte) ([]byte, error) {
-	if len(data) == 0 {
-		return nil, errors.New("empty protected key")
-	}
-	in := windows.DataBlob{Size: uint32(len(data)), Data: &data[0]}
-	var out windows.DataBlob
-	if err := windows.CryptUnprotectData(&in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
-		return nil, err
-	}
-	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
-	return bytes.Clone(unsafe.Slice(out.Data, out.Size)), nil
-}
-
 func passwordGCM(password, salt []byte, iterations int) (cipher.AEAD, error) {
 	key, err := pbkdf2.Key(sha256.New, string(password), salt, iterations, 32)
 	if err != nil {
@@ -139,7 +114,7 @@ func sealWithPassword(dbKey, password []byte, duration int) (*dbKeyLock, error) 
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := dpapiProtect(gcm.Seal(nil, nonce, dbKey, nil))
+	sealed, err := protectForUser(gcm.Seal(nil, nonce, dbKey, nil))
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +124,7 @@ func sealWithPassword(dbKey, password []byte, duration int) (*dbKeyLock, error) 
 // openWithPassword gets the database key out of its locked form;
 // errWrongPassword when the password doesn't open it.
 func (l *dbKeyLock) openWithPassword(password []byte) ([]byte, error) {
-	inner, err := dpapiUnprotect(l.Sealed)
+	inner, err := unprotectForUser(l.Sealed)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +222,7 @@ func accountDBKey(dbPath string) ([]byte, error) {
 		if _, err := rand.Read(key); err != nil {
 			return nil, err
 		}
-		protected, err := dpapiProtect(key)
+		protected, err := protectForUser(key)
 		if err != nil {
 			return nil, err
 		}
@@ -282,7 +257,7 @@ func accountDBKey(dbPath string) ([]byte, error) {
 			return nil, err
 		}
 	default:
-		if key, err = dpapiUnprotect(f.Protected); err != nil {
+		if key, err = unprotectForUser(f.Protected); err != nil {
 			return nil, fmt.Errorf("unprotecting the database key: %w", err)
 		}
 	}

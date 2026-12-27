@@ -133,8 +133,12 @@ fn decoder() -> &'static mpsc::Sender<DecodeRequest> {
 	DECODER.get_or_init(|| {
 		let (tx, rx) = mpsc::channel::<DecodeRequest>();
 		crate::util::spawn_named("avatar decoder", move || {
+			#[cfg(target_os = "windows")]
 			use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+			#[cfg(target_os = "windows")]
 			let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+			#[cfg(not(target_os = "windows"))]
+			let initialized = false;
 			let mut queue: Vec<DecodeRequest> = Vec::new();
 			loop {
 				if queue.is_empty() {
@@ -166,9 +170,12 @@ fn decoder() -> &'static mpsc::Sender<DecodeRequest> {
 					.and_then(|(w, h, rgba)| super::gdi::circle_crop_rgba(w, h, &rgba, size));
 				wxdragon::call_after(Box::new(move || decoded(jid, path, size, pixels)));
 			}
+			#[cfg(target_os = "windows")]
 			if initialized {
 				unsafe { CoUninitialize() };
 			}
+			#[cfg(not(target_os = "windows"))]
+			let _ = initialized;
 		});
 		tx
 	})

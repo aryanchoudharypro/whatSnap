@@ -861,11 +861,19 @@ fn is_button_or_check(v: &Viewer, hwnd: *mut std::ffi::c_void) -> bool {
 }
 
 fn window_class_is_button(hwnd: *mut std::ffi::c_void) -> bool {
-	let mut name = [0u16; 16];
-	let len = unsafe {
-		windows::Win32::UI::WindowsAndMessaging::GetClassNameW(windows::Win32::Foundation::HWND(hwnd), &mut name)
-	};
-	String::from_utf16_lossy(&name[..len.max(0) as usize]).eq_ignore_ascii_case("Button")
+	#[cfg(target_os = "windows")]
+	{
+		let mut name = [0u16; 16];
+		let len = unsafe {
+			windows::Win32::UI::WindowsAndMessaging::GetClassNameW(windows::Win32::Foundation::HWND(hwnd), &mut name)
+		};
+		String::from_utf16_lossy(&name[..len.max(0) as usize]).eq_ignore_ascii_case("Button")
+	}
+	#[cfg(not(target_os = "windows"))]
+	{
+		let _ = hwnd;
+		false
+	}
 }
 
 impl Viewer {
@@ -1008,14 +1016,21 @@ impl Viewer {
 	}
 
 	fn keep_focus(&self) {
-		use windows::Win32::{
-			Foundation::HWND,
-			UI::{Input::KeyboardAndMouse::IsWindowEnabled, WindowsAndMessaging::IsWindowVisible},
-		};
-		let focus = HWND(crate::ui::media_player::focused_window());
-		let usable =
-			!focus.is_invalid() && unsafe { IsWindowVisible(focus).as_bool() && IsWindowEnabled(focus).as_bool() };
-		if !usable {
+		#[cfg(target_os = "windows")]
+		{
+			use windows::Win32::{
+				Foundation::HWND,
+				UI::{Input::KeyboardAndMouse::IsWindowEnabled, WindowsAndMessaging::IsWindowVisible},
+			};
+			let focus = HWND(crate::ui::media_player::focused_window());
+			let usable =
+				!focus.is_invalid() && unsafe { IsWindowVisible(focus).as_bool() && IsWindowEnabled(focus).as_bool() };
+			if !usable {
+				self.next_btn.set_focus();
+			}
+		}
+		#[cfg(not(target_os = "windows"))]
+		if crate::ui::media_player::focused_window().is_null() {
 			self.next_btn.set_focus();
 		}
 	}

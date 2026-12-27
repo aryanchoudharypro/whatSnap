@@ -446,8 +446,39 @@ impl Drop for MediaPlayer {
 	}
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn focused_window() -> *mut std::ffi::c_void {
 	unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetFocus().0 }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn focused_window() -> *mut std::ffi::c_void {
+	#[repr(C)]
+	struct GList {
+		data: *mut std::ffi::c_void,
+		next: *mut GList,
+		prev: *mut GList,
+	}
+	unsafe extern "C" {
+		fn gtk_window_list_toplevels() -> *mut GList;
+		fn gtk_window_get_focus(window: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+		fn g_list_free(list: *mut GList);
+	}
+	unsafe {
+		let list = gtk_window_list_toplevels();
+		let mut node = list;
+		let mut found = std::ptr::null_mut();
+		while !node.is_null() {
+			let focus = gtk_window_get_focus((*node).data);
+			if !focus.is_null() {
+				found = focus;
+				break;
+			}
+			node = (*node).next;
+		}
+		g_list_free(list);
+		found
+	}
 }
 
 pub(crate) fn clock(seconds: i32) -> String {

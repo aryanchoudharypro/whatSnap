@@ -61,6 +61,10 @@ fn main() {
 	build_language_table();
 	build_backend(&target_dir);
 	build_docs(&target_dir);
+	// The rest is the installer, manifest and version resource of the Windows app.
+	if !targets_windows() {
+		return;
+	}
 	let root = env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".to_string());
 	let iss = target_dir.join("whatSnap.iss");
 	if let Err(e) = configure_file(Path::new("packaging/whatSnap.iss.in"), &iss, &[("ROOT", &root)])
@@ -108,11 +112,16 @@ fn profile_dir() -> Option<PathBuf> {
 	out_dir.ancestors().find(|dir| dir.file_name().is_some_and(|name| name == profile.as_str())).map(Path::to_path_buf)
 }
 
+fn targets_windows() -> bool {
+	env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows")
+}
+
 fn build_backend(target_dir: &Path) {
 	for var in ["GOFLAGS", "GOTOOLCHAIN", "CGO_ENABLED"] {
 		println!("cargo:rerun-if-env-changed={var}");
 	}
-	let out_path: PathBuf = target_dir.join("backend").join("backend.exe");
+	let name = if targets_windows() { "backend.exe" } else { "backend" };
+	let out_path: PathBuf = target_dir.join("backend").join(name);
 	let _ = std::fs::create_dir_all(target_dir.join("backend"));
 	let mut args = vec!["build".to_string(), "-o".to_string(), out_path.display().to_string()];
 	if env::var("PROFILE").is_ok_and(|p| p == "release") {
@@ -123,7 +132,7 @@ fn build_backend(target_dir: &Path) {
 	// Windows backend instead of failing on its Windows-only imports.
 	let mut go = Command::new("go");
 	go.args(&args).current_dir("backend");
-	if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
+	if targets_windows() {
 		go.env("GOOS", "windows");
 	}
 	match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {

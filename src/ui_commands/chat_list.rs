@@ -757,7 +757,7 @@ pub(crate) fn finish_chat_lock_hello(
 	// The Hello prompt has closed. Give whatSnap the keyboard back and put
 	// focus on the button that opened it, so a screen reader user isn't left
 	// with nothing focused.
-	let frame = windows::Win32::Foundation::HWND(parts.frame.get_handle());
+	let frame = crate::platform::native::HWND(parts.frame.get_handle().cast());
 	crate::platform::focus::bring_to_front(frame);
 	if parts.conversations_parts.locked_chats_btn.is_shown() {
 		parts.conversations_parts.locked_chats_btn.set_focus();

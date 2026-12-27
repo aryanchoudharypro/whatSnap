@@ -17,7 +17,7 @@ import (
 
 func setupTestAccount(t *testing.T) (*Account, func()) {
 	t.Helper()
-	db, err := sql.Open("sqlite3", ":memory:?_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite3", "file::memory:?_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatalf("failed to open in-memory sqlite: %v", err)
 	}

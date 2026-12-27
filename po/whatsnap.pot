@@ -491,6 +491,9 @@ msgstr ""
 msgid "&Send"
 msgstr ""
 
+msgid "&Send GIF"
+msgstr ""
+
 msgid "&Send sticker"
 msgstr ""
 
@@ -708,6 +711,9 @@ msgid "0 selected"
 msgstr ""
 
 msgid "0:00 of 0:00"
+msgstr ""
+
+msgid "1 GIF from {}."
 msgstr ""
 
 msgid "1 Hour"
@@ -1928,6 +1934,9 @@ msgstr ""
 msgid "Checked contacts won't see your status updates"
 msgstr ""
 
+msgid "Checking for updates..."
+msgstr ""
+
 msgid "Checking {} on WhatsApp..."
 msgstr ""
 
@@ -2507,6 +2516,9 @@ msgstr ""
 msgid "Couldn't like the status: {}"
 msgstr ""
 
+msgid "Couldn't load GIFs. Check your internet connection and try again."
+msgstr ""
+
 msgid "Couldn't load WhatsApp's sticker packs: {}"
 msgstr ""
 
@@ -2619,6 +2631,9 @@ msgid "Couldn't save the file: {}"
 msgstr ""
 
 msgid "Couldn't send an admin invite to {}"
+msgstr ""
+
+msgid "Couldn't send the GIF."
 msgstr ""
 
 msgid "Couldn't send the message history."
@@ -3512,6 +3527,9 @@ msgstr ""
 msgid "Fullscreen"
 msgstr ""
 
+msgid "GIFs"
+msgstr ""
+
 msgid "Gabon"
 msgstr ""
 
@@ -3711,6 +3729,9 @@ msgid "Guyana"
 msgstr ""
 
 msgid "HD Quality"
+msgstr ""
+
+msgid "Haha"
 msgstr ""
 
 msgid "Haiti"
@@ -4301,6 +4322,9 @@ msgstr ""
 msgid "Looking for chats, contacts or messages…"
 msgstr ""
 
+msgid "Love"
+msgstr ""
+
 msgid "Lower hand"
 msgstr ""
 
@@ -4887,6 +4911,9 @@ msgid "Nigeria"
 msgstr ""
 
 msgid "Niue"
+msgstr ""
+
+msgid "No GIFs found."
 msgstr ""
 
 msgid "No Secret Code configured.\n\nTo lock or unlock chats on linked devices, you must first create a Secret Code in WhatsApp on your primary phone:\n\n1. Open WhatsApp on your phone\n2. Go to Settings > Privacy > Chat Lock\n3. Tap 'Secret Code' and set a code.\n\nOnce set, it will sync to this device automatically."
@@ -5687,6 +5714,9 @@ msgstr ""
 msgid "Posting voice status..."
 msgstr ""
 
+msgid "Powered by {}"
+msgstr ""
+
 msgid "Prelude"
 msgstr ""
 
@@ -6302,6 +6332,9 @@ msgstr ""
 msgid "S&tarred Messages"
 msgstr ""
 
+msgid "Sad"
+msgstr ""
+
 msgid "Sale price"
 msgstr ""
 
@@ -6440,6 +6473,9 @@ msgstr ""
 msgid "Screen Sharing"
 msgstr ""
 
+msgid "Screen sharing isn't available on Linux yet."
+msgstr ""
+
 msgid "Screen sharing isn't ready yet - wait for the call to connect."
 msgstr ""
 
@@ -6465,6 +6501,9 @@ msgid "Search C&hannels"
 msgstr ""
 
 msgid "Search Comm&unities"
+msgstr ""
+
+msgid "Search GIFs"
 msgstr ""
 
 msgid "Search a contact to add to the call, then press Enter"
@@ -6750,6 +6789,9 @@ msgid "Send {}"
 msgstr ""
 
 msgid "Send {} files"
+msgstr ""
+
+msgid "Sending GIF..."
 msgstr ""
 
 msgid "Sending admin invites..."
@@ -7049,6 +7091,9 @@ msgstr ""
 msgid "Spelling Language"
 msgstr ""
 
+msgid "Sports"
+msgstr ""
+
 msgid "Sri Lanka"
 msgstr ""
 
@@ -7332,6 +7377,9 @@ msgid "São Tomé & Príncipe"
 msgstr ""
 
 msgid "São Tomé and Príncipe"
+msgstr ""
+
+msgid "TV"
 msgstr ""
 
 msgid "Taiwan"
@@ -7709,6 +7757,9 @@ msgstr ""
 msgid "Transcript: {}"
 msgstr ""
 
+msgid "Trending"
+msgstr ""
+
 msgid "Trinidad & Tobago"
 msgstr ""
 
@@ -7964,6 +8015,9 @@ msgstr ""
 msgid "Upcoming voice call"
 msgstr ""
 
+msgid "Update this build from the source you installed it from."
+msgstr ""
+
 msgid "Updates & Troubleshooting"
 msgstr ""
 
@@ -8082,6 +8136,12 @@ msgid "Video call {}"
 msgstr ""
 
 msgid "Video from {}"
+msgstr ""
+
+msgid "Video isn't available on Linux yet."
+msgstr ""
+
+msgid "Video playback isn't available on Linux yet."
 msgstr ""
 
 msgid "Video you sent"
@@ -9230,6 +9290,9 @@ msgstr ""
 msgid "whatSnap update available"
 msgstr ""
 
+msgid "whatSnap updates"
+msgstr ""
+
 msgid "whatSnap v{} ({}-{})\n\nA fast, lightweight, and accessible WhatsApp companion client for Windows.\n\nRepository:\nhttps://github.com/aryanchoudharypro/whatsnap\n\nIssue Tracker:\nhttps://github.com/aryanchoudharypro/whatsnap/issues\n\nPress F1 to read the user manual."
 msgstr ""
 
@@ -9267,6 +9330,9 @@ msgid "{} ({}):"
 msgstr ""
 
 msgid "{} / 700 characters"
+msgstr ""
+
+msgid "{} GIFs from {}."
 msgstr ""
 
 msgid "{} added this group to the community \"{}\""

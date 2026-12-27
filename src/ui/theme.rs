@@ -141,6 +141,29 @@ pub fn match_theme(root: &impl WxWidget) {
 	}
 }
 
+/// Linux: recolour the root widget only. The Windows version walks every
+/// child HWND and re-finds each wx widget by id; wxdragon exposes no
+/// child enumeration to do the same walk with, and no GTK widget maps
+/// back to a wx widget here. Dialogs are built after the theme is set and
+/// take their colours from Palette at build time, and every dialog caller
+/// passes the dialog itself, so the root is the widget that can be stale.
+/// Long-lived controls below the main frame keep their colours until
+/// they are next rebuilt; that is the known Linux gap in this version.
+#[cfg(not(windows))]
+pub fn match_theme(root: &impl WxWidget) {
+	if !use_custom_colours() {
+		return;
+	}
+	let background = root.get_background_color();
+	if is_palette(background) && now(background) != background {
+		root.set_background_color(now(background));
+	}
+	let foreground = root.get_foreground_color();
+	if is_palette(foreground) && now(foreground) != foreground {
+		root.set_foreground_color(now(foreground));
+	}
+}
+
 #[cfg(windows)]
 pub fn change_theme(choice: ThemeChoice) {
 	use windows::Win32::{
@@ -208,6 +231,30 @@ pub fn change_theme(choice: ThemeChoice) {
 		unsafe {
 			let _ = RedrawWindow(Some(window), None, None, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 		}
+	}
+}
+
+/// Linux: record the new theme, switch wxWidgets' own appearance, and
+/// recolour the top window. The Windows version also sends
+/// WM_SYSCOLORCHANGE to every other top-level window and repaints with
+/// RedrawWindow; wxGTK redraws on the colour and appearance changes, and
+/// there is no wxdragon top-level enumeration to walk the rest with.
+/// Other already-open windows recolour when they are next built or when
+/// their own match_theme call runs (the settings dialog does this right
+/// after every change_theme call site that can have it open).
+#[cfg(not(windows))]
+pub fn change_theme(choice: ThemeChoice) {
+	let was = is_dark();
+	set_theme(choice);
+	let dark = is_dark();
+	if dark == was {
+		return;
+	}
+	let appearance =
+		if dark { wxdragon::appearance::Appearance::Dark } else { wxdragon::appearance::Appearance::Light };
+	let _ = wxdragon::app::set_appearance(appearance);
+	if let Some(top) = wxdragon::app::get_app_instance().and_then(|app| app.get_top_window()) {
+		match_theme(&top);
 	}
 }
 
@@ -325,6 +372,13 @@ pub fn watch_high_contrast(frame: &Frame, on_change: impl Fn() + 'static) {
 	}
 }
 
+/// Linux: no-op. There is no live high-contrast change notification wired
+/// up; high_contrast_active() is read once at startup through
+/// use_custom_colours(), matching the Windows behaviour of applying the
+/// state the app started in.
+#[cfg(not(windows))]
+pub fn watch_high_contrast(_frame: &Frame, _on_change: impl Fn() + 'static) {}
+
 pub struct Fonts;
 
 impl Fonts {
@@ -426,7 +480,7 @@ pub fn style_sidebar_heading(label: &StaticText) {
 	label.set_foreground_color(Palette::SIDEBAR_TEXT());
 }
 
-const APP_ICON_32: &[u8] = include_bytes!("../../assets/icon-32.rgba");
+pub(crate) const APP_ICON_32: &[u8] = include_bytes!("../../assets/icon-32.rgba");
 const APP_ICON_96: &[u8] = include_bytes!("../../assets/icon-96.rgba");
 
 pub fn build_app_icon(size: u32) -> wxdragon::bitmap::Bitmap {

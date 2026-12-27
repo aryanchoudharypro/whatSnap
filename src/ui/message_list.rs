@@ -372,6 +372,13 @@ impl MessageList {
 		list
 	}
 
+	/// A list whose rows each have a check box.
+	pub fn new_checkable(parent: &impl WxWidget, label: &str) -> Self {
+		let list = Self::new(parent, label);
+		list.set_checkable(true);
+		list
+	}
+
 	fn from_slot(slot: usize) -> Option<Self> {
 		LISTS.with(|l| l.borrow().get(slot).map(|shared| Self { panel: shared.panel, slot }))
 	}
@@ -622,7 +629,7 @@ impl MessageList {
 	/// Gives every row a check box, as a `CheckListBox`: Space (or a screen
 	/// reader's default action) checks the cursor row, and screen readers say
 	/// "checked" / "not checked".
-	pub fn set_checkable(&self, checkable: bool) {
+	fn set_checkable(&self, checkable: bool) {
 		let shared = self.shared();
 		{
 			let mut state = shared.state.borrow_mut();

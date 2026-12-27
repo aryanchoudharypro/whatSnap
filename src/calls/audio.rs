@@ -8,6 +8,7 @@ use std::{
 	time::Duration,
 };
 
+#[cfg(target_os = "windows")]
 use windows::{
 	Win32::{
 		Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0},
@@ -63,6 +64,9 @@ pub(crate) fn log_line(msg: &str) {
 	}
 }
 
+// Windows-only: an unconnected UDP socket on Linux never sees the ICMP
+// port-unreachable errors this suppresses.
+#[cfg(target_os = "windows")]
 fn disable_udp_connreset(socket: &UdpSocket) {
 	use std::os::windows::io::AsRawSocket;
 
@@ -86,7 +90,9 @@ fn disable_udp_connreset(socket: &UdpSocket) {
 	}
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) struct EventGuard(pub(crate) HANDLE);
+#[cfg(target_os = "windows")]
 impl Drop for EventGuard {
 	fn drop(&mut self) {
 		unsafe {
@@ -98,7 +104,9 @@ impl Drop for EventGuard {
 // Balances a per-thread CoInitializeEx: each capture/render thread owns its WASAPI COM
 // objects and must uninitialize COM on the same thread before exiting, on every path
 // (including early '?' returns from a failed setup step).
+#[cfg(target_os = "windows")]
 pub(crate) struct ComGuard;
+#[cfg(target_os = "windows")]
 impl Drop for ComGuard {
 	fn drop(&mut self) {
 		unsafe { CoUninitialize() };
@@ -171,6 +179,7 @@ impl Drop for CallAudioState {
 
 // Opens a shared-mode WASAPI stream on the system default (eConsole) or named device.
 // `apply_effects` tags the session as Communications for Windows AEC/NS/AGC; `loopback` captures eRender playback.
+#[cfg(target_os = "windows")]
 pub(crate) struct WasapiOpen {
 	pub(crate) device: IMMDevice,
 	pub(crate) client: IAudioClient2,
@@ -182,6 +191,7 @@ pub(crate) struct WasapiOpen {
 	pub(crate) is_float: bool,
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) unsafe fn open_communications_stream(
 	dataflow: windows::Win32::Media::Audio::EDataFlow,
 	tag: &str,
@@ -360,6 +370,8 @@ struct CaptureDsp {
 	opus: Option<crate::audio::libopus::Encoder>,
 	/// The packet-loss percentage last given to `opus`.
 	applied_loss_percent: i32,
+	/// The bitrate last handed to the encoder; 0 for not known.
+	applied_bitrate: i32,
 	slices_since_mic_check: u32,
 	/// Mic checks since the last echo diagnostics line.
 	checks_since_echo_report: u32,
@@ -372,7 +384,6 @@ struct CaptureDsp {
 	high_band: Option<crate::calls::swb_uplink::HighBand>,
 	wide_frame: Vec<f32>,
 	muted_scratch: Vec<f32>,
-	dtx: bool,
 	/// Device frames in a row that were digital silence while unmuted.
 	silent_frames: u32,
 	/// A stereo mic's side, at 16 kHz in step with `resampled`, while a raw
@@ -462,21 +473,68 @@ pub(crate) fn set_call_packet_loss_percent(percent: i32) {
 	CALL_PACKET_LOSS_PERCENT.store(percent.clamp(0, MAX_PLANNED_LOSS_PERCENT), Ordering::Relaxed);
 }
 
-fn new_call_opus_encoder() -> Option<crate::audio::libopus::Encoder> {
+/// The connection as the backend last measured it, for `slow_call_ceiling`:
+/// the round trip to the other side (0 while unknown), the same smoothed, and
+/// whether the other side's reports stopped coming.
+static CALL_ROUND_TRIP_MS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static CALL_SMOOTHED_ROUND_TRIP_MS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static CALL_REPORTS_STALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn set_call_connection(round_trip_ms: u32, smoothed_round_trip_ms: u32, reports_stalled: bool) {
+	CALL_ROUND_TRIP_MS.store(round_trip_ms, Ordering::Relaxed);
+	CALL_SMOOTHED_ROUND_TRIP_MS.store(smoothed_round_trip_ms, Ordering::Relaxed);
+	CALL_REPORTS_STALLED.store(reports_stalled, Ordering::Relaxed);
+}
+
+/// The most our audio takes while our video shares a slow connection with it,
+/// from the server's rc_dyn rules for a video call. A voice call has no such
+/// rules. `total_bps` is audio and video together.
+fn slow_call_ceiling(
+	total_bps: u32,
+	round_trip_ms: u32,
+	smoothed_ms: u32,
+	stalled: bool,
+	loss_percent: i32,
+) -> Option<i32> {
+	if stalled || (total_bps <= 75_000 && round_trip_ms >= 1500) {
+		return Some(6_000);
+	}
+	(total_bps <= 60_000 && smoothed_ms >= 300 && loss_percent <= 1).then_some(15_000)
+}
+
+/// The bitrate for the call as it is now: `call_bitrate`, held down while the
+/// connection is too slow for our video beside it.
+fn current_call_bitrate(rate: u32, stereo: bool) -> i32 {
+	let loss = CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed);
+	let bitrate = call_bitrate(rate, loss, stereo);
+	let ceiling = crate::calls::video_send::sending_bitrate().and_then(|video| {
+		slow_call_ceiling(
+			video + bitrate as u32,
+			CALL_ROUND_TRIP_MS.load(Ordering::Relaxed),
+			CALL_SMOOTHED_ROUND_TRIP_MS.load(Ordering::Relaxed),
+			CALL_REPORTS_STALLED.load(Ordering::Relaxed),
+			loss,
+		)
+	});
+	ceiling.map_or(bitrate, |ceiling| bitrate.min(ceiling))
+}
+
+/// Forgets what the last call said about its audio. Only for a new call: the
+/// backend tells the rate once per call, so a microphone switched
+/// during a call has to go on with them.
+fn reset_call_audio_settings() {
 	// WhatsApp's own encoder starts at 0% expected loss and follows what the
 	// peer's reports measure, see `set_call_packet_loss_percent`.
 	CALL_PACKET_LOSS_PERCENT.store(0, Ordering::Relaxed);
+	set_call_connection(0, 0, false);
 	CALL_SEND_RATE.store(NETWORK_SAMPLE_RATE, Ordering::Relaxed);
-	CALL_SEND_DTX.store(false, Ordering::Relaxed);
 	MIC_SILENT.store(false, Ordering::Relaxed);
 	MIC_HEALTH_CHANGED.store(false, Ordering::Relaxed);
-	call_opus_encoder(NETWORK_SAMPLE_RATE, false)
 }
 
-/// Whether the call's encoder runs with DTX, as the backend last said (the
-/// server's rc.dtx through meowcaller's Call.DTX). The backend leaves the
-/// silent frames out of the call.
-static CALL_SEND_DTX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn new_call_opus_encoder() -> Option<crate::audio::libopus::Encoder> {
+	call_opus_encoder(NETWORK_SAMPLE_RATE, false)
+}
 
 /// The call's audio rate as the backend last said (meowcaller's
 /// Call.AudioRate): 16000, or 24000 or 48000 once both sides advertised
@@ -503,7 +561,7 @@ fn call_opus_encoder(rate: u32, stereo: bool) -> Option<crate::audio::libopus::E
 	if stereo {
 		encoder.set_force_channels(2).ok()?;
 	}
-	let bitrate = call_bitrate(rate, CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed), stereo);
+	let bitrate = current_call_bitrate(rate, stereo);
 	encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(bitrate)).ok()?;
 	encoder.set_complexity(OPUS_COMPLEXITY).ok()?;
 	if wide {
@@ -511,7 +569,9 @@ fn call_opus_encoder(rate: u32, stereo: bool) -> Option<crate::audio::libopus::E
 	}
 	let _ = encoder.set_inband_fec(true);
 	let _ = encoder.set_packet_loss_perc(CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed));
-	let _ = encoder.set_dtx(CALL_SEND_DTX.load(Ordering::Relaxed));
+	// WhatsApp's server asks for DTX, sending nothing in pauses. We go on
+	// sending: speech after a pause then finds the other side's jitter buffer
+	// still filled, where after silence its first late packet is a break.
 	Some(encoder)
 }
 
@@ -548,6 +608,7 @@ const CALL_LIMIT_RELEASE_SECS: f32 = 0.08;
 const MIC_STEP: f32 = 0.04;
 const MIC_CHECK_SLICES: u32 = 100; // 1 s
 
+#[cfg(target_os = "windows")]
 struct MicLevelController {
 	volume: IAudioEndpointVolume,
 	original: f32,
@@ -555,6 +616,7 @@ struct MicLevelController {
 	user_took_over: bool,
 }
 
+#[cfg(target_os = "windows")]
 impl MicLevelController {
 	unsafe fn new(device: &IMMDevice) -> Option<Self> {
 		unsafe {
@@ -594,6 +656,7 @@ impl MicLevelController {
 	}
 }
 
+#[cfg(target_os = "windows")]
 impl Drop for MicLevelController {
 	fn drop(&mut self) {
 		if self.user_took_over || (self.ours - self.original).abs() < 0.001 {
@@ -603,6 +666,25 @@ impl Drop for MicLevelController {
 			let _ = self.volume.SetMasterVolumeLevelScalar(self.original, std::ptr::null());
 		}
 		log_line(&format!("mic level controller: put the mic back to {:.2} (was at {:.2})", self.original, self.ours));
+	}
+}
+
+/// Linux has no endpoint-volume equivalent reachable through cpal, so there
+/// is no OS mic level to move: the controller is an empty type and `adjust`
+/// only consumes the AGC counters the Windows controller would have read, so
+/// they never go stale. `CaptureDsp::process` calls it the same way on both
+/// platforms (the Linux capture session currently passes `None`, as the
+/// WASAPI session passes `None` when the device has no volume endpoint).
+#[cfg(not(target_os = "windows"))]
+#[allow(dead_code)]
+struct MicLevelController;
+
+#[cfg(not(target_os = "windows"))]
+impl MicLevelController {
+	fn adjust(&mut self, agc: &mut VoiceAgc) {
+		let _ = std::mem::take(&mut agc.speech_slices);
+		let _ = std::mem::take(&mut agc.quiet_speech_slices);
+		let _ = std::mem::take(&mut agc.clipped_slices);
 	}
 }
 
@@ -653,6 +735,7 @@ impl CaptureDsp {
 			send_buf: Vec::with_capacity(FRAME_SAMPLES * 4 + OPUS_MAX_PACKET),
 			opus: new_call_opus_encoder(),
 			applied_loss_percent: 0,
+			applied_bitrate: 0,
 			slices_since_mic_check: 0,
 			checks_since_echo_report: 0,
 			logged_echo_delay: None,
@@ -662,7 +745,6 @@ impl CaptureDsp {
 			high_band: None,
 			wide_frame: Vec::with_capacity(FRAME_SAMPLES * 3),
 			muted_scratch: Vec::new(),
-			dtx: false,
 			silent_frames: 0,
 			side_downsampler: None,
 			side_resampled: Vec::new(),
@@ -696,13 +778,6 @@ impl CaptureDsp {
 	/// Follows the call's audio rate: a new encoder for it, and the high band
 	/// on above 16 kHz.
 	fn follow_send_rate(&mut self) {
-		let dtx = CALL_SEND_DTX.load(Ordering::Relaxed);
-		if dtx != self.dtx {
-			self.dtx = dtx;
-			if let Some(encoder) = self.opus.as_mut() {
-				let _ = encoder.set_dtx(dtx);
-			}
-		}
 		let rate = CALL_SEND_RATE.load(Ordering::Relaxed);
 		if rate == self.send_rate {
 			return;
@@ -711,6 +786,7 @@ impl CaptureDsp {
 		if let Some(encoder) = call_opus_encoder(rate, false) {
 			self.opus = Some(encoder);
 			self.applied_loss_percent = CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed);
+			self.applied_bitrate = 0;
 			self.stereo_encoder = false;
 			self.stereo_on = false;
 		}
@@ -734,6 +810,7 @@ impl CaptureDsp {
 				&& let Some(encoder) = call_opus_encoder(self.send_rate, false)
 			{
 				self.opus = Some(encoder);
+				self.applied_bitrate = 0;
 				self.stereo_encoder = false;
 				self.stereo_on = false;
 				log_line("call audio: back to the mono encoder");
@@ -746,6 +823,7 @@ impl CaptureDsp {
 			self.stereo_encoder = true;
 			self.stereo_on = true;
 			self.applied_loss_percent = CALL_PACKET_LOSS_PERCENT.load(Ordering::Relaxed);
+			self.applied_bitrate = 0;
 			log_line("call audio: sending stereo");
 			return true;
 		}
@@ -753,8 +831,6 @@ impl CaptureDsp {
 			self.stereo_on = want;
 			if let Some(encoder) = self.opus.as_mut() {
 				let _ = encoder.set_force_channels(if want { 2 } else { 1 });
-				let bitrate = call_bitrate(self.send_rate, self.applied_loss_percent, want);
-				let _ = encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(bitrate));
 			}
 			log_line(if want { "call audio: sending stereo" } else { "call audio: nothing stereo to send, mono" });
 		}
@@ -860,14 +936,16 @@ impl CaptureDsp {
 			if planned_loss != self.applied_loss_percent {
 				if let Some(encoder) = self.opus.as_mut() {
 					let _ = encoder.set_packet_loss_perc(planned_loss);
-					let before = call_bitrate(self.send_rate, self.applied_loss_percent, self.stereo_on);
-					let now = call_bitrate(self.send_rate, planned_loss, self.stereo_on);
-					if now != before {
-						let _ = encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(now));
-						log_line(&format!("call audio: {now} bit/s for {planned_loss}% loss"));
-					}
 				}
 				self.applied_loss_percent = planned_loss;
+			}
+			let bitrate = current_call_bitrate(self.send_rate, self.stereo_on);
+			if bitrate != self.applied_bitrate {
+				if let Some(encoder) = self.opus.as_mut() {
+					let _ = encoder.set_bitrate(crate::audio::libopus::Bitrate::Bits(bitrate));
+				}
+				log_line(&format!("call audio: {bitrate} bit/s ({planned_loss}% loss)"));
+				self.applied_bitrate = bitrate;
 			}
 			let wide = match self.high_band.as_mut() {
 				Some(high_band) => {
@@ -939,7 +1017,8 @@ pub(crate) use crate::calls::peer_decode::Incoming;
 
 /// One datagram from the backend's audio bridge (backend/audio_udp.go):
 /// `[1][f32 LE samples...]`, `[2][ssrc u32][seq u16][timestamp u32][Opus packet]`,
-/// `[3][audio rate u32]` or `[4][DTX on u8]` (little endian).
+/// `[3][audio rate u32]` or `[5]` with the rest as in 2: a
+/// packet of one of the people in a group call (little endian).
 fn parse_incoming(datagram: &[u8]) -> Option<Incoming> {
 	match datagram.split_first()? {
 		(1, pcm) => Some(Incoming::Pcm(pcm.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect())),
@@ -948,17 +1027,140 @@ fn parse_incoming(datagram: &[u8]) -> Option<Incoming> {
 			timestamp: u32::from_le_bytes(rest[6..10].try_into().ok()?),
 			packet: rest[10..].to_vec(),
 		}),
+		(5, rest) if rest.len() > 10 => Some(Incoming::GroupOpus {
+			ssrc: u32::from_le_bytes(rest[..4].try_into().ok()?),
+			sequence: u16::from_le_bytes(rest[4..6].try_into().ok()?),
+			timestamp: u32::from_le_bytes(rest[6..10].try_into().ok()?),
+			packet: rest[10..].to_vec(),
+		}),
 		(3, rest) if rest.len() >= 4 => Some(Incoming::AudioRate(u32::from_le_bytes(rest[..4].try_into().ok()?))),
-		(4, [on, ..]) => Some(Incoming::AudioDTX(*on != 0)),
 		_ => None,
 	}
 }
+
+/// One stream of sound with its own playout and its own idea of how much
+/// delay the network needs: the other person of a 1:1 call (or a group's mix
+/// from the backend), or one person of a group call.
+struct Voice {
+	playout: crate::calls::playout::Playout,
+	smoothed_level: f64,
+	/// The least audio waiting before an arrival in this window, the
+	/// playout samples pulled in it, and audio still to cut (see PLAYOUT_SLACK).
+	low_point: usize,
+	window_pulled: u64,
+	trim_left: u64,
+	accelerated_mark: u64,
+	/// This round: whether to shorten what is waiting, and what `concealed`
+	/// was at its start.
+	backlog: bool,
+	concealed_mark: u64,
+}
+
+impl Voice {
+	const MAX_WAITING: usize = PLAYOUT_FRAME * 8;
+
+	fn new() -> Self {
+		Self {
+			playout: crate::calls::playout::Playout::new(PLAYOUT_REFILL_SAMPLES, PLAYOUT_RATE),
+			smoothed_level: 0.0,
+			low_point: usize::MAX,
+			window_pulled: 0,
+			trim_left: 0,
+			accelerated_mark: 0,
+			backlog: false,
+			concealed_mark: 0,
+		}
+	}
+
+	/// Before this round's arrivals are queued.
+	fn note_low_point(&mut self) {
+		if !self.playout.refilling {
+			self.low_point = self.low_point.min(self.playout.queue.len());
+		}
+	}
+
+	fn queue(&mut self, pcm: &[f32], side: &[f32]) {
+		let playout = &mut self.playout;
+		playout.side.resize(playout.queue.len(), 0.0);
+		playout.queue.extend(pcm);
+		playout.side.extend(side);
+		playout.side.resize(playout.queue.len(), 0.0);
+	}
+
+	/// After this round's arrivals are queued. Everything waiting is taken
+	/// every round, so the queue holds the whole backlog: when it overflows
+	/// the OLDEST audio goes (the channel itself would drop the newest), and a
+	/// backlog left by a burst of late packets is worked off by accelerate.
+	fn start_round(&mut self) {
+		let playout = &mut self.playout;
+		while playout.queue.len() > Self::MAX_WAITING {
+			playout.queue.pop_front();
+			playout.side.pop_front();
+		}
+		self.smoothed_level += (playout.queue.len() as f64 - self.smoothed_level) * 0.02;
+		let trimming = playout.accelerated - self.accelerated_mark < self.trim_left;
+		self.backlog = self.smoothed_level > PLAYOUT_CATCH_UP_ABOVE || trimming;
+		self.concealed_mark = playout.concealed;
+	}
+
+	/// The next sample and its stereo side.
+	fn next(&mut self) -> (f32, f32) {
+		let sample = self.playout.next(self.backlog);
+		(sample, self.playout.last_side)
+	}
+
+	/// Closes a round of `pulled` samples and returns how many were made up.
+	fn end_round(&mut self, pulled: u64) -> u64 {
+		let concealed = self.playout.concealed - self.concealed_mark;
+		self.window_pulled += pulled;
+		if self.window_pulled >= PLAYOUT_LOW_POINT_WINDOW {
+			self.window_pulled = 0;
+			self.trim_left = 0;
+			if self.low_point != usize::MAX && self.low_point > PLAYOUT_SLACK && concealed == 0 {
+				self.trim_left = (self.low_point - PLAYOUT_SLACK) as u64;
+				self.accelerated_mark = self.playout.accelerated;
+			}
+			self.low_point = usize::MAX;
+		}
+		concealed
+	}
+
+	fn report(&self, name: &str) {
+		let p = &self.playout;
+		let (plc, fec, late, comfort) = p
+			.opus
+			.as_ref()
+			.and_then(|j| j.try_lock().ok())
+			.map_or((0, 0, 0, 0), |j| (j.concealed, j.recovered, j.dropped_late, j.comfort));
+		log_line(&format!(
+			"playout{name}: queued={} ms concealed={} ms (expand {} ms, opus plc {} ms) fec_rebuilt={} ms late_dropped={} accelerated={} ms comfort_noise={} ms (peer not sending)",
+			p.queue.len() / 48,
+			p.concealed / 48 + plc / 16,
+			p.concealed / 48,
+			plc / 16,
+			fec / 16,
+			late,
+			p.accelerated / 48,
+			comfort / 16
+		));
+	}
+}
+
+/// In a group call, the backend's mix (people sending MLow) is left out of the
+/// sum once this much has been played without any of it coming.
+const MIX_IDLE_SAMPLES: u64 = PLAYOUT_RATE as u64;
 
 struct RenderDsp {
 	channels: u16,
 	/// Output rounds since the playout's counters were last logged.
 	rounds_since_report: u32,
-	playout: crate::calls::playout::Playout,
+	/// The other person of a 1:1 call, or what the backend mixed.
+	main: Voice,
+	/// Playout samples pulled since the backend last sent decoded audio.
+	main_idle: u64,
+	/// The people of a group call who send Opus, by SSRC: each has a jitter
+	/// buffer of their own, as in WhatsApp's engine, and they are added up here.
+	group: Vec<(u32, Voice)>,
 	/// Decoded 16 kHz audio from the backend, to the playout's 48 kHz.
 	upsampler: crate::audio::call_voice::Upsampler3,
 	upsampled: Vec<f32>,
@@ -971,14 +1173,6 @@ struct RenderDsp {
 	/// The same for the side of a stereo peer.
 	previous_side: f32,
 	upcoming_side: f32,
-	smoothed_level: f64,
-	max_buffered_src: usize,
-	/// The least audio waiting before an arrival in this window, the
-	/// playout samples pulled in it, and audio still to cut (see PLAYOUT_SLACK).
-	low_point: usize,
-	window_pulled: u64,
-	trim_left: u64,
-	accelerated_mark: u64,
 	played: Arc<AtomicU64>,
 	starved: Arc<AtomicU64>,
 	accum_len: Arc<AtomicUsize>,
@@ -995,7 +1189,9 @@ impl RenderDsp {
 		Self {
 			channels,
 			rounds_since_report: 0,
-			playout: crate::calls::playout::Playout::new(PLAYOUT_REFILL_SAMPLES, PLAYOUT_RATE),
+			main: Voice::new(),
+			main_idle: 0,
+			group: Vec::new(),
 			upsampler: crate::audio::call_voice::Upsampler3::new(),
 			upsampled: Vec::new(),
 			step: PLAYOUT_RATE as f64 / sample_rate as f64,
@@ -1004,59 +1200,66 @@ impl RenderDsp {
 			upcoming: 0.0,
 			previous_side: 0.0,
 			upcoming_side: 0.0,
-			smoothed_level: 0.0,
-			max_buffered_src: PLAYOUT_FRAME * 8,
-			low_point: usize::MAX,
-			window_pulled: 0,
-			trim_left: 0,
-			accelerated_mark: 0,
 			played,
 			starved,
 			accum_len,
 		}
 	}
 
-	fn process(&mut self, data: &mut [f32], frame_rx: &mpsc::Receiver<Incoming>) {
-		let channels = self.channels as usize;
-		// Everything waiting in the channel is taken every round, so this one
-		// buffer holds the whole backlog: when it overflows the OLDEST audio
-		// goes (the channel itself would drop the newest), and a backlog left
-		// by a burst of late packets is worked off by accelerate.
-		if !self.playout.refilling {
-			self.low_point = self.low_point.min(self.playout.queue.len());
+	/// The sound goes to another device, with everything it plays kept: the
+	/// decode thread announces the peer's stream only once, and without its
+	/// jitter buffer the first lost packet would silence them for good.
+	fn set_output(&mut self, sample_rate: u32, channels: u16) {
+		self.channels = channels;
+		self.step = PLAYOUT_RATE as f64 / sample_rate as f64;
+	}
+
+	fn take_arrivals(&mut self, frame_rx: &mpsc::Receiver<Incoming>) {
+		self.main.note_low_point();
+		for (_, voice) in &mut self.group {
+			voice.note_low_point();
 		}
-		let (queue, side, opus) = (&mut self.playout.queue, &mut self.playout.side, &mut self.playout.opus);
 		while let Ok(item) = frame_rx.try_recv() {
 			match item {
 				Incoming::Pcm(frame) => {
 					// Decoded audio again (MLow, or a group's mix): the Opus
 					// stream, if there was one, is over.
-					*opus = None;
+					self.main.playout.opus = None;
+					self.main_idle = 0;
 					self.upsampled.clear();
 					self.upsampler.process(&frame, &mut self.upsampled);
-					queue.extend(&self.upsampled);
-					side.resize(queue.len(), 0.0);
+					self.main.queue(&self.upsampled, &[]);
 				}
-				Incoming::OpusStream(jitter) => *opus = Some(jitter),
-				Incoming::Decoded { pcm, side: decoded_side } => {
-					side.resize(queue.len(), 0.0);
-					queue.extend(&pcm);
-					side.extend(&decoded_side);
+				Incoming::OpusStream(jitter) => self.main.playout.opus = Some(jitter),
+				Incoming::Decoded { pcm, side } => self.main.queue(&pcm, &side),
+				Incoming::GroupDecoded { ssrc, jitter, pcm, side } => {
+					// The call is a group now: the 1:1 stream is over.
+					self.main.playout.opus = None;
+					let at = self.group.iter().position(|(id, _)| *id == ssrc).unwrap_or_else(|| {
+						self.group.push((ssrc, Voice::new()));
+						self.group.len() - 1
+					});
+					let voice = &mut self.group[at].1;
+					voice.playout.opus = Some(jitter);
+					voice.queue(&pcm, &side);
 				}
+				Incoming::GroupGone(ssrc) => self.group.retain(|(id, _)| *id != ssrc),
 				// Decoded by the decode thread before it gets here; the rate
-				// and DTX are taken by the reader thread. Never queued.
-				Incoming::Opus { .. } | Incoming::AudioRate(_) | Incoming::AudioDTX(_) => {}
+				// is taken by the reader thread. Never queued.
+				Incoming::Opus { .. } | Incoming::GroupOpus { .. } | Incoming::AudioRate(_) => {}
 			}
 		}
-		while queue.len() > self.max_buffered_src {
-			queue.pop_front();
-			side.pop_front();
-		}
-		self.smoothed_level += (queue.len() as f64 - self.smoothed_level) * 0.02;
-		let trimming = self.playout.accelerated - self.accelerated_mark < self.trim_left;
-		let backlog = self.smoothed_level > PLAYOUT_CATCH_UP_ABOVE || trimming;
+	}
 
-		let concealed_before = self.playout.concealed;
+	fn process(&mut self, data: &mut [f32], frame_rx: &mpsc::Receiver<Incoming>) {
+		let channels = self.channels as usize;
+		self.take_arrivals(frame_rx);
+		self.main.start_round();
+		for (_, voice) in &mut self.group {
+			voice.start_round();
+		}
+		let mix_main = self.group.is_empty() || self.main_idle < MIX_IDLE_SAMPLES;
+
 		let mut pulled = 0u64;
 		for out_frame in data.chunks_mut(channels) {
 			let phase = self.phase as f32;
@@ -1075,46 +1278,38 @@ impl RenderDsp {
 				self.phase -= 1.0;
 				self.previous = self.upcoming;
 				self.previous_side = self.upcoming_side;
-				self.upcoming = self.playout.next(backlog);
-				self.upcoming_side = self.playout.last_side;
+				(self.upcoming, self.upcoming_side) = if mix_main { self.main.next() } else { (0.0, 0.0) };
+				if !self.group.is_empty() {
+					for (_, voice) in &mut self.group {
+						let (sample, side) = voice.next();
+						self.upcoming += sample;
+						self.upcoming_side += side;
+					}
+					self.upcoming = self.upcoming.clamp(-1.0, 1.0);
+				}
 				pulled += 1;
 			}
 		}
-		let concealed = self.playout.concealed - concealed_before;
-		self.window_pulled += pulled;
-		if self.window_pulled >= PLAYOUT_LOW_POINT_WINDOW {
-			self.window_pulled = 0;
-			self.trim_left = 0;
-			if self.low_point != usize::MAX && self.low_point > PLAYOUT_SLACK && concealed == 0 {
-				self.trim_left = (self.low_point - PLAYOUT_SLACK) as u64;
-				self.accelerated_mark = self.playout.accelerated;
-			}
-			self.low_point = usize::MAX;
+		let mut concealed = if mix_main { self.main.end_round(pulled) } else { 0 };
+		let mut waiting = self.main.playout.queue.len();
+		for (_, voice) in &mut self.group {
+			concealed = concealed.max(voice.end_round(pulled));
+			waiting = waiting.max(voice.playout.queue.len());
 		}
-		self.played.fetch_add(pulled - concealed, Ordering::Relaxed);
+		self.main_idle += pulled;
+		self.played.fetch_add(pulled - concealed.min(pulled), Ordering::Relaxed);
 		self.starved.fetch_add(concealed, Ordering::Relaxed);
-		self.accum_len.store(self.playout.queue.len(), Ordering::Relaxed);
+		self.accum_len.store(waiting, Ordering::Relaxed);
 
 		self.rounds_since_report += 1;
 		if self.rounds_since_report >= 1000 {
 			self.rounds_since_report = 0;
-			let p = &self.playout;
-			let (plc, fec, late, comfort) = p
-				.opus
-				.as_ref()
-				.and_then(|j| j.try_lock().ok())
-				.map_or((0, 0, 0, 0), |j| (j.concealed, j.recovered, j.dropped_late, j.comfort));
-			log_line(&format!(
-				"playout: queued={} ms concealed={} ms (expand {} ms, opus plc {} ms) fec_rebuilt={} ms late_dropped={} accelerated={} ms comfort_noise={} ms (peer not sending)",
-				p.queue.len() / 48,
-				p.concealed / 48 + plc / 16,
-				p.concealed / 48,
-				plc / 16,
-				fec / 16,
-				late,
-				p.accelerated / 48,
-				comfort / 16
-			));
+			if mix_main {
+				self.main.report("");
+			}
+			for (ssrc, voice) in &self.group {
+				voice.report(&format!(" (group, stream {ssrc})"));
+			}
 		}
 	}
 }
@@ -1150,6 +1345,7 @@ fn run_capture(
 	log_line("capture thread exiting (stop set)");
 }
 
+#[cfg(target_os = "windows")]
 fn run_capture_session(
 	stop: &AtomicBool,
 	is_muted: &AtomicBool,
@@ -1245,10 +1441,9 @@ fn run_render(
 	preferred_device: &Mutex<Option<String>>,
 	force_reopen: &AtomicBool,
 ) {
+	let mut dsp = RenderDsp::new(PLAYOUT_RATE, 2, played, starved, accum_len);
 	while !stop.load(Ordering::Relaxed) {
-		if let Err(e) =
-			run_render_session(stop, &frame_rx, &played, &starved, &accum_len, preferred_device, force_reopen)
-		{
+		if let Err(e) = run_render_session(stop, &frame_rx, &mut dsp, preferred_device, force_reopen) {
 			log_line(&format!("render session ended with error, reopening: {:?}", e));
 			if stop.load(Ordering::Relaxed) {
 				break;
@@ -1259,12 +1454,11 @@ fn run_render(
 	log_line("render thread exiting (stop set)");
 }
 
+#[cfg(target_os = "windows")]
 fn run_render_session(
 	stop: &AtomicBool,
 	frame_rx: &mpsc::Receiver<Incoming>,
-	played: &Arc<AtomicU64>,
-	starved: &Arc<AtomicU64>,
-	accum_len: &Arc<AtomicUsize>,
+	dsp: &mut RenderDsp,
 	preferred_device: &Mutex<Option<String>>,
 	force_reopen: &AtomicBool,
 ) -> crate::error::Result<()> {
@@ -1288,8 +1482,7 @@ fn run_render_session(
 			render_client.ReleaseBuffer(wasapi.buffer_frames, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32)?;
 		}
 
-		let mut dsp =
-			RenderDsp::new(wasapi.sample_rate, wasapi.channels, played.clone(), starved.clone(), accum_len.clone());
+		dsp.set_output(wasapi.sample_rate, wasapi.channels);
 		let mut scratch: Vec<f32> = Vec::new();
 
 		wasapi.client.Start()?;
@@ -1361,6 +1554,7 @@ fn run_echo_reference(
 	log_line("echo reference thread exiting (stop set)");
 }
 
+#[cfg(target_os = "windows")]
 fn run_echo_reference_session(
 	stop: &AtomicBool,
 	preferred_device: &Mutex<Option<String>>,
@@ -1433,8 +1627,325 @@ fn run_echo_reference_session(
 	Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// Linux (cpal) sessions. Same shapes as the WASAPI sessions above: capture is
+// callback -> channel -> session loop running CaptureDsp; render is a filler
+// thread running RenderDsp into a bounded channel the output callback
+// drains; the echo reference is fed what our own render plays (there is no
+// system loopback through cpal), tapped by the render filler below.
+// ---------------------------------------------------------------------------
+
+#[cfg(not(target_os = "windows"))]
+type EchoTapBlock = (u32, u16, Vec<f32>);
+
+#[cfg(not(target_os = "windows"))]
+static ECHO_TAP: Mutex<Option<mpsc::SyncSender<EchoTapBlock>>> = Mutex::new(None);
+
+#[cfg(not(target_os = "windows"))]
+struct EchoTapGuard;
+
+#[cfg(not(target_os = "windows"))]
+impl Drop for EchoTapGuard {
+	fn drop(&mut self) {
+		*ECHO_TAP.lock().unwrap() = None;
+	}
+}
+
+#[cfg(not(target_os = "windows"))]
+fn find_cpal_input_device(host: &rodio::cpal::Host, preferred_name: Option<&str>) -> Option<rodio::cpal::Device> {
+	use rodio::cpal::traits::{DeviceTrait, HostTrait};
+	if let Some(name) = preferred_name
+		&& let Ok(devices) = host.input_devices()
+	{
+		for device in devices {
+			#[allow(deprecated)]
+			if device.name().ok().as_deref() == Some(name) {
+				return Some(device);
+			}
+		}
+	}
+	host.default_input_device()
+}
+
+#[cfg(not(target_os = "windows"))]
+fn build_cpal_input<T>(
+	device: &rodio::cpal::Device,
+	config: &rodio::cpal::StreamConfig,
+	convert: fn(T) -> f32,
+	tx: mpsc::SyncSender<Vec<f32>>,
+) -> crate::error::Result<rodio::cpal::Stream>
+where
+	T: rodio::cpal::SizedSample + Send + 'static,
+{
+	use rodio::cpal::traits::DeviceTrait;
+	Ok(device.build_input_stream(
+		config,
+		move |data: &[T], _: &rodio::cpal::InputCallbackInfo| {
+			let mut block = Vec::with_capacity(data.len());
+			block.extend(data.iter().map(|&s| convert(s)));
+			// Never block the device's callback thread: a full channel
+			// means the session loop has stalled, and dropping the
+			// block is better than stalling every later one.
+			let _ = tx.try_send(block);
+		},
+		|e| log_line(&format!("capture stream error: {e}")),
+		None,
+	)?)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn build_cpal_output<T>(
+	device: &rodio::cpal::Device,
+	config: &rodio::cpal::StreamConfig,
+	convert: fn(f32) -> T,
+	block_rx: mpsc::Receiver<Vec<f32>>,
+) -> crate::error::Result<rodio::cpal::Stream>
+where
+	T: rodio::cpal::SizedSample + Send + 'static,
+{
+	use rodio::cpal::traits::DeviceTrait;
+	let mut pending: std::collections::VecDeque<f32> = std::collections::VecDeque::new();
+	Ok(device.build_output_stream(
+		config,
+		move |out: &mut [T], _: &rodio::cpal::OutputCallbackInfo| {
+			for slot in out.iter_mut() {
+				if pending.is_empty()
+					&& let Ok(block) = block_rx.try_recv()
+				{
+					pending.extend(block);
+				}
+				*slot = convert(pending.pop_front().unwrap_or(0.0));
+			}
+		},
+		|e| log_line(&format!("render stream error: {e}")),
+		None,
+	)?)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_capture_session(
+	stop: &AtomicBool,
+	is_muted: &AtomicBool,
+	socket_out: &UdpSocket,
+	target_addr: &str,
+	preferred_device: &Mutex<Option<String>>,
+	force_reopen: &AtomicBool,
+	system: &Arc<Mutex<SystemMix>>,
+	echo_reference: &Arc<Mutex<EchoReference>>,
+) -> crate::error::Result<()> {
+	use rodio::cpal::traits::{DeviceTrait, StreamTrait};
+
+	let session_device = preferred_device.lock().unwrap().clone();
+	force_reopen.store(false, Ordering::Relaxed);
+	let host = rodio::cpal::default_host();
+	let device = find_cpal_input_device(&host, session_device.as_deref())
+		.ok_or_else(|| crate::error::err!("no input device"))?;
+	let supported = device.default_input_config()?;
+	let config = supported.config();
+	let sample_rate: u32 = config.sample_rate;
+	let channels: u16 = config.channels;
+	let format = supported.sample_format();
+
+	let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(32);
+	let stream = match format {
+		rodio::cpal::SampleFormat::F32 => build_cpal_input::<f32>(&device, &config, |s| s, tx),
+		rodio::cpal::SampleFormat::I16 => build_cpal_input::<i16>(&device, &config, |s| s as f32 / 32768.0, tx),
+		rodio::cpal::SampleFormat::U16 => {
+			build_cpal_input::<u16>(&device, &config, |s| (s as f32 - 32768.0) / 32768.0, tx)
+		}
+		rodio::cpal::SampleFormat::I32 => build_cpal_input::<i32>(&device, &config, |s| s as f32 / 2147483648.0, tx),
+		other => return Err(crate::error::err!("unsupported capture sample format {other:?}")),
+	}?;
+	stream.play()?;
+
+	let mut dsp = CaptureDsp::new(sample_rate, channels, Arc::clone(system), Arc::clone(echo_reference));
+	log_line(&format!(
+		"capture dsp: echo canceller, noise suppressor, auto gain to {AGC_TARGET_DBFS} dBFS, pause gate -{GATE_DEPTH_DB} dB, limiter {CALL_LIMIT_CEILING}"
+	));
+	log_line("capture stream started (cpal)");
+
+	while !stop.load(Ordering::Relaxed) {
+		if preferred_device.lock().unwrap().as_ref() != session_device.as_ref() {
+			log_line("capture: device switch requested, reopening");
+			break;
+		}
+		if force_reopen.swap(false, Ordering::Relaxed) {
+			log_line("capture: default device changed, reopening");
+			break;
+		}
+		match rx.recv_timeout(Duration::from_millis(200)) {
+			Ok(scratch) => {
+				let muted = is_muted.load(Ordering::Relaxed);
+				dsp.process(&scratch, muted, socket_out, target_addr, None);
+				// Drain what piled up behind this block, as the WASAPI
+				// session drains every waiting packet per event, but
+				// stay responsive to a device switch.
+				for _ in 0..64 {
+					match rx.try_recv() {
+						Ok(scratch) => {
+							let muted = is_muted.load(Ordering::Relaxed);
+							dsp.process(&scratch, muted, socket_out, target_addr, None);
+						}
+						Err(_) => break,
+					}
+				}
+			}
+			Err(mpsc::RecvTimeoutError::Timeout) => {}
+			Err(mpsc::RecvTimeoutError::Disconnected) => {
+				return Err(crate::error::err!("capture stream closed"));
+			}
+		}
+	}
+
+	drop(stream);
+	log_line("capture session exiting (stop set)");
+	Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_render_session(
+	stop: &AtomicBool,
+	frame_rx: &mpsc::Receiver<Incoming>,
+	dsp: &mut RenderDsp,
+	preferred_device: &Mutex<Option<String>>,
+	force_reopen: &AtomicBool,
+) -> crate::error::Result<()> {
+	use rodio::cpal::traits::{DeviceTrait, StreamTrait};
+
+	let session_device = preferred_device.lock().unwrap().clone();
+	force_reopen.store(false, Ordering::Relaxed);
+	// The same resolver the sound player uses; its Linux twin lists cpal
+	// devices, so the stored preferred name means the same thing here.
+	let device = crate::audio::devices::resolve_output_device(session_device.as_deref())
+		.ok_or_else(|| crate::error::err!("no output device"))?;
+	let supported = device.default_output_config()?;
+	let config = supported.config();
+	let sample_rate: u32 = config.sample_rate;
+	let channels: u16 = config.channels;
+	let format = supported.sample_format();
+
+	let (block_tx, block_rx) = mpsc::sync_channel::<Vec<f32>>(16);
+	let stream = match format {
+		rodio::cpal::SampleFormat::F32 => build_cpal_output::<f32>(&device, &config, |s| s, block_rx),
+		rodio::cpal::SampleFormat::I16 => {
+			build_cpal_output::<i16>(&device, &config, |s| (s.clamp(-1.0, 1.0) * 32767.0) as i16, block_rx)
+		}
+		rodio::cpal::SampleFormat::U16 => build_cpal_output::<u16>(
+			&device,
+			&config,
+			|s| ((s.clamp(-1.0, 1.0) * 0.5 + 0.5) * 65535.0) as u16,
+			block_rx,
+		),
+		rodio::cpal::SampleFormat::I32 => {
+			build_cpal_output::<i32>(&device, &config, |s| (s.clamp(-1.0, 1.0) * 2147483647.0) as i32, block_rx)
+		}
+		other => return Err(crate::error::err!("unsupported render sample format {other:?}")),
+	}?;
+	stream.play()?;
+	log_line("render stream started (cpal)");
+
+	dsp.set_output(sample_rate, channels);
+	// 10 ms of device-rate audio per block, the size the WASAPI event loop
+	// typically filled per event.
+	let block_len = (sample_rate as usize / 100).max(1) * channels as usize;
+	let mut scratch: Vec<f32> = vec![0.0; block_len];
+
+	while !stop.load(Ordering::Relaxed) {
+		if preferred_device.lock().unwrap().as_ref() != session_device.as_ref() {
+			log_line("render: device switch requested, reopening");
+			break;
+		}
+		if force_reopen.swap(false, Ordering::Relaxed) {
+			log_line("render: default device changed, reopening");
+			break;
+		}
+		dsp.process(&mut scratch, frame_rx);
+		let block = std::mem::replace(&mut scratch, vec![0.0; block_len]);
+		// The echo reference on Linux is what this render plays; the
+		// echo session downsamples the tap into EchoReference.
+		if let Some(tx) = ECHO_TAP.lock().unwrap().as_ref() {
+			let _ = tx.try_send((sample_rate, channels, block.clone()));
+		}
+		// Hand the block to the callback, waiting while the channel is
+		// full: that waiting is what paces this loop to real time, so
+		// the playout is pulled at the rate it is heard.
+		let mut block = block;
+		loop {
+			match block_tx.try_send(block) {
+				Ok(()) => break,
+				Err(mpsc::TrySendError::Full(returned)) => {
+					block = returned;
+					if stop.load(Ordering::Relaxed)
+						|| preferred_device.lock().unwrap().as_ref() != session_device.as_ref()
+						|| force_reopen.load(Ordering::Relaxed)
+					{
+						break;
+					}
+					std::thread::sleep(Duration::from_millis(2));
+				}
+				Err(mpsc::TrySendError::Disconnected(_)) => {
+					return Err(crate::error::err!("render stream closed"));
+				}
+			}
+		}
+	}
+
+	drop(stream);
+	log_line("render session exiting (stop set)");
+	Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_echo_reference_session(
+	stop: &AtomicBool,
+	preferred_device: &Mutex<Option<String>>,
+	force_reopen: &AtomicBool,
+	echo_reference: &Mutex<EchoReference>,
+) -> crate::error::Result<()> {
+	let session_device = preferred_device.lock().unwrap().clone();
+	force_reopen.store(false, Ordering::Relaxed);
+	let (tx, rx) = mpsc::sync_channel::<EchoTapBlock>(32);
+	*ECHO_TAP.lock().unwrap() = Some(tx);
+	let _tap_guard = EchoTapGuard;
+	log_line("echo reference started (fed by our own render, no system loopback on Linux)");
+
+	let mut downsampler: Option<Downsampler> = None;
+	let mut tapped_format: Option<(u32, u16)> = None;
+	let mut resampled: Vec<f32> = Vec::new();
+
+	while !stop.load(Ordering::Relaxed) {
+		if preferred_device.lock().unwrap().as_ref() != session_device.as_ref() {
+			log_line("echo reference: device switch requested, reopening");
+			break;
+		}
+		if force_reopen.swap(false, Ordering::Relaxed) {
+			log_line("echo reference: default device changed, reopening");
+			break;
+		}
+		match rx.recv_timeout(Duration::from_millis(200)) {
+			Ok((rate, channels, samples)) => {
+				if tapped_format != Some((rate, channels)) {
+					tapped_format = Some((rate, channels));
+					downsampler = Some(Downsampler::new(rate, channels));
+				}
+				if let Some(downsampler) = downsampler.as_mut() {
+					resampled.clear();
+					downsampler.process(&samples, &mut resampled);
+					echo_reference.lock().unwrap().push(&resampled);
+				}
+			}
+			Err(mpsc::RecvTimeoutError::Timeout) => {}
+			Err(mpsc::RecvTimeoutError::Disconnected) => break,
+		}
+	}
+
+	log_line("echo reference session exiting");
+	Ok(())
+}
+
 /// Logs the first few times a capture stream reports it dropped samples, then
 /// every hundredth, so a call's log shows whether glitches are happening.
+#[cfg(target_os = "windows")]
 fn note_discontinuity(stream: &str) {
 	static COUNT: AtomicU64 = AtomicU64::new(0);
 	let n = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
@@ -1449,6 +1960,8 @@ pub fn start_audio_streams(
 	preferred_output_device: Option<String>,
 ) -> crate::error::Result<CallAudioState> {
 	crate::platform::paths::rotate_log("call_audio.log");
+	reset_call_audio_settings();
+	crate::calls::video_send::reset_for_new_call();
 	let socket = UdpSocket::bind("127.0.0.1:0")?;
 	let target_addr = format!("127.0.0.1:{}", target_port);
 
@@ -1483,6 +1996,7 @@ pub fn start_audio_streams(
 
 	crate::util::spawn_named("call audio reader", move || {
 		let _ = socket_read.set_read_timeout(Some(Duration::from_millis(200)));
+		#[cfg(target_os = "windows")]
 		disable_udp_connreset(&socket_read);
 		let mut buf = vec![0u8; 65536];
 		while !reader_stop_thread.load(Ordering::Relaxed) {
@@ -1498,11 +2012,6 @@ pub fn start_audio_streams(
 							log_line(&format!("call audio: the call runs at {rate} Hz"));
 							CALL_SEND_RATE.store(rate, Ordering::Relaxed);
 						}
-						continue;
-					}
-					if let Incoming::AudioDTX(on) = frame {
-						log_line(&format!("call audio: DTX {}", if on { "on" } else { "off" }));
-						CALL_SEND_DTX.store(on, Ordering::Relaxed);
 						continue;
 					}
 					if packet_tx.try_send(frame).is_err() {
@@ -1739,7 +2248,7 @@ mod tests {
 		for _ in 0..(2 * FRAME_SAMPLES / out.len()) {
 			dsp.process(&mut out, &rx);
 		}
-		assert!(dsp.playout.refilling, "running dry did not start a refill");
+		assert!(dsp.main.playout.refilling, "running dry did not start a refill");
 
 		// While refilling, the sound carries on (expand), not silence.
 		tx.send(Incoming::Pcm(vec![0.25; FRAME_SAMPLES])).unwrap();
@@ -1775,12 +2284,12 @@ mod tests {
 		}
 		assert!(fed > 900);
 		assert!(
-			dsp.playout.queue.len() <= PLAYOUT_TARGET_SAMPLES + PLAYOUT_FRAME * 2,
+			dsp.main.playout.queue.len() <= PLAYOUT_TARGET_SAMPLES + PLAYOUT_FRAME * 2,
 			"backlog still {} samples after a minute",
-			dsp.playout.queue.len()
+			dsp.main.playout.queue.len()
 		);
-		assert!(dsp.playout.accelerated > 0, "the backlog wasn't shortened by accelerate");
-		assert!(!dsp.playout.refilling, "caught up so far that it ran dry");
+		assert!(dsp.main.playout.accelerated > 0, "the backlog wasn't shortened by accelerate");
+		assert!(!dsp.main.playout.refilling, "caught up so far that it ran dry");
 	}
 
 	#[test]
@@ -1791,6 +2300,12 @@ mod tests {
 		assert_eq!(call_bitrate(48_000, 0, false), OPUS_FB_BITRATE);
 		assert_eq!(call_bitrate(16_000, 0, true), OPUS_STEREO_BITRATE);
 		assert_eq!(call_bitrate(48_000, 0, true), OPUS_FB_BITRATE);
+		// Beside our video on a slow connection.
+		assert_eq!(slow_call_ceiling(1_000_000, 2_000, 2_000, false, 0), None, "room for both");
+		assert_eq!(slow_call_ceiling(75_000, 1_500, 200, false, 5), Some(6_000));
+		assert_eq!(slow_call_ceiling(60_000, 100, 300, false, 1), Some(15_000));
+		assert_eq!(slow_call_ceiling(60_000, 100, 300, false, 4), None, "lost packets, not a long queue");
+		assert_eq!(slow_call_ceiling(1_000_000, 0, 0, true, 0), Some(6_000), "the reports stopped");
 	}
 
 	#[test]
@@ -1813,13 +2328,44 @@ mod tests {
 		let mut lowest = usize::MAX;
 		for round in 0..60 {
 			if round % 6 == 0 {
-				lowest = lowest.min(dsp.playout.queue.len());
+				lowest = lowest.min(dsp.main.playout.queue.len());
 				tx.send(Incoming::Pcm(vec![0.0; FRAME_SAMPLES])).unwrap();
 			}
 			dsp.process(&mut out, &rx);
 		}
 		assert!(lowest <= PLAYOUT_SLACK + PLAYOUT_FRAME / 6, "still {} ms waiting", lowest / 48);
-		assert!(!dsp.playout.refilling, "cut so far that it ran dry");
+		assert!(!dsp.main.playout.refilling, "cut so far that it ran dry");
+	}
+
+	/// The speaker or headset is changed during a call, then a packet is lost.
+	#[test]
+	fn a_changed_output_device_does_not_silence_the_peer() {
+		let mut dsp = render_dsp();
+		let (tx, rx) = mpsc::sync_channel::<Incoming>(64);
+		let mut decoder = crate::calls::peer_decode::PeerDecoder::new(PLAYOUT_RATE);
+		let mut encoder = new_call_opus_encoder().expect("libopus encoder");
+		let mut tail = Vec::new();
+		for n in 0..60usize {
+			let mut packet = vec![0u8; OPUS_MAX_PACKET];
+			let len = encoder.encode_float(&tone_frame(n * FRAME_SAMPLES), &mut packet).unwrap();
+			packet.truncate(len);
+			if n == 20 {
+				dsp.set_output(48_000, 2);
+			}
+			if n != 25 {
+				let item = Incoming::Opus { sequence: n as u16, timestamp: (n * FRAME_SAMPLES) as u32, packet };
+				decoder.handle(item, true, &mut |item| tx.send(item).unwrap());
+			}
+			let mut out = vec![0.0f32; if n < 20 { 160 } else { 960 }];
+			for _ in 0..6 {
+				dsp.process(&mut out, &rx);
+				if n >= 50 {
+					tail.extend_from_slice(&out);
+				}
+			}
+		}
+		let level = (tail.iter().map(|s| s * s).sum::<f32>() / tail.len() as f32).sqrt();
+		assert!(level > 0.1, "the peer went silent after the switch ({level})");
 	}
 
 	#[test]
@@ -1834,6 +2380,11 @@ mod tests {
 		assert!(matches!(
 			parse_incoming(&opus),
 			Some(Incoming::Opus { sequence: 7, timestamp: 96000, packet }) if packet == [0x58, 1, 2]
+		));
+		opus[0] = 5;
+		assert!(matches!(
+			parse_incoming(&opus),
+			Some(Incoming::GroupOpus { ssrc: 0xA1B2_C3D4, sequence: 7, timestamp: 96000, packet }) if packet == [0x58, 1, 2]
 		));
 		assert!(parse_incoming(&[]).is_none());
 		assert!(parse_incoming(&[9, 1, 2]).is_none());
@@ -1874,7 +2425,7 @@ mod tests {
 				played.extend_from_slice(&out);
 			}
 		}
-		let jitter = dsp.playout.opus.as_ref().expect("no Opus decoder").lock().unwrap();
+		let jitter = dsp.main.playout.opus.as_ref().expect("no Opus decoder").lock().unwrap();
 		assert!(jitter.recovered + jitter.concealed > 0, "nothing was concealed or rebuilt");
 		// From the first packet on, no 10 ms stretch is silent.
 		let start = played.iter().position(|&s| s != 0.0).expect("nothing played");
@@ -1882,6 +2433,89 @@ mod tests {
 			let rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
 			assert!(rms > 0.05, "silence {} ms in (rms {rms})", i * 10);
 		}
+	}
+
+	/// Two people of a group call, one with packets arriving up to 200 ms late
+	/// (as in a tester's call of 2026-12-25, whose sound kept breaking): both
+	/// are heard, and the late one never goes silent.
+	#[test]
+	fn people_of_a_group_call_are_heard_together_through_late_packets() {
+		let mut dsp = render_dsp();
+		let (tx, rx) = mpsc::sync_channel::<Incoming>(256);
+		let mut decoder = crate::calls::peer_decode::PeerDecoder::new(PLAYOUT_RATE);
+		let mut encoders = [0, 1].map(|_| new_call_opus_encoder().expect("libopus encoder"));
+		// (round it arrives in, packet)
+		let mut arrivals: Vec<(usize, Incoming)> = Vec::new();
+		for n in 0..100usize {
+			for (person, encoder) in encoders.iter_mut().enumerate() {
+				let mut packet = vec![0u8; OPUS_MAX_PACKET];
+				let frame: Vec<f32> = tone_frame(n * FRAME_SAMPLES).iter().map(|s| s * 0.5).collect();
+				let len = encoder.encode_float(&frame, &mut packet).unwrap();
+				packet.truncate(len);
+				// Every 0.9 s the network holds their packets back, then they
+				// come all at once.
+				let late =
+					if person == 1 && n >= 14 { [20, 14, 8, 2].get((n - 14) % 15).copied().unwrap_or(0) } else { 0 };
+				arrivals.push((
+					n * 6 + late,
+					Incoming::GroupOpus {
+						ssrc: 100 + person as u32,
+						sequence: n as u16,
+						timestamp: (n * FRAME_SAMPLES) as u32,
+						packet,
+					},
+				));
+			}
+		}
+		arrivals.sort_by_key(|(round, _)| *round);
+		let mut arrivals = arrivals.into_iter().peekable();
+		let began = std::time::Instant::now();
+		let mut out = vec![0.0f32; 160];
+		for round in 0..600 {
+			while let Some((_, item)) = arrivals.next_if(|(at, _)| *at <= round) {
+				let now = began + Duration::from_millis(round as u64 * 10);
+				decoder.handle_at(now, item, true, &mut |item| tx.send(item).unwrap());
+			}
+			dsp.process(&mut out, &rx);
+			if round > 30 {
+				let rms = (out.iter().map(|s| s * s).sum::<f32>() / out.len() as f32).sqrt();
+				assert!(rms > 0.03, "silence {} ms in (rms {rms})", round * 10);
+			}
+		}
+		assert_eq!(dsp.group.len(), 2);
+		for (ssrc, voice) in &dsp.group {
+			let jitter = voice.playout.opus.as_ref().expect("no Opus decoder").lock().unwrap();
+			assert_eq!(jitter.dropped_late, 0, "stream {ssrc} threw packets away");
+			// Made up without the decoder's help: only before the start.
+			assert!(voice.playout.concealed / 48 <= 200, "stream {ssrc}: {} ms", voice.playout.concealed / 48);
+		}
+		// A person's stream ends without touching the other's.
+		tx.send(Incoming::GroupGone(100)).unwrap();
+		dsp.process(&mut out, &rx);
+		assert_eq!(dsp.group.iter().map(|(ssrc, _)| *ssrc).collect::<Vec<_>>(), [101]);
+	}
+
+	/// Someone sending MLow comes mixed by the backend and is heard with the rest.
+	#[test]
+	fn the_backends_mix_plays_beside_the_group() {
+		let mut dsp = render_dsp();
+		let (tx, rx) = mpsc::sync_channel::<Incoming>(64);
+		let jitter = Arc::new(Mutex::new(crate::calls::opus_jitter::OpusJitter::new(PLAYOUT_RATE).unwrap()));
+		let mut out = vec![0.0f32; 160];
+		for _ in 0..4 {
+			tx.send(Incoming::Pcm(vec![0.25; FRAME_SAMPLES])).unwrap();
+			tx.send(Incoming::GroupDecoded {
+				ssrc: 7,
+				jitter: jitter.clone(),
+				pcm: vec![0.5; PLAYOUT_FRAME],
+				side: vec![0.0; PLAYOUT_FRAME],
+			})
+			.unwrap();
+		}
+		for _ in 0..3 {
+			dsp.process(&mut out, &rx);
+		}
+		assert!((mean(&out) - 0.75).abs() < 0.02, "the sum is {}", mean(&out));
 	}
 
 	#[test]

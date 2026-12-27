@@ -1,28 +1,38 @@
 pub mod avatars;
 pub mod call_window;
 pub mod chat_overview;
+#[cfg_attr(not(target_os = "windows"), path = "chat_rows_linux.rs")]
 pub mod chat_rows;
 pub mod chat_ui;
 pub mod contact_picker;
 pub mod conversation_data;
 pub mod conversations;
+#[cfg_attr(not(target_os = "windows"), path = "dialog_look_linux.rs")]
 pub mod dialog_look;
 pub mod dialogs;
 pub mod emoji_panel;
+#[cfg_attr(not(target_os = "windows"), path = "emoji_replace_linux.rs")]
 pub mod emoji_replace;
+#[cfg_attr(not(target_os = "windows"), path = "gdi_linux.rs")]
 pub mod gdi;
 pub mod group_data;
+#[cfg(not(target_os = "windows"))]
+pub mod gtk;
 pub mod keys;
 pub mod media_player;
 pub mod message_art;
 pub mod message_display;
+#[cfg_attr(not(target_os = "windows"), path = "message_list_linux.rs")]
 pub mod message_list;
+#[cfg_attr(not(target_os = "windows"), path = "owner_draw_linux.rs")]
 pub mod owner_draw;
 pub mod sound_picker;
+#[cfg_attr(not(target_os = "windows"), path = "spell_check_linux.rs")]
 pub mod spell_check;
 pub mod status_viewer;
 pub mod theme;
 pub mod thumbnails;
+#[cfg_attr(not(target_os = "windows"), path = "type_ahead_linux.rs")]
 pub mod type_ahead;
 pub mod user_manual;
 pub mod video_player;
@@ -70,7 +80,7 @@ pub(crate) fn init_wx_translations() {
 pub(crate) fn show_modal_again(dialog: &wxdragon::prelude::Dialog) -> i32 {
 	use wxdragon::prelude::WxWidget;
 	dialog.set_return_code(0);
-	let hwnd = windows::Win32::Foundation::HWND(dialog.get_handle());
+	let hwnd = crate::platform::native::HWND(dialog.get_handle().cast());
 	crate::platform::focus::show_modal_and_refocus(crate::platform::focus::owner_of(hwnd), false, || {
 		dialog.show_modal()
 	})

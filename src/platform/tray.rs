@@ -1,5 +1,13 @@
 use crate::{AppState, ui::window::WindowParts};
 
+#[cfg(target_os = "linux")]
+#[path = "tray_icon_linux.rs"]
+mod icon;
+#[cfg(target_os = "linux")]
+pub(crate) use icon::{TrayIcon, take_keyboard};
+#[cfg(not(target_os = "linux"))]
+pub(crate) use wxdragon::prelude::TaskBarIcon as TrayIcon;
+
 /// Independent of the call hotkeys, which are registered only while ringing.
 pub(crate) fn register_toggle_hotkey(
 	ui_tx: &crate::ui::wake::UiCommandSender,
@@ -57,12 +65,19 @@ pub(crate) fn enter_release_guard() -> std::rc::Rc<std::cell::Cell<bool>> {
 }
 
 pub(crate) fn restore_main_window(frame: &wxdragon::prelude::Frame) {
-	use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_RETURN};
 	use wxdragon::prelude::*;
 	if crate::platform::quit::is_quitting() {
 		return;
 	}
-	if unsafe { GetAsyncKeyState(VK_RETURN.0 as i32) } as u16 & 0x8000 != 0 {
+	#[cfg(target_os = "windows")]
+	{
+		use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_RETURN};
+		if unsafe { GetAsyncKeyState(VK_RETURN.0 as i32) } as u16 & 0x8000 != 0 {
+			enter_release_guard().set(true);
+		}
+	}
+	#[cfg(not(target_os = "windows"))]
+	if wxdragon::utils::get_key_state(WXK_RETURN) {
 		enter_release_guard().set(true);
 	}
 	HIDDEN_TO_TRAY.set(false);
@@ -88,7 +103,7 @@ pub(crate) fn restore_main_window(frame: &wxdragon::prelude::Frame) {
 ///
 /// Never call this from inside the tray menu's own handler: send
 /// `UiCommand::ExitApp` instead, so the menu has finished with the icon first.
-pub(crate) fn quit_app(tray_icon: &wxdragon::prelude::TaskBarIcon, windows: &[wxdragon::prelude::Frame]) {
+pub(crate) fn quit_app(tray_icon: &TrayIcon, windows: &[wxdragon::prelude::Frame]) {
 	if crate::platform::quit::is_quitting() {
 		return;
 	}
@@ -132,25 +147,32 @@ pub(crate) fn is_hidden_to_tray() -> bool {
 /// foreground is given up to the desktop here, and while hidden the window
 /// refuses every attempt to show it that didn't come from us.
 pub(crate) fn hide_main_window(frame: &wxdragon::prelude::Frame) {
-	use windows::Win32::{
-		Foundation::HWND,
-		UI::{
-			Shell::SetWindowSubclass,
-			WindowsAndMessaging::{SW_HIDE, ShowWindow},
-		},
-	};
 	use wxdragon::prelude::*;
 	frame.iconize(true);
 	frame.show(false);
 	HIDDEN_TO_TRAY.set(true);
-	let hwnd = HWND(frame.get_handle());
-	unsafe {
-		let _ = SetWindowSubclass(hwnd, Some(hidden_frame_subclass_proc), FRAME_SUBCLASS_ID, 0);
-		let _ = ShowWindow(hwnd, SW_HIDE);
+	// Windows only: subclass the frame so nothing else can show it while
+	// hidden, and hand the foreground to the desktop. wxGTK has no
+	// equivalent re-show path to guard against, so hiding is all it needs.
+	#[cfg(target_os = "windows")]
+	{
+		use windows::Win32::{
+			Foundation::HWND,
+			UI::{
+				Shell::SetWindowSubclass,
+				WindowsAndMessaging::{SW_HIDE, ShowWindow},
+			},
+		};
+		let hwnd = HWND(frame.get_handle());
+		unsafe {
+			let _ = SetWindowSubclass(hwnd, Some(hidden_frame_subclass_proc), FRAME_SUBCLASS_ID, 0);
+			let _ = ShowWindow(hwnd, SW_HIDE);
+		}
+		release_foreground(hwnd);
 	}
-	release_foreground(hwnd);
 }
 
+#[cfg(target_os = "windows")]
 fn release_foreground(hwnd: windows::Win32::Foundation::HWND) {
 	use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetShellWindow, SetForegroundWindow};
 	unsafe {
@@ -160,9 +182,12 @@ fn release_foreground(hwnd: windows::Win32::Foundation::HWND) {
 	}
 }
 
+#[cfg(target_os = "windows")]
 const FRAME_SUBCLASS_ID: usize = 0x6672_616d;
+#[cfg(target_os = "windows")]
 const WM_RELEASE_FOREGROUND: u32 = 0x8000 + 0x3a71;
 
+#[cfg(target_os = "windows")]
 unsafe extern "system" fn hidden_frame_subclass_proc(
 	hwnd: windows::Win32::Foundation::HWND,
 	msg: u32,
@@ -262,6 +287,7 @@ pub(crate) fn refresh_nav_unread_labels(s: &AppState, parts: &WindowParts) {
 /// expose, so that frame is found as the window on this thread that owns icon
 /// 99. Re-run after every (re)install: a removed and re-added icon starts over
 /// at version 0.
+#[cfg(target_os = "windows")]
 pub(crate) fn enable_keyboard_select() {
 	use windows::{
 		Win32::{
@@ -301,26 +327,45 @@ pub(crate) fn enable_keyboard_select() {
 	}
 }
 
+/// Linux: no-ops. `TrayIcon` answers the keyboard itself, and comes back when the
+/// panel restarts.
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn enable_keyboard_select() {}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn set_on_select(_f: impl Fn() + 'static) {}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn set_on_taskbar_created(_f: impl Fn() -> bool + 'static) {}
+
+#[cfg(target_os = "windows")]
 thread_local! {
 	static ON_SELECT: std::cell::RefCell<Option<Box<dyn Fn()>>> = std::cell::RefCell::new(None);
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn set_on_select(f: impl Fn() + 'static) {
 	ON_SELECT.with(|cell| *cell.borrow_mut() = Some(Box::new(f)));
 }
 
+#[cfg(target_os = "windows")]
 thread_local! {
 	static ON_TASKBAR_CREATED: std::cell::RefCell<Option<Box<dyn Fn() -> bool>>> = std::cell::RefCell::new(None);
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn set_on_taskbar_created(f: impl Fn() -> bool + 'static) {
 	ON_TASKBAR_CREATED.with(|cell| *cell.borrow_mut() = Some(Box::new(f)));
 }
 
+#[cfg(target_os = "windows")]
 const WX_TRAY_ICON_ID: u32 = 99;
+#[cfg(target_os = "windows")]
 const TRAY_SUBCLASS_ID: usize = 0x7472_6179;
+#[cfg(target_os = "windows")]
 const NIN_KEYSELECT: isize = 0x0401;
 
+#[cfg(target_os = "windows")]
 unsafe extern "system" fn tray_subclass_proc(
 	hwnd: windows::Win32::Foundation::HWND,
 	msg: u32,

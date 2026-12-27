@@ -67,6 +67,12 @@ pub fn is_context_menu_key(key: &KeyboardEvent) -> bool {
 /// browser, so the window's char hook swallows these. Radio buttons keep
 /// their arrows, and so does every control that wants them (lists, sliders,
 /// text fields).
+#[cfg(not(target_os = "windows"))]
+pub fn is_arrow_on_button(_key: &KeyboardEvent) -> bool {
+	false
+}
+
+#[cfg(target_os = "windows")]
 pub fn is_arrow_on_button(key: &KeyboardEvent) -> bool {
 	use windows::Win32::UI::WindowsAndMessaging::{
 		BS_3STATE, BS_AUTO3STATE, BS_AUTOCHECKBOX, BS_CHECKBOX, BS_DEFPUSHBUTTON, BS_OWNERDRAW, BS_PUSHBUTTON,

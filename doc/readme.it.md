@@ -14,7 +14,7 @@ Usare un client di terze parti può violare i Termini di servizio di WhatsApp. W
 Usi whatSnap a tuo rischio. Se non puoi permetterti di perdere il tuo account WhatsApp, non usare whatSnap con quell'account. whatSnap è fornito così com'è, senza alcuna garanzia. I suoi autori e collaboratori non sono responsabili di quello che succede al tuo account, ai tuoi dati o al tuo dispositivo per averlo usato, comprese limitazioni, blocchi e messaggi persi.
 
 ## Requisiti di sistema
-- Windows 10 o 11, su x64 o arm64.
+- Windows 10 o 11, su x64 o arm64. Una versione per Linux è in anteprima, per x64.
 - WhatsApp sul telefono. whatSnap è un dispositivo collegato, quindi ti serve un telefono con WhatsApp per collegarlo la prima volta.
 
 ## Funzioni principali
@@ -39,7 +39,7 @@ Usi whatSnap a tuo rischio. Se non puoi permetterti di perdere il tuo account Wh
   - whatSnap si ricollega da solo se la rete cade durante una chiamata.
 - Più account WhatsApp in una sola finestra. Ogni account resta connesso e ti avvisa, e passi da uno all'altro con `Ctrl+Maiusc+A`.
 - Un visualizzatore degli stati e un lettore video nell'app.
-- Emoji e sticker, compresi il negozio di sticker di WhatsApp e i tuoi sticker preferiti.
+- Emoji, sticker e GIF, compresi il negozio di sticker di WhatsApp, i tuoi sticker preferiti e la ricerca di GIF con le stesse categorie di WhatsApp Web.
 - Controllo ortografico nella casella del messaggio, con il correttore di Windows.
 - Elenchi di chat e filtri, blocco delle chat, silenzia, fissa, archivia, esporta e segnala.
 - Impostazioni che si sincronizzano con WhatsApp Web e WhatsApp per Windows.
@@ -56,13 +56,19 @@ La release contiene questi file:
 - `whatSnap_setup.exe` installa whatSnap. Il programma di installazione può aggiungere un'icona sul desktop e può aggiungere whatSnap al menu Condividi di Windows.
 - `whatSnap.zip` è la versione portable. Estraila in una cartella, poi avvia `whatSnap.exe`. Tieni la cartella `backend` accanto a `whatSnap.exe`.
 - `whatSnap_setup-arm64.exe` e `whatSnap-arm64.zip` sono gli stessi file per i computer Windows su ARM.
+- `whatSnap.AppImage` è l'anteprima per Linux sui computer x64. Funziona sulla maggior parte delle distribuzioni dal 2022 in poi. Salvalo nella tua cartella home, consenti che venga eseguito (nelle proprietà del file, o con `chmod +x whatSnap.AppImage`), poi aprilo.
+- `whatSnap.tar.gz` è la stessa cosa sotto forma di cartella. Estrailo in una cartella a parte nella tua cartella home, poi avvia `whatSnap` da lì.
+
+Per un breve periodo c'è stato anche un `whatSnap.rpm`. Non riceve più aggiornamenti: rimuovilo con `sudo dnf remove whatsnap`, poi usa l'AppImage. Il tuo account e le impostazioni restano.
+
+Le videochiamate, la condivisione dello schermo o dell'audio del computer, la riproduzione dei video, il controllo ortografico e la risposta da una notifica non sono ancora disponibili su Linux.
 
 ## Aggiornamento
 whatSnap controlla se c'è una nuova versione quando si avvia. Se c'è, ti mostra cosa è cambiato e ti chiede se vuoi aggiornare. Se rispondi di sì, whatSnap scarica l'aggiornamento, si chiude, lo installa e si riavvia. Non devi collegare di nuovo il telefono.
 
 Per controllare tu, usa `Guida -> Controlla aggiornamenti...`. Per disattivare il controllo all'avvio, usa la scheda Generali delle impostazioni. Dalla versione 0.2.0, whatSnap si aggiorna sempre all'ultima versione di sviluppo; non c'è un canale stabile da scegliere.
 
-whatSnap installa un aggiornamento solo se la sua firma è corretta. Una copia portable aggiorna i file nella propria cartella. Una copia installata avvia il nuovo programma di installazione.
+whatSnap installa un aggiornamento solo se la sua firma è corretta. Una copia portable aggiorna i file nella propria cartella, e un'AppImage sostituisce sé stessa. Su Linux, una copia in una cartella in cui non puoi scrivere si aggiorna da dove l'hai installata. Una copia installata avvia il nuovo programma di installazione.
 
 ## Flag del server
 WhatsApp attiva le nuove funzioni un account alla volta, usando dei flag delle funzioni che il suo server invia a ogni dispositivo collegato. Per vederli, usa `Guida -> Esporta i flag del server...` e scegli dove salvare il file di testo. Il file elenca per primi i flag diversi dai valori predefiniti di WhatsApp Web, così le funzioni che il tuo account ha ricevuto in anticipo si notano subito. Poi vengono i flag che WhatsApp Web non conosce ancora, poi quelli uguali ai valori predefiniti.
@@ -330,7 +336,7 @@ I nuovi messaggi nella chat aperta vengono letti ad alta voce. Per fermare quest
 - Per modificare, premi `E` su un tuo messaggio. Nella casella del messaggio, quando è vuota, `Freccia su` modifica il tuo ultimo messaggio, come WhatsApp sui telefoni e su Windows. Così si può modificare solo il tuo ultimissimo messaggio, e solo finché WhatsApp ti permette ancora di modificarlo. Per disattivare questa funzione, usa `Freccia su nella casella del messaggio vuota modifica il tuo ultimo messaggio` nella scheda Chat delle impostazioni. Per smettere di modificare, premi `Esc`, oppure usa `Annulla modifica`.
 - Per menzionare qualcuno in un gruppo, scrivi `@` e le prime lettere del suo nome.
 - Quando scrivi un link, whatSnap mostra la sua anteprima sopra la casella del messaggio quando smetti di scrivere, come WA Web. Premi `Maiusc+Tab` nella casella del messaggio per raggiungerla: legge "Anteprima del link:", il titolo e la descrizione, poi "Rimuovi". Premila per inviare il messaggio senza l'anteprima. La casella del messaggio si allarga mentre scrivi, fino a sei righe.
-- `Alt+Maiusc+E` apre il pannello delle emoji. `Alt+Maiusc+S` apre gli sticker. Nel pannello delle emoji, `Freccia giù` nel campo di ricerca va ai risultati.
+- `Alt+Maiusc+E` apre il pannello delle emoji. `Alt+Maiusc+S` apre gli sticker. La scheda `GIF` della stessa finestra (`Ctrl+Tab` passa da una scheda all'altra) ha le GIF di tendenza, le categorie e una ricerca. `Invio` su una GIF la invia. Quello che cerchi viene mandato a GIPHY o Klipy, come in WhatsApp Web. Nelle schede delle emoji e delle GIF, `Freccia giù` nel campo di ricerca va ai risultati.
 - Per trovare un'emoji mentre scrivi, come WA Web, scrivi `:` e almeno due lettere del suo nome, per esempio `:smi`. Puoi scrivere più di una parola, con uno spazio tra l'una e l'altra, per esempio `:white cane`. Sotto la casella del messaggio appare un elenco di massimo 10 emoji. Usa `Freccia su` e `Freccia giù` per scegliere, e `Invio` o `Tab` per inserirla. `Esc` chiude l'elenco.
 - Per formattare il testo come WA Web, selezionalo e premi `Ctrl+B` per il grassetto, `Ctrl+I` per il corsivo, `Ctrl+Maiusc+X` per il barrato, oppure `Ctrl+Maiusc+I` per il codice in linea. Premi di nuovo gli stessi tasti per togliere la formattazione. Senza niente di selezionato, i tasti inseriscono i due segni con il cursore in mezzo. whatSnap scrive i segni propri di WhatsApp, come `*bold*` e `_italic_`, che tutti vedono formattati.
 
@@ -434,7 +440,7 @@ Per chiamare, apri una chat e usa `Chiama` o `Videochiamata`. Puoi chiamare anch
 
 Quando chiami qualcuno, la finestra della chiamata mostra il nome della persona che chiami e il suo numero di telefono, se whatSnap lo conosce. Sotto mostra come sta andando la chiamata, come fa WhatsApp: `Chiamata in corso...` finché il suo telefono non riceve la chiamata, poi `Squilla...`, e `Connessione in corso...` quando risponde.
 
-Quando arriva una chiamata, si apre la finestra della chiamata e whatSnap fa sentire la suoneria. Premi `Alt+Maiusc+Y` per rispondere, o `Alt+Maiusc+N` per rifiutare. Queste due scorciatoie funzionano da tutti i programmi, ma solo mentre una chiamata squilla. Se un altro programma ne usa una, whatSnap te lo dice. `Ignora` (o `Esc`) chiude la finestra della chiamata e zittisce la suoneria, ma la chiamata continua a squillare: una barra in cima alla finestra principale offre allora `Apri finestra della chiamata`, `Rispondi` e `Rifiuta`. Quando una chiamata finisce, la finestra della chiamata resta aperta con `Richiama` e `Chiudi`.
+Quando arriva una chiamata, si apre la finestra della chiamata e whatSnap fa sentire la suoneria. Premi `Alt+Maiusc+Y` per rispondere, o `Alt+Maiusc+N` per rifiutare. Queste due scorciatoie funzionano da tutti i programmi, ma solo mentre una chiamata squilla. Se un altro programma ne usa una, whatSnap te lo dice. `Ignora` (o `Esc`) chiude la finestra della chiamata e zittisce la suoneria, ma la chiamata continua a squillare: una barra in cima alla finestra principale offre allora `Apri finestra della chiamata`, `Rispondi` e `Rifiuta`. Quando una chiamata finisce, la finestra della chiamata resta aperta con `Richiama` e `Chiudi`. La finestra della chiamata funziona anche mentre è aperta una finestra come Info contatto o Impostazioni, quindi puoi rispondere, rifiutare o chiudere una chiamata senza prima chiudere quella finestra.
 
 Se qualcuno ti chiama mentre sei già in chiamata, la chiamata non viene rifiutata: whatSnap dice chi sta chiamando e fa sentire il tono di chiamata in attesa (due bip brevi). Il focus resta dov'era. Il riquadro con le informazioni della chiamata aggiunge la chiamata in attesa sotto quella in corso, con il nome e il numero di chi chiama. La finestra della chiamata mostra allora `Chiudi la chiamata e rispondi`, `Rifiuta la chiamata in attesa`, `Silenzia la chiamata in attesa` (ferma il tono, ma per chi chiama continua a squillare) e `Silenzia (nome) fino alla fine di questa chiamata` (tiene in silenzio anche le altre chiamate di quella persona finché non finisce la chiamata in corso). `Alt+Maiusc+Y` e `Alt+Maiusc+N` rispondono alla chiamata in attesa o la rifiutano. Se la chiamata in corso finisce prima, quella in attesa squilla come una chiamata normale. Se chi chiama rinuncia, whatSnap ti dice che l'hai persa. Le chiamate in attesa silenziate, rifiutate e perse restano nella scheda Chiamate. Una chiamata silenziata viene comunque annunciata, in modo più discreto, e mostra comunque i suoi pulsanti. Può restare in attesa una sola chiamata; un terzo che chiama sente che sei occupato. Le impostazioni delle chiamate in attesa sono nella scheda Notifiche.
 
