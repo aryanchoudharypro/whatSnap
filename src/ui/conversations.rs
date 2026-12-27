@@ -838,8 +838,8 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 	conversations_label.set_min_size(Size::new(1, -1));
 	let calls_view_btn = Button::builder(&panel).with_label(crate::i18n::tr("Grouped")).build();
 	calls_view_btn.set_font(&theme::Fonts::label());
-	calls_view_btn.set_name(crate::i18n::tr("Group calls by contact"));
-	calls_view_btn.set_tooltip(crate::i18n::tr("Toggle between grouped by contact and chronological call list"));
+	calls_view_btn.set_name(crate::i18n::tr("Group repeated calls"));
+	calls_view_btn.set_tooltip(crate::i18n::tr("Group repeated calls"));
 	calls_view_btn.show(false);
 	let list_header_row = BoxSizer::builder(Orientation::Horizontal).build();
 	list_header_row.add(&conversations_label, 1, SizerFlag::AlignCenterVertical | SizerFlag::Right, 8);
@@ -863,7 +863,6 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 
 	let calls_btn_panel = Panel::builder(&panel).build();
 	theme::style_sidebar(&calls_btn_panel);
-	calls_btn_panel.set_can_focus(false);
 	let calls_page = BoxSizer::builder(Orientation::Vertical).build();
 
 	let calls_header_panel = Panel::builder(&calls_btn_panel).build();

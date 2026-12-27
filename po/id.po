@@ -11252,3 +11252,30 @@ msgstr ""
 
 msgid "Type the number, or click the keypad below."
 msgstr ""
+
+msgid "&Group Repeated Calls"
+msgstr ""
+
+msgid "Every call on its own row."
+msgstr ""
+
+msgid "Every call on its own row. Press to group repeated calls"
+msgstr ""
+
+msgid "Group repeated calls"
+msgstr ""
+
+msgid "Repeated calls grouped."
+msgstr ""
+
+msgid "Repeated calls grouped. Press to show every call on its own row"
+msgstr ""
+
+msgid "Show Every Call on Its O&wn Row"
+msgstr ""
+
+msgid "Show calls from the same person right after one another in one row, or each on its own"
+msgstr ""
+
+msgid "Ungrouped"
+msgstr ""

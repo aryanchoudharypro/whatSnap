@@ -1364,10 +1364,10 @@ fn fit_calls_menu(s: &crate::AppState, menu_bar: &MenuBar) {
 		MENU_ID_GROUP_CALLS_BY_CONTACT,
 		label_with_shortcut(
 			s,
-			if s.calls_group_by_contact { tr("Use C&hronological Call List") } else { tr("&Group Calls by Contact") },
+			if s.calls_grouped { tr("Show Every Call on Its O&wn Row") } else { tr("&Group Repeated Calls") },
 			"group_calls",
 		),
-		tr("Switch between one row per contact and chronological call entries"),
+		tr("Show calls from the same person right after one another in one row, or each on its own"),
 	));
 	set_menu(menu_bar, MENU_ID_CREATE_CALL_LINK, entries);
 }

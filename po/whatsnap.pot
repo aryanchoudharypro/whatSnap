@@ -290,7 +290,7 @@ msgstr ""
 msgid "&Go to message"
 msgstr ""
 
-msgid "&Group Calls by Contact"
+msgid "&Group Repeated Calls"
 msgstr ""
 
 msgid "&Group info"
@@ -1740,9 +1740,6 @@ msgid "Calls aren't available yet."
 msgstr ""
 
 msgid "Calls from {} silenced until this call ends."
-msgstr ""
-
-msgid "Calls grouped by contact."
 msgstr ""
 
 msgid "Cambodia"
@@ -3491,10 +3488,10 @@ msgstr ""
 msgid "Events can't be posted in channels."
 msgstr ""
 
-msgid "Every call by time. Press to group calls by contact"
+msgid "Every call on its own row."
 msgstr ""
 
-msgid "Every call listed by time."
+msgid "Every call on its own row. Press to group repeated calls"
 msgstr ""
 
 msgid "Everyone"
@@ -3848,9 +3845,6 @@ msgstr ""
 msgid "Group call ringtone"
 msgstr ""
 
-msgid "Group calls by contact"
-msgstr ""
-
 msgid "Group created"
 msgstr ""
 
@@ -3885,6 +3879,9 @@ msgid "Group photo removed."
 msgstr ""
 
 msgid "Group removed from the community."
+msgstr ""
+
+msgid "Group repeated calls"
 msgstr ""
 
 msgid "Group settings updated."
@@ -3927,9 +3924,6 @@ msgid "Group:"
 msgstr ""
 
 msgid "Grouped"
-msgstr ""
-
-msgid "Grouped by contact. Press to list every call by time"
 msgstr ""
 
 msgid "Groups"
@@ -6488,6 +6482,12 @@ msgstr ""
 msgid "Rename List"
 msgstr ""
 
+msgid "Repeated calls grouped."
+msgstr ""
+
+msgid "Repeated calls grouped. Press to show every call on its own row"
+msgstr ""
+
 msgid "Replace Text With Emoji"
 msgstr ""
 
@@ -7346,6 +7346,9 @@ msgstr ""
 msgid "Shortcuts & Windows Integration"
 msgstr ""
 
+msgid "Show Every Call on Its O&wn Row"
+msgstr ""
+
 msgid "Show Locked Chats Button"
 msgstr ""
 
@@ -7362,6 +7365,9 @@ msgid "Show call history"
 msgstr ""
 
 msgid "Show call history for {} ({})"
+msgstr ""
+
+msgid "Show calls from the same person right after one another in one row, or each on its own"
 msgstr ""
 
 msgid "Show contact's About (status) in New Chat"
@@ -7793,9 +7799,6 @@ msgstr ""
 msgid "Switch Account"
 msgstr ""
 
-msgid "Switch between one row per contact and chronological call entries"
-msgstr ""
-
 msgid "Switch between, add and remove WhatsApp accounts"
 msgstr ""
 
@@ -8174,9 +8177,6 @@ msgstr ""
 msgid "Time Format"
 msgstr ""
 
-msgid "Timeline"
-msgstr ""
-
 msgid "Timeout waiting for phone to re-upload media"
 msgstr ""
 
@@ -8196,9 +8196,6 @@ msgid "Today, {}"
 msgstr ""
 
 msgid "Toggle &Mute"
-msgstr ""
-
-msgid "Toggle between grouped by contact and chronological call list"
 msgstr ""
 
 msgid "Togo"
@@ -8396,6 +8393,9 @@ msgstr ""
 msgid "Unfollowed {}."
 msgstr ""
 
+msgid "Ungrouped"
+msgstr ""
+
 msgid "United Arab Emirates"
 msgstr ""
 
@@ -8514,9 +8514,6 @@ msgid "Uploading"
 msgstr ""
 
 msgid "Uruguay"
-msgstr ""
-
-msgid "Use C&hronological Call List"
 msgstr ""
 
 msgid "Use between {} characters for your username."
@@ -10092,9 +10089,6 @@ msgid "{} minutes"
 msgstr ""
 
 msgid "{} missed"
-msgstr ""
-
-msgid "{} missed, {} total"
 msgstr ""
 
 msgid "{} more channels."

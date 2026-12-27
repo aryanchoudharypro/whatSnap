@@ -842,7 +842,7 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 				&s.joinable_calls,
 				&lower_query,
 				call_filter,
-				s.calls_group_by_contact,
+				s.calls_grouped,
 			);
 
 			let mut recent = Vec::new();
@@ -859,27 +859,10 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 				} else {
 					crate::calls::call_rows::translate_call_text(&entry.text)
 				};
-				if s.calls_group_by_contact && !grp.ongoing {
-					let missed = if grp.missed { grp.leading_missed } else { 0 };
-					let time = format_call_log_time(entry.timestamp);
-					(label, subtitle) = grouped_call_texts(&grp.name, count, missed);
-					if !time.is_empty() {
-						label = format!("{label}, {time}");
-					}
-				} else if count > 1 && !grp.ongoing {
-					if grp.missed && grp.leading_missed > 0 && grp.leading_missed < count {
-						let tag = crate::i18n::tr_fmt("{} missed, {} total", &[&grp.leading_missed, &count]);
-						label = format!("{label} ({tag})");
-						subtitle = format!("{subtitle} ({tag})");
-					} else if grp.missed && grp.total_missed == count {
-						let tag = crate::i18n::tr_fmt("{} missed", &[&count]);
-						label = format!("{label} ({tag})");
-						subtitle = format!("{subtitle} ({count})");
-					} else {
-						let tag = crate::i18n::tr_fmt("{} calls", &[&count]);
-						label = format!("{label} ({tag})");
-						subtitle = format!("{subtitle} ({count})");
-					}
+				if count > 1 {
+					let tag = crate::i18n::tr_fmt(if grp.missed { "{} missed" } else { "{} calls" }, &[&count]);
+					label = format!("{label} ({tag})");
+					subtitle = format!("{subtitle} ({count})");
 				}
 				let mut row_jid = entry.jid.clone();
 				if grp.ongoing {
@@ -1445,18 +1428,17 @@ struct RecentGroup<'a> {
 	ongoing: bool,
 	day: Option<whatsnap::Date>,
 	ids: Vec<String>,
-	leading_missed: usize,
-	total_missed: usize,
-	still_missed_prefix: bool,
 }
 
+/// The rows of Recent calls, newest first. With `grouped`, calls of the same
+/// kind with the same person right after one another on a day share a row.
 fn group_recent_calls<'a>(
 	call_logs: &'a [crate::CallLogEntry],
 	contacts: &std::collections::HashMap<String, String>,
 	joinable_calls: &[crate::ui_commands::calls::JoinableCall],
 	lower_query: &str,
 	filter: CallFilter,
-	group_by_contact: bool,
+	grouped: bool,
 ) -> Vec<RecentGroup<'a>> {
 	let query = (!lower_query.is_empty()).then(|| whatsnap::search::Query::new(lower_query, None));
 	let mut groups: Vec<RecentGroup<'a>> = Vec::new();
@@ -1488,41 +1470,19 @@ fn group_recent_calls<'a>(
 		if !matches_query {
 			continue;
 		}
-		let target_idx = if group_by_contact {
-			groups.iter().position(|prev| !prev.ongoing && !is_ongoing && prev.first.jid == entry.jid)
-		} else {
-			groups.last().and_then(|prev| {
-				let same = !prev.ongoing
-					&& !is_ongoing
-					&& prev.first.jid == entry.jid
-					&& prev.first.from_me == entry.from_me
-					&& prev.first.is_video == entry.is_video
-					&& prev.first.is_group == entry.is_group
-					&& prev.missed == missed
-					&& prev.day.is_some()
-					&& prev.day == day;
-				same.then_some(groups.len() - 1)
-			})
-		};
-		if let Some(pos) = target_idx {
-			let prev = &mut groups[pos];
+		if grouped
+			&& !is_ongoing
+			&& let Some(prev) = groups.last_mut()
+			&& !prev.ongoing
+			&& prev.first.jid == entry.jid
+			&& prev.first.from_me == entry.from_me
+			&& prev.first.is_video == entry.is_video
+			&& prev.first.is_group == entry.is_group
+			&& prev.missed == missed
+			&& prev.day.is_some()
+			&& prev.day == day
+		{
 			prev.ids.push(entry.id.clone());
-			if missed {
-				prev.total_missed += 1;
-			}
-			if entry.timestamp > prev.first.timestamp {
-				prev.first = entry;
-				prev.missed = missed;
-				prev.day = day;
-				prev.leading_missed = usize::from(missed);
-				prev.still_missed_prefix = missed;
-			} else if prev.still_missed_prefix {
-				if missed {
-					prev.leading_missed += 1;
-				} else {
-					prev.still_missed_prefix = false;
-				}
-			}
 		} else {
 			groups.push(RecentGroup {
 				first: entry,
@@ -1531,26 +1491,10 @@ fn group_recent_calls<'a>(
 				ongoing: is_ongoing,
 				day,
 				ids: vec![entry.id.clone()],
-				leading_missed: usize::from(missed),
-				total_missed: usize::from(missed),
-				still_missed_prefix: missed,
 			});
 		}
 	}
 	groups
-}
-
-/// A person's row in the grouped Calls list, for the screen reader and as drawn
-/// under the name: the calls missed since the last one that got through, or
-/// how many calls there were. `Enter` on it opens the calls themselves.
-fn grouped_call_texts(name: &str, calls: usize, missed: usize) -> (String, String) {
-	use crate::i18n::{tr, tr_fmt};
-	match (missed, calls) {
-		(0, 1) => (tr_fmt("1 call with {}", &[&name]), tr("1 call").to_string()),
-		(0, n) => (tr_fmt("{} calls with {}", &[&n, &name]), tr_fmt("{} calls", &[&n])),
-		(1, _) => (tr_fmt("1 missed call from {}", &[&name]), tr("1 missed call").to_string()),
-		(n, _) => (tr_fmt("{} missed calls from {}", &[&n, &name]), tr_fmt("{} missed calls", &[&n])),
-	}
 }
 
 /// A Calls tab contact row: the name, with the phone number after it unless
@@ -1654,16 +1598,7 @@ mod tests {
 	}
 
 	#[test]
-	fn grouped_rows_say_how_many_calls() {
-		let label = |calls, missed| grouped_call_texts("Asha", calls, missed).0;
-		assert_eq!(label(1, 0), "1 call with Asha");
-		assert_eq!(label(5, 0), "5 calls with Asha");
-		assert_eq!(label(1, 1), "1 missed call from Asha");
-		assert_eq!(label(5, 2), "2 missed calls from Asha");
-	}
-
-	#[test]
-	fn dialer_grouping_collapses_peer_and_updates_to_outgoing_callback() {
+	fn grouping_joins_only_calls_right_after_one_another() {
 		let mk = |id: &str, jid: &str, name: &str, from_me: bool, text: &str, ts: i64| crate::CallLogEntry {
 			id: id.into(),
 			jid: jid.into(),
@@ -1688,27 +1623,15 @@ mod tests {
 			mk("1", "aryan@s.whatsapp.net", "Aryan", false, "Missed voice call", 100),
 		];
 		let contacts = std::collections::HashMap::new();
+		let ids = |filter, grouped| -> Vec<Vec<String>> {
+			group_recent_calls(&logs, &contacts, &[], "", filter, grouped).into_iter().map(|g| g.ids).collect()
+		};
 
-		// Dialer view (All): Aryan appears once as Outgoing (5 calls), missed alert cleared.
-		let dialer = group_recent_calls(&logs, &contacts, &[], "", CallFilter::All, true);
-		assert_eq!(dialer.len(), 2);
-		assert_eq!(dialer[0].name, "Aryan");
-		assert!(!dialer[0].missed);
-		assert!(dialer[0].first.from_me);
-		assert_eq!(dialer[0].ids.len(), 5);
-		assert_eq!(dialer[1].name, "Rahul");
-		assert!(dialer[1].missed);
-
-		// Missed filter: still finds Rahul (1 missed) & Aryan (4 missed).
-		let missed = group_recent_calls(&logs, &contacts, &[], "", CallFilter::Missed, true);
-		assert_eq!(missed.len(), 2);
-		assert_eq!(missed[0].name, "Rahul");
-		assert_eq!(missed[1].name, "Aryan");
-		assert_eq!(missed[1].ids.len(), 4);
-
-		// Chronological view splits Aryan's outgoing & missed runs when Rahul is between.
-		let chrono = group_recent_calls(&logs, &contacts, &[], "", CallFilter::All, false);
-		assert_eq!(chrono.len(), 3);
+		// Rahul's call and the call back keep their own rows.
+		assert_eq!(ids(CallFilter::All, true), [vec!["6"], vec!["5"], vec!["4", "3", "2", "1"]]);
+		assert_eq!(ids(CallFilter::Missed, true), [vec!["5"], vec!["4", "3", "2", "1"]]);
+		// Ungrouped, every call has a row.
+		assert_eq!(ids(CallFilter::All, false).len(), 6);
 	}
 
 	#[test]

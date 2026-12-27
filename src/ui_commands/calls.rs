@@ -1742,21 +1742,21 @@ fn update_select_bar_label(s: &AppState, parts: &WindowParts) {
 	}));
 }
 
-pub(crate) fn toggle_group_by_contact(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+pub(crate) fn toggle_grouping(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
 	let grouped = {
 		let mut s = state.borrow_mut();
-		s.calls_group_by_contact = !s.calls_group_by_contact;
+		s.calls_grouped = !s.calls_grouped;
 		if s.active_tab == 6 {
 			crate::ui::message_display::apply_chat_filter(&mut s, parts);
 			refresh_calls_filter_controls(&s, parts);
 		}
 		crate::ui::window::refresh_menu_bar(&s, &parts.frame);
-		s.calls_group_by_contact
+		s.calls_grouped
 	};
 	let msg = if grouped {
-		crate::i18n::tr("Calls grouped by contact.")
+		crate::i18n::tr("Repeated calls grouped.")
 	} else {
-		crate::i18n::tr("Every call listed by time.")
+		crate::i18n::tr("Every call on its own row.")
 	};
 	crate::platform::announce::announce(parts.conversations_parts.messages_announcer, msg);
 }
@@ -1803,16 +1803,16 @@ pub(crate) fn mark_calls_seen(s: &mut AppState, parts: &WindowParts) {
 pub(crate) fn refresh_calls_filter_controls(s: &AppState, parts: &WindowParts) {
 	let cp = &parts.conversations_parts;
 	let on_tab = s.active_tab == 6;
-	let label = crate::i18n::tr(if s.calls_group_by_contact { "Grouped" } else { "Timeline" });
+	let label = crate::i18n::tr(if s.calls_grouped { "Grouped" } else { "Ungrouped" });
 	if cp.calls_view_btn.is_shown() != on_tab || cp.calls_view_btn.get_label() != label {
 		cp.calls_view_btn.set_label(label);
 		cp.calls_view_btn.show(on_tab);
 		cp.panel.layout();
 	}
-	let tip = crate::i18n::tr(if s.calls_group_by_contact {
-		"Grouped by contact. Press to list every call by time"
+	let tip = crate::i18n::tr(if s.calls_grouped {
+		"Repeated calls grouped. Press to show every call on its own row"
 	} else {
-		"Every call by time. Press to group calls by contact"
+		"Every call on its own row. Press to group repeated calls"
 	});
 	cp.calls_view_btn.set_name(tip);
 	cp.calls_view_btn.set_tooltip(&match s.keymap.shortcut_text("group_calls") {
@@ -2055,6 +2055,20 @@ fn show_history(s: &mut AppState, parts: &WindowParts, history: Option<(&str, us
 	}
 	cp.calls_history_btn.show(history.is_some());
 	cp.calls_details_list.show(open);
+
+	// A panel is a Tab stop itself while something in it could be one, even
+	// when that is hidden, as all of these are on a heading.
+	fn follow_shown(control: &impl WxWidget) {
+		if control.is_shown() {
+			control.enable_focus_from_keyboard();
+		} else {
+			control.disable_focus_from_keyboard();
+		}
+	}
+	let buttons =
+		[&cp.calls_call_btn, &cp.calls_video_btn, &cp.calls_msg_btn, &cp.calls_fav_btn, &cp.calls_history_btn];
+	buttons.into_iter().for_each(follow_shown);
+	follow_shown(&cp.calls_details_list);
 }
 
 /// The button above the call history.

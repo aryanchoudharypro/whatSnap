@@ -231,7 +231,7 @@ pub const ACTIONS: &[ActionDef] = &[
 		id: "group_calls",
 		menu_id: Some(MENU_ID_GROUP_CALLS_BY_CONTACT),
 		tab: 5,
-		label: "&Group Calls by Contact",
+		label: "&Group Repeated Calls",
 		default: "Alt+Shift+G",
 	},
 	ActionDef {
