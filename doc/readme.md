@@ -461,8 +461,8 @@ In a group call, the People list shows who is in the call, and says when someone
 - `Going on now` is at the top while you are in a call or a group call you can join is going on. It says where the call is and how many people are in it. Press `Enter` on it to join, or to go back to the call you are in.
 - `New call` (also `Call -> New Call...`) opens a list of your contacts and groups. Press `Space` to check one group, or up to 31 people for a group call with just them, then choose `Voice call` or `Video call`. `Call -> Dial a Number...` calls a number that isn't in your contacts.
 - `Filter` shows all calls, or only missed, incoming, outgoing or group calls.
-- Calls are grouped by contact. To list every call by time, press the `Grouped` button or `Alt+Shift+G`.
-- When you select a row, the buttons to call, message, or add the person or group to your favorites are after the list, then their call history. In a group call, the call history also says who joined and who didn't.
+- Calls are grouped by contact, so each person has one row, such as `2 missed calls from (name)`. Press `Enter` on it to open the calls with them; there, `Enter` on a call calls them again, and `Escape` goes back to the list. To list every call by time, press the `Grouped` button or `Alt+Shift+G`.
+- When you select a row, the buttons to call, message, or add the person or group to your favorites are after the list, then `Show call history for (name)` if you had calls with them. It opens their calls, the same as `Enter` on a grouped row. In a group call, the call history also says who joined and who didn't.
 - Your favorites are listed above your calls. `More... -> Manage favorites...` adds, removes and reorders them, and `Alt+Up Arrow` and `Alt+Down Arrow` move the selected one. WhatsApp uses the same favorites on all your devices.
 - The number next to `Calls` in the Main Navigation list is how many calls you missed since you last opened the Calls section.
 

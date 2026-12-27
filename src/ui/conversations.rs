@@ -38,7 +38,8 @@ pub struct ConversationsPanelParts {
 	pub calls_video_btn: Button,
 	pub calls_msg_btn: Button,
 	pub calls_fav_btn: Button,
-	pub calls_details_label: StaticText,
+	/// Opens and closes `calls_details_list`.
+	pub calls_history_btn: Button,
 	pub calls_details_list: ListBox,
 
 	pub incoming_call_banner: Panel,
@@ -862,10 +863,14 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 
 	let calls_btn_panel = Panel::builder(&panel).build();
 	theme::style_sidebar(&calls_btn_panel);
+	calls_btn_panel.set_can_focus(false);
 	let calls_page = BoxSizer::builder(Orientation::Vertical).build();
 
 	let calls_header_panel = Panel::builder(&calls_btn_panel).build();
 	theme::style_content(&calls_header_panel);
+	// Nothing in it takes the focus, so Tab would stop on the bare panel.
+	calls_header_panel.set_can_focus(false);
+	calls_header_panel.disable_focus_from_keyboard();
 	let header_sizer = BoxSizer::builder(Orientation::Horizontal).build();
 	header_sizer.add_spacer(96);
 	let header_text_col = BoxSizer::builder(Orientation::Vertical).build();
@@ -927,10 +932,10 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 		12,
 	);
 
-	let calls_details_label = StaticText::builder(&calls_btn_panel).with_label(crate::i18n::tr("Call history")).build();
-	theme::style_heading(&calls_details_label);
-	calls_page.add(&calls_details_label, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 16);
-	calls_details_label.show(false);
+	let calls_history_btn = Button::builder(&calls_btn_panel).with_label(crate::i18n::tr("Show call history")).build();
+	calls_history_btn.set_font(&theme::Fonts::body());
+	calls_page.add(&calls_history_btn, 0, SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 16);
+	calls_history_btn.show(false);
 
 	let calls_details_list = ListBox::builder(&calls_btn_panel).build();
 	calls_details_list.set_name(crate::i18n::tr("Call history"));
@@ -1424,7 +1429,7 @@ pub fn build_conversations_panel(parent: &impl WxWidget) -> ConversationsPanelPa
 		calls_video_btn,
 		calls_msg_btn,
 		calls_fav_btn,
-		calls_details_label,
+		calls_history_btn,
 		calls_details_list,
 		incoming_call_banner,
 		incoming_call_banner_label,

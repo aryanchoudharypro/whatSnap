@@ -207,6 +207,7 @@ pub enum UiCommand {
 	CallsManageFavorites,
 	CallsMessageSelected,
 	CallsToggleFavorite,
+	CallsToggleHistory,
 	CallsDetailActivated(usize),
 	CallsDetailDelete(usize),
 	CallsCopyDetail(usize),

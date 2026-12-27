@@ -1646,9 +1646,6 @@ msgstr ""
 msgid "Call deleted."
 msgstr ""
 
-msgid "Call details for {}"
-msgstr ""
-
 msgid "Call ended"
 msgstr ""
 
@@ -3998,6 +3995,9 @@ msgstr ""
 msgid "Hide Locked Chats"
 msgstr ""
 
+msgid "Hide call history for {}"
+msgstr ""
+
 msgid "Hide device settings"
 msgstr ""
 
@@ -5354,9 +5354,6 @@ msgstr ""
 msgid "No receipt information available."
 msgstr ""
 
-msgid "No recent calls with {}."
-msgstr ""
-
 msgid "No recent stickers."
 msgstr ""
 
@@ -5541,9 +5538,6 @@ msgid "One screen"
 msgstr ""
 
 msgid "Ongoing call"
-msgstr ""
-
-msgid "Ongoing call info"
 msgstr ""
 
 msgid "Ongoing call · 1 participant connected"
@@ -7364,6 +7358,12 @@ msgstr ""
 msgid "Show an icon in the notification area; closing minimizes to it"
 msgstr ""
 
+msgid "Show call history"
+msgstr ""
+
+msgid "Show call history for {} ({})"
+msgstr ""
+
 msgid "Show contact's About (status) in New Chat"
 msgstr ""
 
@@ -8321,7 +8321,7 @@ msgstr ""
 msgid "Type an update"
 msgstr ""
 
-msgid "Type digits or use the keypad below."
+msgid "Type the number, or click the keypad below."
 msgstr ""
 
 msgid "Type {} for {} {}. Example: \"{}\" becomes \"{}\"."

@@ -859,7 +859,14 @@ pub(crate) fn apply_chat_filter(s: &mut AppState, parts: &crate::ui::window::Win
 				} else {
 					crate::calls::call_rows::translate_call_text(&entry.text)
 				};
-				if count > 1 && !grp.ongoing {
+				if s.calls_group_by_contact && !grp.ongoing {
+					let missed = if grp.missed { grp.leading_missed } else { 0 };
+					let time = format_call_log_time(entry.timestamp);
+					(label, subtitle) = grouped_call_texts(&grp.name, count, missed);
+					if !time.is_empty() {
+						label = format!("{label}, {time}");
+					}
+				} else if count > 1 && !grp.ongoing {
 					if grp.missed && grp.leading_missed > 0 && grp.leading_missed < count {
 						let tag = crate::i18n::tr_fmt("{} missed, {} total", &[&grp.leading_missed, &count]);
 						label = format!("{label} ({tag})");
@@ -1533,6 +1540,19 @@ fn group_recent_calls<'a>(
 	groups
 }
 
+/// A person's row in the grouped Calls list, for the screen reader and as drawn
+/// under the name: the calls missed since the last one that got through, or
+/// how many calls there were. `Enter` on it opens the calls themselves.
+fn grouped_call_texts(name: &str, calls: usize, missed: usize) -> (String, String) {
+	use crate::i18n::{tr, tr_fmt};
+	match (missed, calls) {
+		(0, 1) => (tr_fmt("1 call with {}", &[&name]), tr("1 call").to_string()),
+		(0, n) => (tr_fmt("{} calls with {}", &[&n, &name]), tr_fmt("{} calls", &[&n])),
+		(1, _) => (tr_fmt("1 missed call from {}", &[&name]), tr("1 missed call").to_string()),
+		(n, _) => (tr_fmt("{} missed calls from {}", &[&n, &name]), tr_fmt("{} missed calls", &[&n])),
+	}
+}
+
 /// A Calls tab contact row: the name, with the phone number after it unless
 /// the name already is or has it.
 pub(crate) fn call_target_label(name: &str, phone: &str) -> String {
@@ -1631,6 +1651,15 @@ mod tests {
 		assert_eq!(call_target_label("Aryan (919876543210)", "919876543210"), "Aryan (919876543210)");
 		let formatted = call_target_label("Aryan", "919876543210");
 		assert!(formatted.starts_with("Aryan, "));
+	}
+
+	#[test]
+	fn grouped_rows_say_how_many_calls() {
+		let label = |calls, missed| grouped_call_texts("Asha", calls, missed).0;
+		assert_eq!(label(1, 0), "1 call with Asha");
+		assert_eq!(label(5, 0), "5 calls with Asha");
+		assert_eq!(label(1, 1), "1 missed call from Asha");
+		assert_eq!(label(5, 2), "2 missed calls from Asha");
 	}
 
 	#[test]

@@ -2498,6 +2498,10 @@ pub fn bind_input_handlers(
 		let cmd = UiCommand::CallsToggleFavorite;
 		let _ = tx_calls_fav.send(cmd);
 	});
+	let tx_calls_history = ui_tx.clone();
+	parts.conversations_parts.calls_history_btn.on_click(move |_| {
+		let _ = tx_calls_history.send(UiCommand::CallsToggleHistory);
+	});
 	let tx_calls_detail_dbl = ui_tx.clone();
 	parts.conversations_parts.calls_details_list.on_item_double_clicked(move |event| {
 		if let Some(idx) = event.get_selection() {
@@ -2528,6 +2532,12 @@ pub fn bind_input_handlers(
 					&parts_detail_menu_key,
 					idx as usize,
 				);
+				event.skip(false);
+				return;
+			}
+			// Escape closes the history and goes back to the calls.
+			if plain && keys::is_escape(code) {
+				let _ = tx_calls_detail_key.send(UiCommand::CallsToggleHistory);
 				event.skip(false);
 				return;
 			}

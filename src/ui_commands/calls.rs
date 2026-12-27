@@ -2030,6 +2030,66 @@ fn sync_details_list(list: &ListBox, items: &[String]) {
 	}
 }
 
+/// Shows the button for the call history of `history` (whose, and how many
+/// calls), and the history itself only when the user opened it for them.
+fn show_history(s: &mut AppState, parts: &WindowParts, history: Option<(&str, usize)>, name: &str, rows: &[String]) {
+	let cp = &parts.conversations_parts;
+	let open = history.is_some_and(|(jid, _)| s.calls_history_open.as_deref() == Some(jid));
+	if let Some((_, calls)) = history {
+		if !open {
+			s.calls_history_open = None;
+		}
+		let label = if open {
+			crate::i18n::tr_fmt("Hide call history for {}", &[&name])
+		} else {
+			crate::i18n::tr_fmt("Show call history for {} ({})", &[&name, &calls])
+		};
+		if cp.calls_history_btn.get_label() != label {
+			cp.calls_history_btn.set_label(&label);
+		}
+		cp.calls_details_list.set_name(&crate::i18n::tr_fmt("Call history with {} ({})", &[&name, &calls]));
+	}
+	sync_details_list(&cp.calls_details_list, rows);
+	if (!open && cp.calls_details_list.has_focus()) || (history.is_none() && cp.calls_history_btn.has_focus()) {
+		cp.conversations_list.set_focus();
+	}
+	cp.calls_history_btn.show(history.is_some());
+	cp.calls_details_list.show(open);
+}
+
+/// The button above the call history.
+pub(crate) fn toggle_history(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let target = {
+		let s = state.borrow();
+		if s.calls_history_open.is_none() { s.calls_detail_target.clone() } else { None }
+	};
+	match target {
+		Some(jid) => open_history(state, parts, jid),
+		None => {
+			let mut s = state.borrow_mut();
+			s.calls_history_open = None;
+			refresh_calls_details_pane(&mut s, parts);
+		}
+	}
+}
+
+/// Opens the calls with the selected person and goes to the first one, so a
+/// screen reader reads it right away.
+pub(crate) fn open_history(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>, jid: String) {
+	{
+		let mut s = state.borrow_mut();
+		s.calls_history_open = Some(jid);
+		refresh_calls_details_pane(&mut s, parts);
+	}
+	let list = parts.conversations_parts.calls_details_list;
+	if list.is_shown() {
+		if list.get_selection().is_none() && list.get_count() > 0 {
+			list.set_selection(0, true);
+		}
+		list.set_focus();
+	}
+}
+
 pub(crate) fn refresh_calls_details_pane(s: &mut AppState, parts: &WindowParts) {
 	let cp = &parts.conversations_parts;
 	if s.active_tab == 6 {
@@ -2055,8 +2115,7 @@ pub(crate) fn refresh_calls_details_pane(s: &mut AppState, parts: &WindowParts) 
 		cp.calls_video_btn.show(false);
 		cp.calls_msg_btn.show(false);
 		cp.calls_fav_btn.show(false);
-		cp.calls_details_label.show(false);
-		cp.calls_details_list.show(false);
+		show_history(s, parts, None, "", &[]);
 		cp.calls_btn_panel.layout();
 		return;
 	}
@@ -2082,8 +2141,7 @@ pub(crate) fn refresh_calls_details_pane(s: &mut AppState, parts: &WindowParts) 
 		cp.calls_video_btn.show(false);
 		cp.calls_msg_btn.show(false);
 		cp.calls_fav_btn.show(false);
-		cp.calls_details_label.show(false);
-		cp.calls_details_list.show(false);
+		show_history(s, parts, None, "", &[]);
 		cp.calls_btn_panel.layout();
 		return;
 	};
@@ -2192,11 +2250,8 @@ pub(crate) fn refresh_calls_details_pane(s: &mut AppState, parts: &WindowParts) 
 		}
 		s.calls_detail_ids = ids;
 		s.calls_detail_actions = actions;
-		cp.calls_details_label.set_label(crate::i18n::tr("Ongoing call info"));
-		cp.calls_details_label.show(true);
-		cp.calls_details_list.set_name(crate::i18n::tr("Ongoing call info"));
-		sync_details_list(&cp.calls_details_list, &rows);
-		cp.calls_details_list.show(true);
+		let calls = s.call_logs.iter().filter(|e| !target_jid.is_empty() && e.jid == target_jid).count();
+		show_history(s, parts, (calls > 0).then_some((target_jid.as_str(), calls)), &name, &rows);
 		cp.calls_btn_panel.layout();
 		return;
 	}
@@ -2245,14 +2300,10 @@ pub(crate) fn refresh_calls_details_pane(s: &mut AppState, parts: &WindowParts) 
 	cp.calls_fav_btn.set_tooltip(&fav_lbl);
 	cp.calls_fav_btn.show(true);
 
-	let mut rows = Vec::with_capacity(peer_logs.len().max(1));
-	let mut ids = Vec::with_capacity(peer_logs.len().max(1));
-	let mut actions = Vec::with_capacity(peer_logs.len().max(1));
-	if peer_logs.is_empty() {
-		rows.push(crate::i18n::tr_fmt("No recent calls with {}.", &[&peer_name]));
-		ids.push(String::new());
-		actions.push(crate::CallDetailAction::None);
-	} else {
+	let mut rows = Vec::with_capacity(peer_logs.len());
+	let mut ids = Vec::with_capacity(peer_logs.len());
+	let mut actions = Vec::with_capacity(peer_logs.len());
+	if !peer_logs.is_empty() {
 		for entry in &peer_logs {
 			rows.push(format_detail_entry(entry));
 			ids.push(entry.id.clone());
@@ -2342,22 +2393,14 @@ pub(crate) fn refresh_calls_details_pane(s: &mut AppState, parts: &WindowParts) 
 		.and_then(|idx| s.filtered_call_ids.get(idx as usize))
 		.filter(|id| !id.is_empty())
 		.cloned();
-	let details_title = if peer_logs.is_empty() {
-		crate::i18n::tr_fmt("Call details for {}", &[&peer_name])
-	} else {
-		crate::i18n::tr_fmt("Call history with {} ({})", &[&peer_name, &peer_logs.len()])
-	};
-	cp.calls_details_label.set_label(&details_title);
-	cp.calls_details_label.show(true);
-	cp.calls_details_list.set_name(&details_title);
-	sync_details_list(&cp.calls_details_list, &rows);
+	let calls = peer_logs.len();
+	show_history(s, parts, (calls > 0).then_some((row_jid.as_str(), calls)), &peer_name, &rows);
 	if !cp.calls_details_list.has_focus()
 		&& let Some(ref cid) = sel_call_id
 		&& let Some(pos) = s.calls_detail_ids.iter().position(|id| id == cid)
 	{
 		cp.calls_details_list.set_selection(pos as u32, true);
 	}
-	cp.calls_details_list.show(true);
 	cp.calls_btn_panel.layout();
 }
 

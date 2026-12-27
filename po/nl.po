@@ -11205,3 +11205,15 @@ msgstr ""
 
 msgid "{}: no chats."
 msgstr ""
+
+msgid "Hide call history for {}"
+msgstr ""
+
+msgid "Show call history"
+msgstr ""
+
+msgid "Show call history for {} ({})"
+msgstr ""
+
+msgid "Type the number, or click the keypad below."
+msgstr ""

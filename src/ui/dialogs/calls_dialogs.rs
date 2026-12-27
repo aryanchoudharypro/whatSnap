@@ -279,6 +279,26 @@ pub(crate) fn show_new_call_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Win
 	}
 }
 
+/// Puts `text` at the end of the number, with the focus there for the rest.
+fn add_to_number(field: TextCtrl, text: &str) {
+	field.set_value(&(field.get_value() + text));
+	field.set_focus();
+	field.set_insertion_point_end();
+}
+
+/// The character of a phone number that a key types, on either side of the
+/// keyboard.
+fn typed_digit(code: Option<i32>) -> Option<char> {
+	let code = code?;
+	if (WXK_NUMPAD0..=WXK_NUMPAD9).contains(&code) {
+		return char::from_digit((code - WXK_NUMPAD0) as u32, 10);
+	}
+	match code {
+		WXK_NUMPAD_ADD => Some('+'),
+		_ => u8::try_from(code).ok().map(char::from).filter(|c| c.is_ascii_digit() || *c == '+'),
+	}
+}
+
 pub(crate) fn show_dialer_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
 	let dialog = Dialog::builder(&parts.frame, crate::i18n::tr("Call a number"))
 		.with_size(390, 500)
@@ -300,7 +320,7 @@ pub(crate) fn show_dialer_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 	dialog_look::add_field(&sizer, &phone_field, Field::Box, 0);
 
 	let match_label =
-		StaticText::builder(&panel).with_label(crate::i18n::tr("Type digits or use the keypad below.")).build();
+		StaticText::builder(&panel).with_label(crate::i18n::tr("Type the number, or click the keypad below.")).build();
 	theme::style_muted_label(&match_label);
 	sizer.add(&match_label, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 8);
 
@@ -314,7 +334,7 @@ pub(crate) fn show_dialer_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 	theme::style_muted_label(&status_announcer);
 	sizer.add(&status_announcer, 0, SizerFlag::Expand | SizerFlag::Left | SizerFlag::Right | SizerFlag::Top, 6);
 
-	// The keypad, for the mouse
+	// The keypad, for the mouse: Tab passes it, since digits can be typed.
 	let keypad_grid = BoxSizer::builder(Orientation::Vertical).build();
 	let key_rows: &[&[(&str, &str)]] = &[
 		&[("1", "1"), ("2", "2"), ("3", "3")],
@@ -327,13 +347,8 @@ pub(crate) fn show_dialer_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 		for &(caption, ch) in *row {
 			let btn = Button::builder(&panel).with_label(caption).build();
 			btn.set_font(&theme::Fonts::body_strong());
-			let ch = ch.to_string();
-			btn.on_click(move |_| {
-				let mut v = phone_field.get_value();
-				v.push_str(&ch);
-				phone_field.set_value(&v);
-				phone_field.set_insertion_point_end();
-			});
+			btn.disable_focus_from_keyboard();
+			btn.on_click(move |_| add_to_number(phone_field, ch));
 			row_sizer.add(&btn, 1, SizerFlag::Right | SizerFlag::Bottom, 6);
 		}
 		keypad_grid.add_sizer(&row_sizer, 0, SizerFlag::Expand, 0);
@@ -359,6 +374,22 @@ pub(crate) fn show_dialer_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 	dialog.set_sizer(outer, true);
 	dialog.center();
 	crate::ui::keys::escape_cancels_anywhere(dialog);
+	// A digit typed on a button goes to the number too.
+	dialog.bind_internal(EventType::CHAR_HOOK, move |event| {
+		let data = WindowEventData::new(event);
+		let typed = match &data {
+			WindowEventData::Keyboard(key)
+				if !phone_field.has_focus() && !key.control_down() && !key.alt_down() && !key.shift_down() =>
+			{
+				typed_digit(key.get_key_code())
+			}
+			_ => None,
+		};
+		if let Some(typed) = typed {
+			add_to_number(phone_field, typed.encode_utf8(&mut [0; 4]));
+		}
+		data.skip(typed.is_none());
+	});
 
 	let resolved_jid: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
 
@@ -370,7 +401,7 @@ pub(crate) fn show_dialer_dialog(state: &Rc<RefCell<AppState>>, parts: &Rc<Windo
 			let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
 			if digits.is_empty() {
 				*resolved_jid.borrow_mut() = None;
-				match_label.set_label(crate::i18n::tr("Type digits or use the keypad below."));
+				match_label.set_label(crate::i18n::tr("Type the number, or click the keypad below."));
 				return;
 			}
 			let s = state.borrow();
@@ -785,5 +816,18 @@ pub(crate) fn show_manage_favorites_dialog(state: &Rc<RefCell<AppState>>, parts:
 			parts.conversations_parts.messages_announcer,
 			crate::i18n::tr("Saving favorites..."),
 		);
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn digits_of_both_keypads_type_a_number() {
+		let typed = |code: i32| typed_digit(Some(code));
+		assert_eq!(typed('7' as i32), Some('7'));
+		assert_eq!((typed(WXK_NUMPAD0), typed(WXK_NUMPAD9), typed(WXK_NUMPAD_ADD)), (Some('0'), Some('9'), Some('+')));
+		assert_eq!((typed('A' as i32), typed(WXK_TAB), typed(WXK_RETURN), typed_digit(None)), (None, None, None, None));
 	}
 }

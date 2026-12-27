@@ -418,6 +418,15 @@ pub(crate) fn open_conversation(state: &Rc<RefCell<AppState>>, parts: &Rc<Window
 				crate::ui_commands::calls::join_group_call(state, parts, Some(call_id.to_string()));
 				return;
 			}
+			// A grouped row is a person's calls, not one call.
+			let grouped = {
+				let s = state.borrow();
+				s.calls_group_by_contact && s.filtered_call_ids.get(idx).is_some_and(|id| !id.is_empty())
+			};
+			if grouped {
+				crate::ui_commands::calls::open_history(state, parts, jid);
+				return;
+			}
 			let is_video = {
 				let s = state.borrow();
 				s.filtered_call_ids
