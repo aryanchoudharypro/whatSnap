@@ -137,6 +137,9 @@ msgstr ""
 msgid "&Add to contacts"
 msgstr ""
 
+msgid "&Add to contacts..."
+msgstr ""
+
 msgid "&Archive Chat"
 msgstr ""
 
@@ -203,7 +206,13 @@ msgstr ""
 msgid "&Copy Number"
 msgstr ""
 
+msgid "&Copy and join call link"
+msgstr ""
+
 msgid "&Copy text\tCtrl+C"
+msgstr ""
+
+msgid "&Copy to clipboard"
 msgstr ""
 
 msgid "&Create Call Link..."
@@ -224,7 +233,13 @@ msgstr ""
 msgid "&Delete chat..."
 msgstr ""
 
+msgid "&Delete this call\tDel"
+msgstr ""
+
 msgid "&Delete..."
+msgstr ""
+
+msgid "&Dial a Number..."
 msgstr ""
 
 msgid "&Disappearing messages..."
@@ -275,6 +290,9 @@ msgstr ""
 msgid "&Go to message"
 msgstr ""
 
+msgid "&Group Calls by Contact"
+msgstr ""
+
 msgid "&Group info"
 msgstr ""
 
@@ -303,6 +321,12 @@ msgid "&Join Call Link..."
 msgstr ""
 
 msgid "&Join call"
+msgstr ""
+
+msgid "&Join call link..."
+msgstr ""
+
+msgid "&Join ongoing call"
 msgstr ""
 
 msgid "&Keep in chat"
@@ -365,6 +389,9 @@ msgstr ""
 msgid "&Mute {}'s status updates"
 msgstr ""
 
+msgid "&New Call..."
+msgstr ""
+
 msgid "&New Chat"
 msgstr ""
 
@@ -390,6 +417,9 @@ msgid "&Open chat with {}"
 msgstr ""
 
 msgid "&Open whatSnap"
+msgstr ""
+
+msgid "&Participant actions..."
 msgstr ""
 
 msgid "&Paste"
@@ -485,6 +515,9 @@ msgstr ""
 msgid "&Search emoji:"
 msgstr ""
 
+msgid "&Select calls"
+msgstr ""
+
 msgid "&Select messages"
 msgstr ""
 
@@ -572,6 +605,12 @@ msgstr ""
 msgid "&Video call"
 msgstr ""
 
+msgid "&Video call again"
+msgstr ""
+
+msgid "&Video call {}"
+msgstr ""
+
 msgid "&View"
 msgstr ""
 
@@ -597,6 +636,9 @@ msgid "&Viewed by: no one yet"
 msgstr ""
 
 msgid "&Voice Call"
+msgstr ""
+
+msgid "&Voice call again"
 msgstr ""
 
 msgid "&Volume"
@@ -746,6 +788,9 @@ msgstr ""
 msgid "1 contact found."
 msgstr ""
 
+msgid "1 contact selected"
+msgstr ""
+
 msgid "1 contact selected."
 msgstr ""
 
@@ -786,6 +831,9 @@ msgid "1 person voted"
 msgstr ""
 
 msgid "1 reaction"
+msgstr ""
+
+msgid "1 selected"
 msgstr ""
 
 msgid "1 sticker."
@@ -974,6 +1022,9 @@ msgstr ""
 msgid "Add Existing Group"
 msgstr ""
 
+msgid "Add Favorite"
+msgstr ""
+
 msgid "Add Participant"
 msgstr ""
 
@@ -1007,7 +1058,13 @@ msgstr ""
 msgid "Add to &favorite stickers"
 msgstr ""
 
+msgid "Add to c&ontacts..."
+msgstr ""
+
 msgid "Add to fa&vorites"
+msgstr ""
+
+msgid "Add to favorites"
 msgstr ""
 
 msgid "Add to group"
@@ -1026,6 +1083,18 @@ msgid "Add which group to the community?"
 msgstr ""
 
 msgid "Add {} to \"{}\" group?"
+msgstr ""
+
+msgid "Add {} to contacts — press Enter to save"
+msgstr ""
+
+msgid "Add {} to favorites"
+msgstr ""
+
+msgid "Add, remove, or reorder favorite contacts"
+msgstr ""
+
+msgid "Add..."
 msgstr ""
 
 msgid "Added to favorite stickers."
@@ -1101,6 +1170,9 @@ msgid "All (recommended)"
 msgstr ""
 
 msgid "All ({})"
+msgstr ""
+
+msgid "All calls selected. {} total."
 msgstr ""
 
 msgid "All contacts"
@@ -1547,7 +1619,13 @@ msgstr ""
 msgid "Call Waiting"
 msgstr ""
 
+msgid "Call a number"
+msgstr ""
+
 msgid "Call back"
+msgstr ""
+
+msgid "Call back {}"
 msgstr ""
 
 msgid "Call cancelled with"
@@ -1566,6 +1644,9 @@ msgid "Call declined."
 msgstr ""
 
 msgid "Call deleted."
+msgstr ""
+
+msgid "Call details for {}"
 msgstr ""
 
 msgid "Call ended"
@@ -1589,10 +1670,28 @@ msgstr ""
 msgid "Call ended. Connection lost."
 msgstr ""
 
+msgid "Call history"
+msgstr ""
+
+msgid "Call history with {} ({})"
+msgstr ""
+
+msgid "Call in progress"
+msgstr ""
+
 msgid "Call info"
 msgstr ""
 
+msgid "Call link copied."
+msgstr ""
+
 msgid "Call link:"
+msgstr ""
+
+msgid "Call link: {}"
+msgstr ""
+
+msgid "Call links, favorites, select calls and clear call log"
 msgstr ""
 
 msgid "Call log cleared."
@@ -1644,6 +1743,9 @@ msgid "Calls aren't available yet."
 msgstr ""
 
 msgid "Calls from {} silenced until this call ends."
+msgstr ""
+
+msgid "Calls grouped by contact."
 msgstr ""
 
 msgid "Cambodia"
@@ -1700,6 +1802,9 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+msgid "Cancel &selection"
+msgstr ""
+
 msgid "Cancel download ({}%)"
 msgstr ""
 
@@ -1710,6 +1815,9 @@ msgid "Cancel invite"
 msgstr ""
 
 msgid "Cancel invite..."
+msgstr ""
+
+msgid "Cancel selection"
 msgstr ""
 
 msgid "Cancel the invite for {} to be an admin of this channel?"
@@ -1916,10 +2024,16 @@ msgstr ""
 msgid "Chats in {}: none yet"
 msgstr ""
 
+msgid "Chats — {}"
+msgstr ""
+
 msgid "Check for U&pdates..."
 msgstr ""
 
 msgid "Check for updates when whatSnap starts"
+msgstr ""
+
+msgid "Check number on WhatsApp"
 msgstr ""
 
 msgid "Check spelling in the message box (F7 goes to the next mistake)"
@@ -1932,6 +2046,9 @@ msgid "Checked contacts won't be able to see it"
 msgstr ""
 
 msgid "Checked contacts won't see your status updates"
+msgstr ""
+
+msgid "Checking WhatsApp..."
 msgstr ""
 
 msgid "Checking for updates..."
@@ -1998,6 +2115,9 @@ msgid "Choose Theme"
 msgstr ""
 
 msgid "Choose Who Can See My Status Updates..."
+msgstr ""
+
+msgid "Choose a contact or group to add:"
 msgstr ""
 
 msgid "Choose a date and a time for the message."
@@ -2112,6 +2232,9 @@ msgid "Clear Media Cache ({})..."
 msgstr ""
 
 msgid "Clear Media Cache..."
+msgstr ""
+
+msgid "Clear all"
 msgstr ""
 
 msgid "Clear call log?"
@@ -2252,6 +2375,9 @@ msgstr ""
 msgid "Contacts"
 msgstr ""
 
+msgid "Contacts and groups"
+msgstr ""
+
 msgid "Continue"
 msgstr ""
 
@@ -2262,6 +2388,9 @@ msgid "Conversation data loaded for {}"
 msgstr ""
 
 msgid "Cook Islands"
+msgstr ""
+
+msgid "Cop&y row\tCtrl+C"
 msgstr ""
 
 msgid "Copied file to clipboard."
@@ -2280,6 +2409,9 @@ msgid "Copied {} files to clipboard."
 msgstr ""
 
 msgid "Copied {} to clipboard."
+msgstr ""
+
+msgid "Copied."
 msgstr ""
 
 msgid "Copied: {}"
@@ -2321,10 +2453,19 @@ msgstr ""
 msgid "Copy message text to clipboard"
 msgstr ""
 
+msgid "Copy phone &number"
+msgstr ""
+
 msgid "Copy phone number to clipboard"
 msgstr ""
 
 msgid "Copy text"
+msgstr ""
+
+msgid "Copy this contact's phone number to the clipboard"
+msgstr ""
+
+msgid "Copy to clipboard"
 msgstr ""
 
 msgid "Costa Rica"
@@ -2432,6 +2573,9 @@ msgstr ""
 msgid "Couldn't check this username. Try again."
 msgstr ""
 
+msgid "Couldn't clear the chats of the account used before, so the login was stopped: {}"
+msgstr ""
+
 msgid "Couldn't complete the secure connection to WhatsApp."
 msgstr ""
 
@@ -2439,6 +2583,9 @@ msgid "Couldn't connect to WhatsApp."
 msgstr ""
 
 msgid "Couldn't connect. Please try again later."
+msgstr ""
+
+msgid "Couldn't copy link."
 msgstr ""
 
 msgid "Couldn't copy the code."
@@ -2597,6 +2744,9 @@ msgstr ""
 msgid "Couldn't play the sticker's sound."
 msgstr ""
 
+msgid "Couldn't reach the transcription server: {}"
+msgstr ""
+
 msgid "Couldn't react to the status: {}"
 msgstr ""
 
@@ -2604,6 +2754,9 @@ msgid "Couldn't react: {}"
 msgstr ""
 
 msgid "Couldn't read the group's settings: {}"
+msgstr ""
+
+msgid "Couldn't read the voice message: {}"
 msgstr ""
 
 msgid "Couldn't receive video from"
@@ -2666,6 +2819,9 @@ msgstr ""
 msgid "Couldn't start the camera: {}"
 msgstr ""
 
+msgid "Couldn't start the voice chat: {}"
+msgstr ""
+
 msgid "Couldn't transcribe the voice message: {}"
 msgstr ""
 
@@ -2702,6 +2858,9 @@ msgstr ""
 msgid "Create"
 msgstr ""
 
+msgid "Create &call link..."
+msgstr ""
+
 msgid "Create Call Link"
 msgstr ""
 
@@ -2718,9 +2877,6 @@ msgid "Create a username for phone number privacy. People who don't have your nu
 msgstr ""
 
 msgid "Create an event people can answer"
-msgstr ""
-
-msgid "Create call link"
 msgstr ""
 
 msgid "Create channel"
@@ -2858,10 +3014,16 @@ msgstr ""
 msgid "Delete @{}? People who don't have your phone number saved won't be able to find you by it, and your username key will be removed too. Someone else may take this username."
 msgstr ""
 
+msgid "Delete Calls"
+msgstr ""
+
 msgid "Delete Contact"
 msgstr ""
 
 msgid "Delete List"
+msgstr ""
+
+msgid "Delete Selected Calls"
 msgstr ""
 
 msgid "Delete Status"
@@ -2873,10 +3035,22 @@ msgstr ""
 msgid "Delete Username..."
 msgstr ""
 
+msgid "Delete all"
+msgstr ""
+
 msgid "Delete all messages in the chat with {}? The chat itself will stay in your list."
 msgstr ""
 
 msgid "Delete all messages in this chat"
+msgstr ""
+
+msgid "Delete all selected call entries (Delete)"
+msgstr ""
+
+msgid "Delete all {} calls in this group? To delete just one call, press Tab to open Call history."
+msgstr ""
+
+msgid "Delete all {} calls with {}? To delete just one call, press Tab to open Call history."
 msgstr ""
 
 msgid "Delete channel"
@@ -2918,6 +3092,12 @@ msgstr ""
 msgid "Delete scheduled message?"
 msgstr ""
 
+msgid "Delete selected"
+msgstr ""
+
+msgid "Delete selected calls"
+msgstr ""
+
 msgid "Delete the channel for everyone"
 msgstr ""
 
@@ -2954,6 +3134,9 @@ msgstr ""
 msgid "Delete {} from your contacts? They'll be removed from your phone's contacts too."
 msgstr ""
 
+msgid "Delete {} selected calls from your call log?"
+msgstr ""
+
 msgid "Deleting channel..."
 msgstr ""
 
@@ -2987,7 +3170,13 @@ msgstr ""
 msgid "Device settings"
 msgstr ""
 
+msgid "Dial a number..."
+msgstr ""
+
 msgid "Did not send, {}: {}"
+msgstr ""
+
+msgid "Didn't join ({})"
 msgstr ""
 
 msgid "Disappearing Messages"
@@ -3251,6 +3440,15 @@ msgstr ""
 msgid "Enter @{}'s username key:"
 msgstr ""
 
+msgid "Enter a phone number first."
+msgstr ""
+
+msgid "Enter a phone number to check on WhatsApp, call, or message"
+msgstr ""
+
+msgid "Enter a valid phone number first."
+msgstr ""
+
 msgid "Enter is send: the Enter key sends your message"
 msgstr ""
 
@@ -3296,6 +3494,12 @@ msgstr ""
 msgid "Events can't be posted in channels."
 msgstr ""
 
+msgid "Every call by time. Press to group calls by contact"
+msgstr ""
+
+msgid "Every call listed by time."
+msgstr ""
+
 msgid "Everyone"
 msgstr ""
 
@@ -3303,6 +3507,9 @@ msgid "Everyone (@all)"
 msgstr ""
 
 msgid "Exit"
+msgstr ""
+
+msgid "Exit call selection mode (Escape)"
 msgstr ""
 
 msgid "Exit fullscreen"
@@ -3413,7 +3620,22 @@ msgstr ""
 msgid "Faroe Islands"
 msgstr ""
 
+msgid "Favorite"
+msgstr ""
+
+msgid "Favorite contacts"
+msgstr ""
+
+msgid "Favorite contacts and groups appear at the top of Calls and Chats."
+msgstr ""
+
+msgid "Favorited"
+msgstr ""
+
 msgid "Favorites"
+msgstr ""
+
+msgid "Favorites updated."
 msgstr ""
 
 msgid "February"
@@ -3434,13 +3656,22 @@ msgstr ""
 msgid "Files attached"
 msgstr ""
 
+msgid "Filter calls"
+msgstr ""
+
 msgid "Filter calls by contact name"
 msgstr ""
 
 msgid "Filter channels by name"
 msgstr ""
 
+msgid "Filter chats"
+msgstr ""
+
 msgid "Filter status updates by contact name"
+msgstr ""
+
+msgid "Filter:"
 msgstr ""
 
 msgid "Filters"
@@ -3575,6 +3806,12 @@ msgstr ""
 msgid "Going on now"
 msgstr ""
 
+msgid "Going on now · 1 person"
+msgstr ""
+
+msgid "Going on now · {} people"
+msgstr ""
+
 msgid "Going to {}."
 msgstr ""
 
@@ -3608,7 +3845,13 @@ msgstr ""
 msgid "Group added to the community."
 msgstr ""
 
+msgid "Group call"
+msgstr ""
+
 msgid "Group call ringtone"
+msgstr ""
+
+msgid "Group calls by contact"
 msgstr ""
 
 msgid "Group created"
@@ -3686,10 +3929,19 @@ msgstr ""
 msgid "Group:"
 msgstr ""
 
+msgid "Grouped"
+msgstr ""
+
+msgid "Grouped by contact. Press to list every call by time"
+msgstr ""
+
 msgid "Groups"
 msgstr ""
 
 msgid "Groups & Calls"
+msgstr ""
+
+msgid "Groups can't be mixed with individual contacts. Uncheck existing selections first."
 msgstr ""
 
 msgid "Groups in Common"
@@ -3819,6 +4071,9 @@ msgid "In group call with"
 msgstr ""
 
 msgid "In group call. No one else is here yet."
+msgstr ""
+
+msgid "In progress"
 msgstr ""
 
 msgid "In {}"
@@ -3977,6 +4232,9 @@ msgstr ""
 msgid "Jersey"
 msgstr ""
 
+msgid "Join"
+msgstr ""
+
 msgid "Join Call Link"
 msgstr ""
 
@@ -3986,13 +4244,13 @@ msgstr ""
 msgid "Join Requests"
 msgstr ""
 
+msgid "Join a call from a link"
+msgstr ""
+
 msgid "Join a call from a link someone shared"
 msgstr ""
 
 msgid "Join call"
-msgstr ""
-
-msgid "Join call link"
 msgstr ""
 
 msgid "Join group"
@@ -4004,10 +4262,19 @@ msgstr ""
 msgid "Join requests..."
 msgstr ""
 
+msgid "Join this call link now? (The link was copied to your clipboard.)"
+msgstr ""
+
 msgid "Join this group call"
 msgstr ""
 
 msgid "Join voice chat"
+msgstr ""
+
+msgid "Join {}"
+msgstr ""
+
+msgid "Joined ({})"
 msgstr ""
 
 msgid "Joined your call link"
@@ -4349,6 +4616,9 @@ msgstr ""
 msgid "Make a link anyone can use to join a call"
 msgstr ""
 
+msgid "Make a shareable call link"
+msgstr ""
+
 msgid "Make admin"
 msgstr ""
 
@@ -4403,6 +4673,9 @@ msgstr ""
 msgid "Manage &Lists..."
 msgstr ""
 
+msgid "Manage &favorites..."
+msgstr ""
+
 msgid "Manage Blocked Contacts (1 blocked)..."
 msgstr ""
 
@@ -4413,6 +4686,9 @@ msgid "Manage Blocked Contacts ({} blocked)..."
 msgstr ""
 
 msgid "Manage Blocked Contacts..."
+msgstr ""
+
+msgid "Manage Favorites"
 msgstr ""
 
 msgid "Manage Lists"
@@ -4604,6 +4880,9 @@ msgstr ""
 msgid "Message yourself"
 msgstr ""
 
+msgid "Message {}"
+msgstr ""
+
 msgid "Messages"
 msgstr ""
 
@@ -4703,10 +4982,16 @@ msgstr ""
 msgid "Montserrat"
 msgstr ""
 
+msgid "More call options"
+msgstr ""
+
 msgid "More channels"
 msgstr ""
 
 msgid "More options"
+msgstr ""
+
+msgid "More..."
 msgstr ""
 
 msgid "Morocco"
@@ -4716,6 +5001,12 @@ msgid "Move &up"
 msgstr ""
 
 msgid "Move do&wn"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "Move up"
 msgstr ""
 
 msgid "Moved"
@@ -4728,6 +5019,12 @@ msgid "Moved before"
 msgstr ""
 
 msgid "Moved between"
+msgstr ""
+
+msgid "Moved {} down"
+msgstr ""
+
+msgid "Moved {} up"
 msgstr ""
 
 msgid "Mozambique"
@@ -4847,6 +5144,9 @@ msgstr ""
 msgid "New Caledonia"
 msgstr ""
 
+msgid "New Call"
+msgstr ""
+
 msgid "New Chat"
 msgstr ""
 
@@ -4872,6 +5172,12 @@ msgid "New Zealand"
 msgstr ""
 
 msgid "New account"
+msgstr ""
+
+msgid "New call"
+msgstr ""
+
+msgid "New call link..."
 msgstr ""
 
 msgid "New message"
@@ -4997,6 +5303,15 @@ msgstr ""
 msgid "No locked chats found"
 msgstr ""
 
+msgid "No matching calls found"
+msgstr ""
+
+msgid "No matching contact or phone number to call."
+msgstr ""
+
+msgid "No matching contacts or groups"
+msgstr ""
+
 msgid "No message sound while Windows Do Not Disturb, a full-screen game or a presentation is on"
 msgstr ""
 
@@ -5010,6 +5325,9 @@ msgid "No messages have been reported to the admins."
 msgstr ""
 
 msgid "No more channels."
+msgstr ""
+
+msgid "No more contacts to add."
 msgstr ""
 
 msgid "No one else is here yet."
@@ -5034,6 +5352,9 @@ msgid "No reactions yet."
 msgstr ""
 
 msgid "No receipt information available."
+msgstr ""
+
+msgid "No recent calls with {}."
 msgstr ""
 
 msgid "No recent stickers."
@@ -5075,6 +5396,9 @@ msgstr ""
 msgid "No text to copy."
 msgstr ""
 
+msgid "No transcription server is set. Enter one in Settings, Chats."
+msgstr ""
+
 msgid "No unread chats"
 msgstr ""
 
@@ -5097,6 +5421,9 @@ msgid "Nobody"
 msgstr ""
 
 msgid "None"
+msgstr ""
+
+msgid "None selected"
 msgstr ""
 
 msgid "Norfolk Island"
@@ -5183,6 +5510,9 @@ msgstr ""
 msgid "Number"
 msgstr ""
 
+msgid "Number: {}"
+msgstr ""
+
 msgid "OK"
 msgstr ""
 
@@ -5204,7 +5534,25 @@ msgstr ""
 msgid "On"
 msgstr ""
 
+msgid "On WhatsApp: {}"
+msgstr ""
+
 msgid "One screen"
+msgstr ""
+
+msgid "Ongoing call"
+msgstr ""
+
+msgid "Ongoing call info"
+msgstr ""
+
+msgid "Ongoing call · 1 participant connected"
+msgstr ""
+
+msgid "Ongoing call · {} participants connected"
+msgstr ""
+
+msgid "Ongoing call — press Join to enter"
 msgstr ""
 
 msgid "Only admins can add members"
@@ -5220,6 +5568,12 @@ msgid "Only admins can send messages to this group"
 msgstr ""
 
 msgid "Only admins can send messages to this group."
+msgstr ""
+
+msgid "Only call history rows can be deleted here."
+msgstr ""
+
+msgid "Only call history rows can be selected here."
 msgstr ""
 
 msgid "Only checked contacts will see your status updates"
@@ -5271,6 +5625,9 @@ msgid "Open call window"
 msgstr ""
 
 msgid "Open channel"
+msgstr ""
+
+msgid "Open chat"
 msgstr ""
 
 msgid "Open chat with {}?"
@@ -5501,7 +5858,16 @@ msgstr ""
 msgid "Phone could not re-upload the media"
 msgstr ""
 
+msgid "Phone number"
+msgstr ""
+
 msgid "Phone number must have at least 7 digits."
+msgstr ""
+
+msgid "Phone number {} copied."
+msgstr ""
+
+msgid "Phone: {} — press Enter or Ctrl+C to copy"
 msgstr ""
 
 msgid "Photo"
@@ -5547,6 +5913,9 @@ msgid "Pin Message"
 msgstr ""
 
 msgid "Pin or unpin chat"
+msgstr ""
+
+msgid "Pin or unpin this contact in Favorites"
 msgstr ""
 
 msgid "Pin or unpin this post at the top of the channel"
@@ -5727,6 +6096,9 @@ msgid "Press Enter to type their username key"
 msgstr ""
 
 msgid "Press Record and speak. A voice status can be up to 30 seconds."
+msgstr ""
+
+msgid "Press Space on a call row to select or unselect it, Delete to remove selected calls, or Escape to cancel."
 msgstr ""
 
 msgid "Preview"
@@ -5960,12 +6332,6 @@ msgstr ""
 msgid "Recent"
 msgstr ""
 
-msgid "Recent Calls"
-msgstr ""
-
-msgid "Recent calls"
-msgstr ""
-
 msgid "Recent message history was shared with {}"
 msgstr ""
 
@@ -6068,6 +6434,9 @@ msgstr ""
 msgid "Remove my reaction ({})"
 msgstr ""
 
+msgid "Remove only this call entry from your call history"
+msgstr ""
+
 msgid "Remove quote"
 msgstr ""
 
@@ -6090,6 +6459,9 @@ msgid "Remove {} as an admin of this channel?"
 msgstr ""
 
 msgid "Remove {} from \"{}\" group?"
+msgstr ""
+
+msgid "Remove {} from favorites"
 msgstr ""
 
 msgid "Remove {} from the community? It stays a group of its own, and its members leave the community."
@@ -6299,6 +6671,12 @@ msgstr ""
 msgid "Retrying send..."
 msgstr ""
 
+msgid "Return"
+msgstr ""
+
+msgid "Return to call"
+msgstr ""
+
 msgid "Ring"
 msgstr ""
 
@@ -6318,6 +6696,9 @@ msgid "Ringtone"
 msgstr ""
 
 msgid "Romania"
+msgstr ""
+
+msgid "Run this action"
 msgstr ""
 
 msgid "Russia"
@@ -6398,6 +6779,9 @@ msgstr ""
 msgid "Save this member as a contact"
 msgstr ""
 
+msgid "Save this phone number as a contact"
+msgstr ""
+
 msgid "Save voice message to device"
 msgstr ""
 
@@ -6405,6 +6789,9 @@ msgid "Saved {} to {}."
 msgstr ""
 
 msgid "Saved {} {} to folder."
+msgstr ""
+
+msgid "Saving favorites..."
 msgstr ""
 
 msgid "Saving who sees your status..."
@@ -6527,6 +6914,9 @@ msgstr ""
 msgid "Search contacts"
 msgstr ""
 
+msgid "Search contacts or groups"
+msgstr ""
+
 msgid "Search conversation"
 msgstr ""
 
@@ -6561,6 +6951,9 @@ msgid "Search name, number or @username"
 msgstr ""
 
 msgid "Search name, number or username"
+msgstr ""
+
+msgid "Search or enter phone number to place call"
 msgstr ""
 
 msgid "Search or start a new chat"
@@ -6647,6 +7040,15 @@ msgstr ""
 msgid "Select all"
 msgstr ""
 
+msgid "Select all visible calls"
+msgstr ""
+
+msgid "Select calls ({} selected)"
+msgstr ""
+
+msgid "Select calls mode on. Press Space on a call row to select or unselect it."
+msgstr ""
+
 msgid "Select contacts"
 msgstr ""
 
@@ -6662,7 +7064,22 @@ msgstr ""
 msgid "Select messages"
 msgstr ""
 
+msgid "Select multiple call history rows"
+msgstr ""
+
+msgid "Select multiple call history rows to delete them together"
+msgstr ""
+
 msgid "Select multiple messages to copy, forward, or delete"
+msgstr ""
+
+msgid "Select one or more calls first."
+msgstr ""
+
+msgid "Select one or more contacts first."
+msgstr ""
+
+msgid "Select or unselect all visible call rows"
 msgstr ""
 
 msgid "Select someone in the call first."
@@ -6677,7 +7094,19 @@ msgstr ""
 msgid "Select the next misspelled word in the message box and offer its fixes"
 msgstr ""
 
+msgid "Selected"
+msgstr ""
+
 msgid "Selected &file:"
+msgstr ""
+
+msgid "Selected. {} selected."
+msgstr ""
+
+msgid "Selection cancelled."
+msgstr ""
+
+msgid "Selection cleared."
 msgstr ""
 
 msgid "Selection mode off."
@@ -7148,6 +7577,12 @@ msgstr ""
 msgid "Start Recording"
 msgstr ""
 
+msgid "Start a 1-on-1 or group call"
+msgstr ""
+
+msgid "Start a 1-on-1 or multi-contact group call"
+msgstr ""
+
 msgid "Start a call with this message's sender"
 msgstr ""
 
@@ -7172,7 +7607,13 @@ msgstr ""
 msgid "Start whatSnap when Windows starts"
 msgstr ""
 
+msgid "Started by {}"
+msgstr ""
+
 msgid "Starting group call in {}"
+msgstr ""
+
+msgid "Starting group call with {}"
 msgstr ""
 
 msgid "Starting voice chat..."
@@ -7352,6 +7793,9 @@ msgstr ""
 msgid "Switch Account"
 msgstr ""
 
+msgid "Switch between one row per contact and chronological call entries"
+msgstr ""
+
 msgid "Switch between, add and remove WhatsApp accounts"
 msgstr ""
 
@@ -7505,13 +7949,37 @@ msgstr ""
 msgid "The question is too long. Polls allow up to 255 characters."
 msgstr ""
 
+msgid "The request is too large. Try sending less text or fewer items at once."
+msgstr ""
+
 msgid "The selected file could not be restored:\n{}"
 msgstr ""
 
 msgid "The time has to be at least {} minutes from now and no more than {} days ahead."
 msgstr ""
 
+msgid "The transcription server address isn't valid: {}"
+msgstr ""
+
 msgid "The transcription server address must start with https:// or http://."
+msgstr ""
+
+msgid "The transcription server refused the API key {}"
+msgstr ""
+
+msgid "The transcription server returned HTTP error {}"
+msgstr ""
+
+msgid "The transcription server returned an error {}"
+msgstr ""
+
+msgid "The transcription server took too long to answer."
+msgstr ""
+
+msgid "The transcription server's answer had no transcript in it."
+msgstr ""
+
+msgid "The transcription service found no speech in this voice message."
 msgstr ""
 
 msgid "The video couldn't be decoded. The file may be damaged."
@@ -7658,6 +8126,9 @@ msgstr ""
 msgid "This phone number is already linked in whatSnap as {}, so the new link is being removed."
 msgstr ""
 
+msgid "This phone number isn't on WhatsApp."
+msgstr ""
+
 msgid "This photo couldn't be shown."
 msgstr ""
 
@@ -7703,6 +8174,9 @@ msgstr ""
 msgid "Time Format"
 msgstr ""
 
+msgid "Timeline"
+msgstr ""
+
 msgid "Timeout waiting for phone to re-upload media"
 msgstr ""
 
@@ -7722,6 +8196,9 @@ msgid "Today, {}"
 msgstr ""
 
 msgid "Toggle &Mute"
+msgstr ""
+
+msgid "Toggle between grouped by contact and chronological call list"
 msgstr ""
 
 msgid "Togo"
@@ -7842,6 +8319,9 @@ msgid "Type a reply first."
 msgstr ""
 
 msgid "Type an update"
+msgstr ""
+
+msgid "Type digits or use the keypad below."
 msgstr ""
 
 msgid "Type {} for {} {}. Example: \"{}\" becomes \"{}\"."
@@ -7988,6 +8468,9 @@ msgstr ""
 msgid "Unsaved Changes"
 msgstr ""
 
+msgid "Unselected. {} selected."
+msgstr ""
+
 msgid "Unstar &all..."
 msgstr ""
 
@@ -8031,6 +8514,9 @@ msgid "Uploading"
 msgstr ""
 
 msgid "Uruguay"
+msgstr ""
+
+msgid "Use C&hronological Call List"
 msgstr ""
 
 msgid "Use between {} characters for your username."
@@ -8190,6 +8676,9 @@ msgid "View once messages can't be forwarded."
 msgstr ""
 
 msgid "View once voice message sent."
+msgstr ""
+
+msgid "View once voice messages can't be transcribed."
 msgstr ""
 
 msgid "View reactions"
@@ -8556,6 +9045,9 @@ msgid "You can only mention {} contacts or groups at once. {} not selected."
 msgstr ""
 
 msgid "You can only send to {} chats at once. {} not selected."
+msgstr ""
+
+msgid "You can select at most 31 participants."
 msgstr ""
 
 msgid "You can send up to {} files at once; {} file weren't added."
@@ -9086,6 +9578,9 @@ msgstr ""
 msgid "messages"
 msgstr ""
 
+msgid "missed"
+msgstr ""
+
 msgid "muted"
 msgstr ""
 
@@ -9350,6 +9845,9 @@ msgstr ""
 msgid "{} added {}"
 msgstr ""
 
+msgid "{} added."
+msgstr ""
+
 msgid "{} admins"
 msgstr ""
 
@@ -9363,6 +9861,12 @@ msgid "{} blocked."
 msgstr ""
 
 msgid "{} bytes"
+msgstr ""
+
+msgid "{} calls"
+msgstr ""
+
+msgid "{} calls deleted."
 msgstr ""
 
 msgid "{} can't join WhatsApp group calls right now."
@@ -9423,6 +9927,9 @@ msgid "{} contacts excluded."
 msgstr ""
 
 msgid "{} contacts found."
+msgstr ""
+
+msgid "{} contacts selected"
 msgstr ""
 
 msgid "{} contacts selected."
@@ -9584,6 +10091,12 @@ msgstr ""
 msgid "{} minutes"
 msgstr ""
 
+msgid "{} missed"
+msgstr ""
+
+msgid "{} missed, {} total"
+msgstr ""
+
 msgid "{} more channels."
 msgstr ""
 
@@ -9659,6 +10172,9 @@ msgstr ""
 msgid "{} removed an option that was added to a poll"
 msgstr ""
 
+msgid "{} removed from favorites list."
+msgstr ""
+
 msgid "{} removed from favorites."
 msgstr ""
 
@@ -9687,6 +10203,9 @@ msgid "{} second"
 msgstr ""
 
 msgid "{} seconds"
+msgstr ""
+
+msgid "{} selected"
 msgstr ""
 
 msgid "{} set the username @{}"
@@ -9806,6 +10325,15 @@ msgstr ""
 msgid "{} | Draft: {}"
 msgstr ""
 
+msgid "{} — Didn't join"
+msgstr ""
+
+msgid "{} — Joined"
+msgstr ""
+
+msgid "{} — selection mode ({} selected)"
+msgstr ""
+
 msgid "{}'s battery is low."
 msgstr ""
 
@@ -9822,6 +10350,9 @@ msgid "{}'s status updates shown again."
 msgstr ""
 
 msgid "{}'s status updates unmuted."
+msgstr ""
+
+msgid "{}, 1 item."
 msgstr ""
 
 msgid "{}, abandoned"
@@ -9854,6 +10385,9 @@ msgstr ""
 msgid "{}, no answer"
 msgstr ""
 
+msgid "{}, no matching calls."
+msgstr ""
+
 msgid "{}, sent at {}"
 msgstr ""
 
@@ -9873,6 +10407,9 @@ msgid "{}, you declined"
 msgstr ""
 
 msgid "{}, you voted {}"
+msgstr ""
+
+msgid "{}, {} items."
 msgstr ""
 
 msgid "{}, {} of {}"
@@ -9914,6 +10451,9 @@ msgstr ""
 msgid "{}: deleted this message, sent at {}"
 msgstr ""
 
+msgid "{}: no chats."
+msgstr ""
+
 msgid "{}: not selected. {}"
 msgstr ""
 
@@ -9937,4 +10477,3 @@ msgstr ""
 
 msgid "Åland Islands"
 msgstr ""
-
