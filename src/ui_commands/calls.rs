@@ -1754,9 +1754,9 @@ pub(crate) fn toggle_grouping(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPa
 		s.calls_grouped
 	};
 	let msg = if grouped {
-		crate::i18n::tr("Repeated calls grouped.")
+		crate::i18n::tr("Repeated calls are now grouped.")
 	} else {
-		crate::i18n::tr("Every call on its own row.")
+		crate::i18n::tr("Calls are now shown separately.")
 	};
 	crate::platform::announce::announce(parts.conversations_parts.messages_announcer, msg);
 }
@@ -1803,21 +1803,16 @@ pub(crate) fn mark_calls_seen(s: &mut AppState, parts: &WindowParts) {
 pub(crate) fn refresh_calls_filter_controls(s: &AppState, parts: &WindowParts) {
 	let cp = &parts.conversations_parts;
 	let on_tab = s.active_tab == 6;
-	let label = crate::i18n::tr(if s.calls_grouped { "Grouped" } else { "Ungrouped" });
+	let label = crate::i18n::tr(if s.calls_grouped { "Show calls separately" } else { "Group repeated calls" });
 	if cp.calls_view_btn.is_shown() != on_tab || cp.calls_view_btn.get_label() != label {
 		cp.calls_view_btn.set_label(label);
 		cp.calls_view_btn.show(on_tab);
 		cp.panel.layout();
 	}
-	let tip = crate::i18n::tr(if s.calls_grouped {
-		"Repeated calls grouped. Press to show every call on its own row"
-	} else {
-		"Every call on its own row. Press to group repeated calls"
-	});
-	cp.calls_view_btn.set_name(tip);
+	cp.calls_view_btn.set_name(label);
 	cp.calls_view_btn.set_tooltip(&match s.keymap.shortcut_text("group_calls") {
-		Some(key) => format!("{tip} ({key})"),
-		None => tip.to_string(),
+		Some(key) => format!("{label} ({key})"),
+		None => label.to_string(),
 	});
 	if s.calls_select_mode && on_tab {
 		update_select_bar_label(s, parts);

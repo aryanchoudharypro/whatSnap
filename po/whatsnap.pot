@@ -1736,6 +1736,9 @@ msgstr ""
 msgid "Calls"
 msgstr ""
 
+msgid "Calls are now shown separately."
+msgstr ""
+
 msgid "Calls aren't available yet."
 msgstr ""
 
@@ -3488,12 +3491,6 @@ msgstr ""
 msgid "Events can't be posted in channels."
 msgstr ""
 
-msgid "Every call on its own row."
-msgstr ""
-
-msgid "Every call on its own row. Press to group repeated calls"
-msgstr ""
-
 msgid "Everyone"
 msgstr ""
 
@@ -3921,9 +3918,6 @@ msgid "Group voice call with"
 msgstr ""
 
 msgid "Group:"
-msgstr ""
-
-msgid "Grouped"
 msgstr ""
 
 msgid "Groups"
@@ -6482,10 +6476,7 @@ msgstr ""
 msgid "Rename List"
 msgstr ""
 
-msgid "Repeated calls grouped."
-msgstr ""
-
-msgid "Repeated calls grouped. Press to show every call on its own row"
+msgid "Repeated calls are now grouped."
 msgstr ""
 
 msgid "Replace Text With Emoji"
@@ -7343,10 +7334,10 @@ msgstr ""
 msgid "Sharing"
 msgstr ""
 
-msgid "Shortcuts & Windows Integration"
+msgid "Sho&w Calls Separately"
 msgstr ""
 
-msgid "Show Every Call on Its O&wn Row"
+msgid "Shortcuts & Windows Integration"
 msgstr ""
 
 msgid "Show Locked Chats Button"
@@ -7368,6 +7359,9 @@ msgid "Show call history for {} ({})"
 msgstr ""
 
 msgid "Show calls from the same person right after one another in one row, or each on its own"
+msgstr ""
+
+msgid "Show calls separately"
 msgstr ""
 
 msgid "Show contact's About (status) in New Chat"
@@ -8391,9 +8385,6 @@ msgid "Unfollow this channel? Its posts will be removed from whatSnap."
 msgstr ""
 
 msgid "Unfollowed {}."
-msgstr ""
-
-msgid "Ungrouped"
 msgstr ""
 
 msgid "United Arab Emirates"

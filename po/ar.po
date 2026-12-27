@@ -11541,3 +11541,15 @@ msgstr ""
 
 msgid "Ungrouped"
 msgstr ""
+
+msgid "Calls are now shown separately."
+msgstr ""
+
+msgid "Repeated calls are now grouped."
+msgstr ""
+
+msgid "Sho&w Calls Separately"
+msgstr ""
+
+msgid "Show calls separately"
+msgstr ""
