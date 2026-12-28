@@ -53,6 +53,6 @@ require (
 
 replace go.mau.fi/whatsmeow => github.com/aryanchoudharypro/whatsmeow v0.0.0-20261228153827-e917d998eec0
 
-replace github.com/purpshell/meowcaller => github.com/aryanchoudharypro/meowcaller v0.0.0-20261228164345-24194e511054
+replace github.com/purpshell/meowcaller => github.com/aryanchoudharypro/meowcaller v0.0.0-20261228165711-a9291e149375
 
 replace go.mau.fi/libsignal => ./third_party/libsignal
