@@ -160,6 +160,10 @@ fn refresh_open_contact_info(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPar
 }
 
 pub(crate) fn qr_rgba(qr: &qrcode::QrCode) -> (u32, u32, Vec<u8>) {
+	// On GTK3, wxStaticBitmap::SetScaleMode(AspectFit) is a no-op, so scale the bitmap directly.
+	#[cfg(target_os = "linux")]
+	const MODULE: usize = 7;
+	#[cfg(not(target_os = "linux"))]
 	const MODULE: usize = 5;
 	const QUIET: usize = 4;
 	let modules = qr.width();

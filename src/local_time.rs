@@ -116,16 +116,30 @@ impl LocalTime {
 
 	#[cfg(not(windows))]
 	pub fn from_unix(secs: i64) -> Option<LocalTime> {
-		let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-		let (year, month, day) = civil_from_days(days);
+		static TZ_INIT: std::sync::Once = std::sync::Once::new();
+		TZ_INIT.call_once(|| {
+			unsafe extern "C" {
+				fn tzset();
+			}
+			// SAFETY: POSIX guarantees tzset() initializes timezone globals for localtime_r().
+			unsafe { tzset() };
+		});
+		let t = libc::time_t::try_from(secs).ok()?;
+		let mut tm = std::mem::MaybeUninit::<libc::tm>::uninit();
+		// SAFETY: `t` and `tm` are valid pointers; localtime_r writes broken-down local time into
+		// `tm` and returns null on failure/overflow.
+		if unsafe { libc::localtime_r(&t, tm.as_mut_ptr()) }.is_null() {
+			return None;
+		}
+		let tm = unsafe { tm.assume_init() };
 		Some(LocalTime {
-			year,
-			month,
-			day,
-			hour: (rem / 3600) as u32,
-			minute: (rem / 60 % 60) as u32,
-			second: (rem % 60) as u32,
-			weekday: (days + 4).rem_euclid(7) as u32,
+			year: tm.tm_year.checked_add(1900)?,
+			month: u32::try_from(tm.tm_mon.checked_add(1)?).ok()?,
+			day: u32::try_from(tm.tm_mday).ok()?,
+			hour: u32::try_from(tm.tm_hour).ok()?,
+			minute: u32::try_from(tm.tm_min).ok()?,
+			second: u32::try_from(tm.tm_sec).ok()?,
+			weekday: u32::try_from(tm.tm_wday).ok()?,
 		})
 	}
 
@@ -198,7 +212,7 @@ fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
 	era * 146_097 + doe - 719_468
 }
 
-#[cfg(any(not(windows), test))]
+#[cfg(test)]
 fn civil_from_days(days: i64) -> (i32, u32, u32) {
 	let z = days + 719_468;
 	let era = z.div_euclid(146_097);
@@ -253,5 +267,31 @@ mod tests {
 		let b = LocalTime { year: 2024, month: 3, day: 1, ..a };
 		assert_eq!(b.date().days_since(a.date()), 2);
 		assert_eq!(b.date().add_days(-2), a.date());
+	}
+
+	#[cfg(not(windows))]
+	#[test]
+	fn from_unix_uses_local_timezone_offset() {
+		let secs = 1_798_395_807_i64; // 2026-12-27 18:23:27 UTC
+		let dt = LocalTime::from_unix(secs).expect("valid timestamp");
+		let mut tm = std::mem::MaybeUninit::<libc::tm>::uninit();
+		let t = secs as libc::time_t;
+		assert!(!unsafe { libc::localtime_r(&t, tm.as_mut_ptr()) }.is_null());
+		let offset = unsafe { tm.assume_init() }.tm_gmtoff as i64;
+		let expected_secs = secs + offset;
+		let (ed, er) = (expected_secs.div_euclid(86_400), expected_secs.rem_euclid(86_400));
+		let (ey, em, eday) = civil_from_days(ed);
+		assert_eq!(
+			(dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second),
+			(ey, em, eday, (er / 3600) as u32, (er / 60 % 60) as u32, (er % 60) as u32)
+		);
+		let (uy, um, ud) = civil_from_days(secs.div_euclid(86_400));
+		let ur = secs.rem_euclid(86_400);
+		if offset != 0 {
+			assert_ne!(
+				(dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second),
+				(uy, um, ud, (ur / 3600) as u32, (ur / 60 % 60) as u32, (ur % 60) as u32)
+			);
+		}
 	}
 }
