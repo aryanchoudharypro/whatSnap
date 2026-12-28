@@ -519,6 +519,9 @@ impl LoginControls {
 				self.pairing_panel.show(false);
 				self.qr_panel.show(true);
 				self.login_panel.set_label(crate::i18n::tr("WhatsApp Login - QR Code"));
+				#[cfg(target_os = "linux")]
+				self.login_panel.set_size(Size::new(620, 680));
+				#[cfg(not(target_os = "linux"))]
 				self.login_panel.set_size(Size::new(550, 560));
 				self.login_panel.layout();
 				self.qrcode_cancel_btn.set_focus();
@@ -1625,6 +1628,9 @@ pub fn build_main_window() -> WindowParts {
 		Button::builder(&qr_panel).with_label(crate::i18n::tr("Back to Phone Number Login")).build();
 	qrcode_cancel_btn.set_font(&theme::Fonts::body());
 	qr_sizer.add(&qrcode_instructions, 0, SizerFlag::All | SizerFlag::AlignCentre, 10);
+	#[cfg(target_os = "linux")]
+	qr_sizer.add(&qrcode_display, 0, SizerFlag::AlignCentre | SizerFlag::All, 10);
+	#[cfg(not(target_os = "linux"))]
 	qr_sizer.add(&qrcode_display, 0, SizerFlag::Expand | SizerFlag::All, 10);
 	qr_sizer.add(&qrcode_reload_btn, 0, SizerFlag::All | SizerFlag::AlignCentre, 6);
 	qr_sizer.add(&qrcode_announcer, 0, SizerFlag::Left, 0);
