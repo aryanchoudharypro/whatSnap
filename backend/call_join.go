@@ -22,7 +22,7 @@ func (acc *Account) joinableCallEvent(list []meowcaller.JoinableCall) []map[stri
 		calls = append(calls, map[string]interface{}{
 			"call_id":      c.CallID,
 			"group_jid":    c.GroupJID.String(),
-			"creator_name": acc.resolveDisplayName(c.Creator),
+			"creator_name": acc.callDisplayName(c.Creator),
 			"video":        c.Video,
 			"connected":    c.Connected,
 			"voice_chat":   c.VoiceChat,
@@ -281,7 +281,7 @@ func (acc *Account) watchWaves(client *meowcaller.Client) {
 		acc.broadcastEvent("voice_chat_wave", map[string]interface{}{
 			"call_id":     w.CallID,
 			"group_jid":   w.GroupJID.String(),
-			"sender_name": acc.resolveDisplayName(w.Sender),
+			"sender_name": acc.callDisplayName(w.Sender),
 			"voice_chat":  w.VoiceChat,
 		})
 	})

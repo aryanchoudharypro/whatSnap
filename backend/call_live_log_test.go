@@ -171,3 +171,31 @@ func TestGroupCallJoinedAfterMissingItIsNoLongerMissed(t *testing.T) {
 		t.Errorf("got %q %d %q %q, want connected 180 %q", result, duration, text, message, want)
 	}
 }
+
+// Someone else added a stranger to our group call on 2026-12-28: no number
+// while they rang, then one once they joined.
+func TestStrangerInACallIsNeverShownAsARawID(t *testing.T) {
+	testAcc, cleanup := setupTestAccount(t)
+	defer cleanup()
+	lid := types.NewJID("186191529959641", types.HiddenUserServer)
+	pn := types.NewJID("5511999990000", types.DefaultUserServer)
+	if got := testAcc.callJoinerName(lid, types.EmptyJID, "", false); got != "Unknown user" {
+		t.Errorf("while ringing: %q, want Unknown user", got)
+	}
+	testAcc.learnCallNumber(lid, types.EmptyJID)
+	if got := testAcc.callPersonName(lid, types.EmptyJID); got != "Unknown user" {
+		t.Errorf("an empty number was learnt: %q", got)
+	}
+	testAcc.learnCallNumber(lid, pn)
+	if got := testAcc.callJoinerName(lid, pn, "", false); got != "+5511999990000" {
+		t.Errorf("once joined: %q, want the number", got)
+	}
+	// What later events and the Calls tab have to go by: the LID alone.
+	device := lid
+	device.Device = 26
+	for _, jid := range []types.JID{lid, device} {
+		if got := testAcc.callPersonName(jid, types.EmptyJID); got != "+5511999990000" {
+			t.Errorf("%s afterwards: %q, want the number", jid, got)
+		}
+	}
+}

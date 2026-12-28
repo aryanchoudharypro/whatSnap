@@ -196,7 +196,7 @@ func (acc *Account) nameResolver() func(string) string {
 		}
 		n := jidStr
 		if parsed, err := types.ParseJID(jidStr); err == nil {
-			n = acc.resolveDisplayName(parsed)
+			n = acc.callDisplayName(parsed)
 		}
 		names[jidStr] = n
 		return n

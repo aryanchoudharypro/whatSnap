@@ -11568,3 +11568,9 @@ msgstr ""
 
 msgid "{} people are on a voice call"
 msgstr ""
+
+msgid "Unknown number"
+msgstr ""
+
+msgid "Unknown user"
+msgstr ""
