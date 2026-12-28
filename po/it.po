@@ -11313,3 +11313,9 @@ msgstr ""
 
 msgid "Unknown user"
 msgstr ""
+
+msgid "Starting the camera..."
+msgstr ""
+
+msgid "Windows is blocking the camera. In Windows Settings, open Privacy & security, Camera, and turn on camera access and \"Let desktop apps access your camera\"."
+msgstr ""

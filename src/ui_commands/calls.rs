@@ -1087,7 +1087,10 @@ pub(crate) fn toggle_camera(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 	if s.call_video.local_camera_on {
 		s.active_call_video_send = None;
 		s.call_video.local_camera_on = false;
-		send_call_toggle(&s, "set_video", &call_id, false);
+		// One that never got to open was never announced.
+		if !std::mem::take(&mut s.call_video.camera_starting) {
+			send_call_toggle(&s, "set_video", &call_id, false);
+		}
 		parts.call_parts.camera_btn.set_label(crate::i18n::tr("Turn camera on"));
 		let stopped_sharing = if s.call_video.local_screen_on {
 			s.call_video.local_screen_on = false;
@@ -1140,13 +1143,39 @@ pub(crate) fn toggle_camera(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 		send_call_toggle(&s, "set_screen_share", &call_id, false);
 		parts.call_parts.screen_btn.set_label(crate::i18n::tr("Share screen"));
 	} else {
-		send_call_toggle(&s, "set_video", &call_id, true);
+		s.call_video.camera_starting = true;
 	}
 	parts.call_parts.camera_btn.set_label(crate::i18n::tr("Turn camera off"));
+	if !was_sharing {
+		drop(s);
+		announce_call(parts, crate::i18n::tr("Starting the camera..."), Priority::High);
+		return;
+	}
+	show_as_video_call(&mut s, parts);
+	drop(s);
+	announce_call(parts, &local_screen_share_announcement(false, None, true), Priority::High);
+}
+
+/// The camera opened: only now are the others told. A camera that then fails
+/// would turn everyone's voice call into a video call with nothing to show.
+pub(crate) fn camera_started(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts>) {
+	let mut s = state.borrow_mut();
+	if !s.call_video.local_camera_on || !std::mem::take(&mut s.call_video.camera_starting) {
+		return;
+	}
+	let Some(call_id) = s.active_call_id.clone() else { return };
+	send_call_toggle(&s, "set_video", &call_id, true);
+	show_as_video_call(&mut s, parts);
+	drop(s);
+	announce_call(parts, local_camera_announcement(true), Priority::High);
+}
+
+/// Our camera is on, so the call window shows a video call.
+fn show_as_video_call(s: &mut AppState, parts: &Rc<WindowParts>) {
 	if !s.call_video.video_call {
 		s.call_video.video_call = true;
 		s.call_video.is_video = true;
-		show_screen_share_controls(&s, parts);
+		show_screen_share_controls(s, parts);
 	}
 	let is_group = s.call_participants.len() > 1 || s.call_video.peer_name.is_none();
 	let name = s.call_peer_name.clone();
@@ -1167,14 +1196,7 @@ pub(crate) fn toggle_camera(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 	);
 	let running_info = s.call_info_with_waiting(running_info);
 	parts.call_parts.caller_info.set_value(&running_info);
-	crate::calls::helpers::show_call_device_combos(&s, parts);
-	drop(s);
-	let message = if was_sharing {
-		local_screen_share_announcement(false, None, true)
-	} else {
-		local_camera_announcement(true).to_string()
-	};
-	announce_call(parts, &message, Priority::High);
+	crate::calls::helpers::show_call_device_combos(s, parts);
 }
 
 pub(crate) fn send_call_options(s: &AppState) {
@@ -1290,7 +1312,8 @@ pub(crate) fn toggle_screen_share(state: &Rc<RefCell<AppState>>, parts: &Rc<Wind
 	s.call_video.local_screen_on = true;
 	s.call_video.local_camera_on = false;
 	s.call_video.camera_before_share = camera_was_on;
-	if !camera_was_on {
+	let camera_unannounced = std::mem::take(&mut s.call_video.camera_starting);
+	if !camera_was_on || camera_unannounced {
 		send_call_toggle(&s, "set_video", &call_id, true);
 	}
 	send_call_toggle(&s, "set_screen_share", &call_id, true);
@@ -1613,7 +1636,8 @@ pub(crate) fn camera_failed(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowPart
 	}
 	s.active_call_video_send = None;
 	s.call_video.local_camera_on = false;
-	if let Some(call_id) = s.active_call_id.clone() {
+	let announced = !std::mem::take(&mut s.call_video.camera_starting);
+	if let Some(call_id) = s.active_call_id.clone().filter(|_| announced) {
 		send_call_toggle(&s, "set_video", &call_id, false);
 	}
 	parts.call_parts.camera_btn.set_label(crate::i18n::tr("Turn camera on"));
