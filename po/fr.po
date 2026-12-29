@@ -2129,7 +2129,7 @@ msgid "C&hannel post"
 msgstr "Publication de la c&haîne"
 
 msgid "C&lear call log..."
-msgstr "E&ffacer le journal d'appels..."
+msgstr "Effacer &le journal d'appels..."
 
 msgid "Call Link"
 msgstr "Lien d'appel"
@@ -10595,34 +10595,34 @@ msgid "{}'s status updates shown again."
 msgstr "Statuts de {} de nouveau affichés."
 
 msgid "Open whatSnap to review the update."
-msgstr ""
+msgstr "Ouvrez whatSnap pour voir la mise à jour."
 
 msgid "A whatSnap update is available. Install it with DNF now? You may be asked to authenticate."
-msgstr ""
+msgstr "Une mise à jour de whatSnap est disponible. L'installer maintenant avec DNF ? Votre mot de passe peut vous être demandé."
 
 msgid "Could not check for Linux updates. Check your connection or package manager and try again."
-msgstr ""
+msgstr "Impossible de rechercher les mises à jour Linux. Vérifiez votre connexion ou votre gestionnaire de paquets, puis réessayez."
 
 msgid "DNF finished. whatSnap will restart automatically to use the updated files."
-msgstr ""
+msgstr "DNF a terminé. whatSnap va redémarrer automatiquement pour utiliser les fichiers mis à jour."
 
 msgid "No whatSnap update is available."
-msgstr ""
+msgstr "Aucune mise à jour de whatSnap n'est disponible."
 
 msgid "The update was canceled or failed. You can retry in your system package manager."
-msgstr ""
+msgstr "La mise à jour a été annulée ou a échoué. Vous pouvez réessayer dans le gestionnaire de paquets de votre système."
 
 msgid "Update this build from the source you installed it from."
-msgstr ""
+msgstr "Mettez à jour cette version depuis la source d'où vous l'avez installée."
 
 msgid "whatSnap updates"
-msgstr ""
+msgstr "Mises à jour de whatSnap"
 
 msgid "whatSnap {} is available. Open the Linux release page to download the archive?"
-msgstr ""
+msgstr "whatSnap {} est disponible. Ouvrir la page des versions Linux pour télécharger l'archive ?"
 
 msgid "Checking for updates..."
-msgstr ""
+msgstr "Recherche de mises à jour..."
 
 msgid "&Send GIF"
 msgstr "&Envoyer le GIF"
@@ -10670,655 +10670,655 @@ msgid "{} GIFs from {}."
 msgstr "{} GIF de {}."
 
 msgid "Screen sharing isn't available on Linux yet."
-msgstr ""
+msgstr "Le partage d'écran n'est pas encore disponible sous Linux."
 
 msgid "Video isn't available on Linux yet."
-msgstr ""
+msgstr "La vidéo n'est pas encore disponible sous Linux."
 
 msgid "Video playback isn't available on Linux yet."
-msgstr ""
+msgstr "La lecture des vidéos n'est pas encore disponible sous Linux."
 
 msgid "The update could not be downloaded, so nothing was installed: {}"
-msgstr ""
+msgstr "La mise à jour n'a pas pu être téléchargée, rien n'a donc été installé : {}"
 
 msgid "Could not check for updates. Check your internet connection and try again."
-msgstr ""
+msgstr "Impossible de rechercher les mises à jour. Vérifiez votre connexion Internet, puis réessayez."
 
 msgid "Downloading update..."
-msgstr ""
+msgstr "Téléchargement de la mise à jour..."
 
 msgid "The update is installed. whatSnap will restart by itself to use it."
-msgstr ""
+msgstr "La mise à jour est installée. whatSnap va redémarrer tout seul pour l'utiliser."
 
 msgid "The update was canceled or failed."
-msgstr ""
+msgstr "La mise à jour a été annulée ou a échoué."
 
 msgid "&Add to contacts..."
-msgstr ""
+msgstr "&Ajouter aux contacts..."
 
 msgid "&Copy and join call link"
-msgstr ""
+msgstr "&Copier et rejoindre le lien d'appel"
 
 msgid "&Copy to clipboard"
-msgstr ""
+msgstr "&Copier dans le presse-papiers"
 
 msgid "&Delete this call\tDel"
-msgstr ""
+msgstr "&Supprimer cet appel\tSuppr"
 
 msgid "&Dial a Number..."
-msgstr ""
+msgstr "Com&poser un numéro..."
 
 msgid "&Group Calls by Contact"
-msgstr ""
+msgstr "&Grouper les appels par contact"
 
 msgid "&Join call link..."
-msgstr ""
+msgstr "Re&joindre un appel par lien..."
 
 msgid "&Join ongoing call"
-msgstr ""
+msgstr "&Rejoindre l'appel en cours"
 
 msgid "&New Call..."
-msgstr ""
+msgstr "&Nouvel appel..."
 
 msgid "&Participant actions..."
-msgstr ""
+msgstr "&Actions sur le participant..."
 
 msgid "&Select calls"
-msgstr ""
+msgstr "Sélec&tionner des appels"
 
 msgid "&Video call again"
-msgstr ""
+msgstr "&Rappeler en vidéo"
 
 msgid "&Video call {}"
-msgstr ""
+msgstr "Appel &vidéo à {}"
 
 msgid "&Voice call again"
-msgstr ""
+msgstr "&Rappeler en vocal"
 
 msgid "1 contact selected"
-msgstr ""
+msgstr "1 contact sélectionné"
 
 msgid "1 selected"
-msgstr ""
+msgstr "1 sélectionné"
 
 msgid "Add Favorite"
-msgstr ""
+msgstr "Ajouter un favori"
 
 msgid "Add to c&ontacts..."
-msgstr ""
+msgstr "Ajouter aux c&ontacts..."
 
 msgid "Add to favorites"
-msgstr ""
+msgstr "Ajouter aux favoris"
 
 msgid "Add {} to contacts — press Enter to save"
-msgstr ""
+msgstr "Ajouter {} aux contacts — appuyez sur Entrée pour enregistrer"
 
 msgid "Add {} to favorites"
-msgstr ""
+msgstr "Ajouter {} aux favoris"
 
 msgid "Add, remove, or reorder favorite contacts"
-msgstr ""
+msgstr "Ajouter, retirer ou réordonner les contacts favoris"
 
 msgid "Add..."
-msgstr ""
+msgstr "Ajouter..."
 
 msgid "All calls selected. {} total."
-msgstr ""
+msgstr "Tous les appels sélectionnés. {} au total."
 
 msgid "Call a number"
-msgstr ""
+msgstr "Appeler un numéro"
 
 msgid "Call back {}"
-msgstr ""
+msgstr "Rappeler {}"
 
 msgid "Call details for {}"
-msgstr ""
+msgstr "Détails de l'appel avec {}"
 
 msgid "Call history"
-msgstr ""
+msgstr "Historique des appels"
 
 msgid "Call history with {} ({})"
-msgstr ""
+msgstr "Historique des appels avec {} ({})"
 
 msgid "Call in progress"
-msgstr ""
+msgstr "Appel en cours"
 
 msgid "Call link copied."
-msgstr ""
+msgstr "Lien d'appel copié."
 
 msgid "Call link: {}"
-msgstr ""
+msgstr "Lien d'appel : {}"
 
 msgid "Call links, favorites, select calls and clear call log"
-msgstr ""
+msgstr "Liens d'appel, favoris, sélection d'appels et effacement du journal d'appels"
 
 msgid "Calls grouped by contact."
-msgstr ""
+msgstr "Appels groupés par contact."
 
 msgid "Cancel &selection"
-msgstr ""
+msgstr "Annuler la sélec&tion"
 
 msgid "Cancel selection"
-msgstr ""
+msgstr "Annuler la sélection"
 
 msgid "Chats — {}"
-msgstr ""
+msgstr "Discussions — {}"
 
 msgid "Check number on WhatsApp"
-msgstr ""
+msgstr "Vérifier le numéro sur WhatsApp"
 
 msgid "Checking WhatsApp..."
-msgstr ""
+msgstr "Vérification sur WhatsApp..."
 
 msgid "Choose a contact or group to add:"
-msgstr ""
+msgstr "Choisissez un contact ou un groupe à ajouter :"
 
 msgid "Clear all"
-msgstr ""
+msgstr "Tout effacer"
 
 msgid "Contacts and groups"
-msgstr ""
+msgstr "Contacts et groupes"
 
 msgid "Cop&y row\tCtrl+C"
-msgstr ""
+msgstr "Cop&ier la ligne\tCtrl+C"
 
 msgid "Copied."
-msgstr ""
+msgstr "Copié."
 
 msgid "Copy phone &number"
-msgstr ""
+msgstr "Copier le &numéro de téléphone"
 
 msgid "Copy this contact's phone number to the clipboard"
-msgstr ""
+msgstr "Copier le numéro de téléphone de ce contact dans le presse-papiers"
 
 msgid "Copy to clipboard"
-msgstr ""
+msgstr "Copier dans le presse-papiers"
 
 msgid "Couldn't clear the chats of the account used before, so the login was stopped: {}"
-msgstr ""
+msgstr "Impossible d'effacer les discussions du compte utilisé auparavant, la connexion a donc été arrêtée : {}"
 
 msgid "Couldn't copy link."
-msgstr ""
+msgstr "Impossible de copier le lien."
 
 msgid "Couldn't reach the transcription server: {}"
-msgstr ""
+msgstr "Impossible de joindre le serveur de transcription : {}"
 
 msgid "Couldn't read the voice message: {}"
-msgstr ""
+msgstr "Impossible de lire le message vocal : {}"
 
 msgid "Couldn't start the voice chat: {}"
-msgstr ""
+msgstr "Impossible de démarrer la discussion vocale : {}"
 
 msgid "Create &call link..."
-msgstr ""
+msgstr "&Créer un lien d'appel..."
 
 msgid "Delete Calls"
-msgstr ""
+msgstr "Supprimer des appels"
 
 msgid "Delete Selected Calls"
-msgstr ""
+msgstr "Supprimer les appels sélectionnés"
 
 msgid "Delete all"
-msgstr ""
+msgstr "Tout supprimer"
 
 msgid "Delete all selected call entries (Delete)"
-msgstr ""
+msgstr "Supprimer tous les appels sélectionnés (Suppr)"
 
 msgid "Delete all {} calls in this group? To delete just one call, press Tab to open Call history."
-msgstr ""
+msgstr "Supprimer les {} appels de ce groupe ? Pour ne supprimer qu'un appel, appuyez sur Tab pour ouvrir l'historique des appels."
 
 msgid "Delete all {} calls with {}? To delete just one call, press Tab to open Call history."
-msgstr ""
+msgstr "Supprimer les {} appels avec {} ? Pour ne supprimer qu'un appel, appuyez sur Tab pour ouvrir l'historique des appels."
 
 msgid "Delete selected"
-msgstr ""
+msgstr "Supprimer la sélection"
 
 msgid "Delete selected calls"
-msgstr ""
+msgstr "Supprimer les appels sélectionnés"
 
 msgid "Delete {} selected calls from your call log?"
-msgstr ""
+msgstr "Supprimer {} appels sélectionnés de votre journal d'appels ?"
 
 msgid "Dial a number..."
-msgstr ""
+msgstr "Composer un numéro..."
 
 msgid "Didn't join ({})"
-msgstr ""
+msgstr "N'ont pas rejoint ({})"
 
 msgid "Enter a phone number first."
-msgstr ""
+msgstr "Saisissez d'abord un numéro de téléphone."
 
 msgid "Enter a phone number to check on WhatsApp, call, or message"
-msgstr ""
+msgstr "Saisir un numéro de téléphone pour le vérifier sur WhatsApp, l'appeler ou lui écrire"
 
 msgid "Enter a valid phone number first."
-msgstr ""
+msgstr "Saisissez d'abord un numéro de téléphone valide."
 
 msgid "Every call by time. Press to group calls by contact"
-msgstr ""
+msgstr "Tous les appels par date. Appuyez pour grouper les appels par contact"
 
 msgid "Every call listed by time."
-msgstr ""
+msgstr "Tous les appels listés par date."
 
 msgid "Exit call selection mode (Escape)"
-msgstr ""
+msgstr "Quitter le mode de sélection des appels (Échap)"
 
 msgid "Favorite"
-msgstr ""
+msgstr "Favori"
 
 msgid "Favorite contacts"
-msgstr ""
+msgstr "Contacts favoris"
 
 msgid "Favorite contacts and groups appear at the top of Calls and Chats."
-msgstr ""
+msgstr "Les contacts et groupes favoris apparaissent en haut des Appels et des Discussions."
 
 msgid "Favorited"
-msgstr ""
+msgstr "Dans les favoris"
 
 msgid "Favorites updated."
-msgstr ""
+msgstr "Favoris mis à jour."
 
 msgid "Filter calls"
-msgstr ""
+msgstr "Filtrer les appels"
 
 msgid "Filter chats"
-msgstr ""
+msgstr "Filtrer les discussions"
 
 msgid "Filter:"
-msgstr ""
+msgstr "Filtre :"
 
 msgid "Going on now · 1 person"
-msgstr ""
+msgstr "En cours · 1 personne"
 
 msgid "Going on now · {} people"
-msgstr ""
+msgstr "En cours · {} personnes"
 
 msgid "Group call"
-msgstr ""
+msgstr "Appel de groupe"
 
 msgid "Group calls by contact"
-msgstr ""
+msgstr "Grouper les appels par contact"
 
 msgid "Grouped"
-msgstr ""
+msgstr "Groupés"
 
 msgid "Grouped by contact. Press to list every call by time"
-msgstr ""
+msgstr "Groupés par contact. Appuyez pour lister tous les appels par date"
 
 msgid "Groups can't be mixed with individual contacts. Uncheck existing selections first."
-msgstr ""
+msgstr "Les groupes ne peuvent pas être mélangés avec des contacts individuels. Décochez d'abord la sélection actuelle."
 
 msgid "In progress"
-msgstr ""
+msgstr "En cours"
 
 msgid "Join"
-msgstr ""
+msgstr "Rejoindre"
 
 msgid "Join a call from a link"
-msgstr ""
+msgstr "Rejoindre un appel à partir d'un lien"
 
 msgid "Join this call link now? (The link was copied to your clipboard.)"
-msgstr ""
+msgstr "Rejoindre cet appel par lien maintenant ? (Le lien a été copié dans le presse-papiers.)"
 
 msgid "Join {}"
-msgstr ""
+msgstr "Rejoindre {}"
 
 msgid "Joined ({})"
-msgstr ""
+msgstr "Ont rejoint ({})"
 
 msgid "Make a shareable call link"
-msgstr ""
+msgstr "Créer un lien d'appel à partager"
 
 msgid "Manage &favorites..."
-msgstr ""
+msgstr "Gérer les &favoris..."
 
 msgid "Manage Favorites"
-msgstr ""
+msgstr "Gérer les favoris"
 
 msgid "Message {}"
-msgstr ""
+msgstr "Écrire à {}"
 
 msgid "More call options"
-msgstr ""
+msgstr "Plus d'options d'appel"
 
 msgid "More..."
-msgstr ""
+msgstr "Plus..."
 
 msgid "Move down"
-msgstr ""
+msgstr "Descendre"
 
 msgid "Move up"
-msgstr ""
+msgstr "Monter"
 
 msgid "Moved {} down"
-msgstr ""
+msgstr "{} descendu"
 
 msgid "Moved {} up"
-msgstr ""
+msgstr "{} monté"
 
 msgid "New Call"
-msgstr ""
+msgstr "Nouvel appel"
 
 msgid "New call"
-msgstr ""
+msgstr "Nouvel appel"
 
 msgid "New call link..."
-msgstr ""
+msgstr "Nouveau lien d'appel..."
 
 msgid "No matching calls found"
-msgstr ""
+msgstr "Aucun appel correspondant"
 
 msgid "No matching contact or phone number to call."
-msgstr ""
+msgstr "Aucun contact ni numéro de téléphone correspondant à appeler."
 
 msgid "No matching contacts or groups"
-msgstr ""
+msgstr "Aucun contact ni groupe correspondant"
 
 msgid "No more contacts to add."
-msgstr ""
+msgstr "Plus aucun contact à ajouter."
 
 msgid "No recent calls with {}."
-msgstr ""
+msgstr "Aucun appel récent avec {}."
 
 msgid "No transcription server is set. Enter one in Settings, Chats."
-msgstr ""
+msgstr "Aucun serveur de transcription n'est défini. Saisissez-en un dans Paramètres, Discussions."
 
 msgid "None selected"
-msgstr ""
+msgstr "Aucune sélection"
 
 msgid "Number: {}"
-msgstr ""
+msgstr "Numéro : {}"
 
 msgid "On WhatsApp: {}"
-msgstr ""
+msgstr "Sur WhatsApp : {}"
 
 msgid "Ongoing call"
-msgstr ""
+msgstr "Appel en cours"
 
 msgid "Ongoing call info"
-msgstr ""
+msgstr "Infos sur l'appel en cours"
 
 msgid "Ongoing call · 1 participant connected"
-msgstr ""
+msgstr "Appel en cours · 1 participant connecté"
 
 msgid "Ongoing call · {} participants connected"
-msgstr ""
+msgstr "Appel en cours · {} participants connectés"
 
 msgid "Ongoing call — press Join to enter"
-msgstr ""
+msgstr "Appel en cours — appuyez sur Rejoindre pour y entrer"
 
 msgid "Only call history rows can be deleted here."
-msgstr ""
+msgstr "Seules les lignes de l'historique des appels peuvent être supprimées ici."
 
 msgid "Only call history rows can be selected here."
-msgstr ""
+msgstr "Seules les lignes de l'historique des appels peuvent être sélectionnées ici."
 
 msgid "Open chat"
-msgstr ""
+msgstr "Ouvrir la discussion"
 
 msgid "Phone number"
-msgstr ""
+msgstr "Numéro de téléphone"
 
 msgid "Phone number {} copied."
-msgstr ""
+msgstr "Numéro de téléphone {} copié."
 
 msgid "Phone: {} — press Enter or Ctrl+C to copy"
-msgstr ""
+msgstr "Téléphone : {} — appuyez sur Entrée ou Ctrl+C pour copier"
 
 msgid "Pin or unpin this contact in Favorites"
-msgstr ""
+msgstr "Épingler ou désépingler ce contact dans les favoris"
 
 msgid "Press Space on a call row to select or unselect it, Delete to remove selected calls, or Escape to cancel."
-msgstr ""
+msgstr "Appuyez sur Espace sur une ligne d'appel pour la sélectionner ou la désélectionner, sur Suppr pour supprimer les appels sélectionnés, ou sur Échap pour annuler."
 
 msgid "Remove only this call entry from your call history"
-msgstr ""
+msgstr "Supprimer uniquement cet appel de votre historique des appels"
 
 msgid "Remove {} from favorites"
-msgstr ""
+msgstr "Retirer {} des favoris"
 
 msgid "Return"
-msgstr ""
+msgstr "Retour"
 
 msgid "Return to call"
-msgstr ""
+msgstr "Revenir à l'appel"
 
 msgid "Run this action"
-msgstr ""
+msgstr "Lancer cette action"
 
 msgid "Save this phone number as a contact"
-msgstr ""
+msgstr "Enregistrer ce numéro de téléphone comme contact"
 
 msgid "Saving favorites..."
-msgstr ""
+msgstr "Enregistrement des favoris..."
 
 msgid "Search contacts or groups"
-msgstr ""
+msgstr "Rechercher des contacts ou des groupes"
 
 msgid "Select all visible calls"
-msgstr ""
+msgstr "Sélectionner tous les appels affichés"
 
 msgid "Select calls ({} selected)"
-msgstr ""
+msgstr "Sélectionner des appels ({} sélectionnés)"
 
 msgid "Select calls mode on. Press Space on a call row to select or unselect it."
-msgstr ""
+msgstr "Mode de sélection des appels activé. Appuyez sur Espace sur une ligne d'appel pour la sélectionner ou la désélectionner."
 
 msgid "Select multiple call history rows"
-msgstr ""
+msgstr "Sélectionner plusieurs lignes de l'historique des appels"
 
 msgid "Select multiple call history rows to delete them together"
-msgstr ""
+msgstr "Sélectionner plusieurs lignes de l'historique des appels pour les supprimer ensemble"
 
 msgid "Select one or more calls first."
-msgstr ""
+msgstr "Sélectionnez d'abord un ou plusieurs appels."
 
 msgid "Select one or more contacts first."
-msgstr ""
+msgstr "Sélectionnez d'abord un ou plusieurs contacts."
 
 msgid "Select or unselect all visible call rows"
-msgstr ""
+msgstr "Sélectionner ou désélectionner toutes les lignes d'appel affichées"
 
 msgid "Selected"
-msgstr ""
+msgstr "Sélectionné"
 
 msgid "Selected. {} selected."
-msgstr ""
+msgstr "Sélectionné. {} sélectionnés."
 
 msgid "Selection cancelled."
-msgstr ""
+msgstr "Sélection annulée."
 
 msgid "Selection cleared."
-msgstr ""
+msgstr "Sélection effacée."
 
 msgid "Start a 1-on-1 or group call"
-msgstr ""
+msgstr "Démarrer un appel individuel ou de groupe"
 
 msgid "Start a 1-on-1 or multi-contact group call"
-msgstr ""
+msgstr "Démarrer un appel individuel ou un appel de groupe avec plusieurs contacts"
 
 msgid "Started by {}"
-msgstr ""
+msgstr "Lancé par {}"
 
 msgid "Starting group call with {}"
-msgstr ""
+msgstr "Démarrage de l'appel de groupe avec {}"
 
 msgid "Switch between one row per contact and chronological call entries"
-msgstr ""
+msgstr "Basculer entre une ligne par contact et la liste chronologique des appels"
 
 msgid "The request is too large. Try sending less text or fewer items at once."
-msgstr ""
+msgstr "La requête est trop volumineuse. Essayez d'envoyer moins de texte ou moins d'éléments à la fois."
 
 msgid "The transcription server address isn't valid: {}"
-msgstr ""
+msgstr "L'adresse du serveur de transcription n'est pas valide : {}"
 
 msgid "The transcription server refused the API key {}"
-msgstr ""
+msgstr "Le serveur de transcription a refusé la clé d'API {}"
 
 msgid "The transcription server returned HTTP error {}"
-msgstr ""
+msgstr "Le serveur de transcription a renvoyé l'erreur HTTP {}"
 
 msgid "The transcription server returned an error {}"
-msgstr ""
+msgstr "Le serveur de transcription a renvoyé une erreur {}"
 
 msgid "The transcription server took too long to answer."
-msgstr ""
+msgstr "Le serveur de transcription a mis trop de temps à répondre."
 
 msgid "The transcription server's answer had no transcript in it."
-msgstr ""
+msgstr "La réponse du serveur de transcription ne contenait aucune transcription."
 
 msgid "The transcription service found no speech in this voice message."
-msgstr ""
+msgstr "Le service de transcription n'a trouvé aucune parole dans ce message vocal."
 
 msgid "This phone number isn't on WhatsApp."
-msgstr ""
+msgstr "Ce numéro de téléphone n'est pas sur WhatsApp."
 
 msgid "Timeline"
-msgstr ""
+msgstr "Chronologique"
 
 msgid "Toggle between grouped by contact and chronological call list"
-msgstr ""
+msgstr "Basculer entre les appels groupés par contact et la liste chronologique"
 
 msgid "Type digits or use the keypad below."
-msgstr ""
+msgstr "Tapez les chiffres ou utilisez le clavier ci-dessous."
 
 msgid "Unselected. {} selected."
-msgstr ""
+msgstr "Désélectionné. {} sélectionnés."
 
 msgid "Use C&hronological Call List"
-msgstr ""
+msgstr "Liste c&hronologique des appels"
 
 msgid "View once voice messages can't be transcribed."
-msgstr ""
+msgstr "Les messages vocaux à vue unique ne peuvent pas être transcrits."
 
 msgid "You can select at most 31 participants."
-msgstr ""
+msgstr "Vous pouvez sélectionner 31 participants au maximum."
 
 msgid "missed"
-msgstr ""
+msgstr "manqué"
 
 msgid "{} added."
-msgstr ""
+msgstr "{} ajouté."
 
 msgid "{} calls"
-msgstr ""
+msgstr "{} appels"
 
 msgid "{} calls deleted."
-msgstr ""
+msgstr "{} appels supprimés."
 
 msgid "{} contacts selected"
-msgstr ""
+msgstr "{} contacts sélectionnés"
 
 msgid "{} missed"
-msgstr ""
+msgstr "{} manqués"
 
 msgid "{} missed, {} total"
-msgstr ""
+msgstr "{} manqués, {} au total"
 
 msgid "{} removed from favorites list."
-msgstr ""
+msgstr "{} retiré des favoris."
 
 msgid "{} selected"
-msgstr ""
+msgstr "{} sélectionnés"
 
 msgid "{} — Didn't join"
-msgstr ""
+msgstr "{} — N'a pas rejoint"
 
 msgid "{} — Joined"
-msgstr ""
+msgstr "{} — A rejoint"
 
 msgid "{} — selection mode ({} selected)"
-msgstr ""
+msgstr "{} — mode de sélection ({} sélectionnés)"
 
 msgid "{}, 1 item."
-msgstr ""
+msgstr "{}, 1 élément."
 
 msgid "{}, no matching calls."
-msgstr ""
+msgstr "{}, aucun appel correspondant."
 
 msgid "{}, {} items."
-msgstr ""
+msgstr "{}, {} éléments."
 
 msgid "{}: no chats."
-msgstr ""
+msgstr "{} : aucune discussion."
 
 msgid "Hide call history for {}"
-msgstr ""
+msgstr "Masquer l'historique des appels avec {}"
 
 msgid "Show call history"
-msgstr ""
+msgstr "Afficher l'historique des appels"
 
 msgid "Show call history for {} ({})"
-msgstr ""
+msgstr "Afficher l'historique des appels avec {} ({})"
 
 msgid "Type the number, or click the keypad below."
-msgstr ""
+msgstr "Tapez le numéro ou utilisez le clavier ci-dessous."
 
 msgid "&Group Repeated Calls"
-msgstr ""
+msgstr "&Grouper les appels répétés"
 
 msgid "Every call on its own row."
-msgstr ""
+msgstr "Chaque appel sur sa propre ligne."
 
 msgid "Every call on its own row. Press to group repeated calls"
-msgstr ""
+msgstr "Chaque appel sur sa propre ligne. Appuyez pour grouper les appels répétés"
 
 msgid "Group repeated calls"
-msgstr ""
+msgstr "Grouper les appels répétés"
 
 msgid "Repeated calls grouped."
-msgstr ""
+msgstr "Appels répétés groupés."
 
 msgid "Repeated calls grouped. Press to show every call on its own row"
-msgstr ""
+msgstr "Appels répétés groupés. Appuyez pour afficher chaque appel sur sa propre ligne"
 
 msgid "Show Every Call on Its O&wn Row"
-msgstr ""
+msgstr "Afficher chaque appel sur sa pr&opre ligne"
 
 msgid "Show calls from the same person right after one another in one row, or each on its own"
-msgstr ""
+msgstr "Afficher sur une seule ligne les appels successifs d'une même personne, ou chacun séparément"
 
 msgid "Ungrouped"
-msgstr ""
+msgstr "Non groupés"
 
 msgid "Calls are now shown separately."
-msgstr ""
+msgstr "Les appels sont maintenant affichés séparément."
 
 msgid "Repeated calls are now grouped."
-msgstr ""
+msgstr "Les appels répétés sont maintenant groupés."
 
 msgid "Sho&w Calls Separately"
-msgstr ""
+msgstr "Afficher les appels &séparément"
 
 msgid "Show calls separately"
-msgstr ""
+msgstr "Afficher les appels séparément"
 
 msgid "WhatsApp didn't confirm that the ringing stopped."
-msgstr ""
+msgstr "WhatsApp n'a pas confirmé l'arrêt de la sonnerie."
 
 msgid "1 person is on a video call"
-msgstr ""
+msgstr "1 personne est en appel vidéo"
 
 msgid "1 person is on a voice call"
-msgstr ""
+msgstr "1 personne est en appel vocal"
 
 msgid "{} people are on a video call"
-msgstr ""
+msgstr "{} personnes sont en appel vidéo"
 
 msgid "{} people are on a voice call"
-msgstr ""
+msgstr "{} personnes sont en appel vocal"
 
 msgid "Unknown number"
-msgstr ""
+msgstr "Numéro inconnu"
 
 msgid "Unknown user"
-msgstr ""
+msgstr "Utilisateur inconnu"
 
 msgid "Starting the camera..."
-msgstr ""
+msgstr "Démarrage de la caméra..."
 
 msgid "Windows is blocking the camera. In Windows Settings, open Privacy & security, Camera, and turn on camera access and \"Let desktop apps access your camera\"."
-msgstr ""
+msgstr "Windows bloque la caméra. Dans les Paramètres de Windows, ouvrez Confidentialité et sécurité, Caméra, puis activez l'accès à la caméra et « Autoriser les applications de bureau à accéder à votre caméra »."
 
 msgid " with {}"
-msgstr ""
+msgstr " avec {}"
