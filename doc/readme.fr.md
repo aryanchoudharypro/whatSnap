@@ -14,7 +14,7 @@ Utiliser un client tiers peut aller à l'encontre des conditions d'utilisation d
 Vous utilisez whatSnap à vos propres risques. Si vous ne pouvez pas vous permettre de perdre votre compte WhatsApp, n'utilisez pas whatSnap avec ce compte. whatSnap est fourni tel quel, sans aucune garantie. Ses auteurs et contributeurs ne sont pas responsables de ce qui peut arriver à votre compte, à vos données ou à votre appareil du fait de son utilisation, y compris les restrictions, les bannissements et les messages perdus.
 
 ## Configuration requise
-- Windows 10 ou 11, sur x64 ou arm64.
+- Windows 10 ou 11, sur x64 ou arm64. Une version Linux est en préversion, pour x64.
 - WhatsApp sur votre téléphone. whatSnap est un appareil associé : il vous faut un téléphone avec WhatsApp pour l'associer la première fois.
 
 ## Fonctionnalités principales
@@ -24,6 +24,7 @@ Vous utilisez whatSnap à vos propres risques. Si vous ne pouvez pas vous permet
   - Les réponses, transferts, modifications, suppressions, réactions et messages importants.
   - Les photos, vidéos, fichiers audio, documents, contacts (ouvrez un contact qu'on vous envoie pour lui écrire ou l'enregistrer), stickers et l'envoi de médias à vue unique. Comme sur WhatsApp Web, les messages à vue unique que vous recevez ne peuvent être ouverts que sur votre téléphone.
   - Les messages vocaux, que vous pouvez mettre en pause pendant l'enregistrement. whatSnap peut en retirer le bruit de fond.
+  - La transcription des messages vocaux, par un service de reconnaissance vocale compatible OpenAI que vous configurez (désactivée par défaut). Voir [Transcrire les messages vocaux](#transcrire-les-messages-vocaux).
   - Les sondages, quiz et évènements. Les sondages peuvent se terminer à une heure choisie, masquer qui a voté et voir leur question modifiée, quand WhatsApp active ces fonctions pour votre compte.
   - Les stickers sonores, les morceaux de musique partagés, et les messages récents qu'un membre partage avec vous quand il vous ajoute à un groupe.
   - Les mentions, aperçus de liens et messages éphémères.
@@ -38,7 +39,7 @@ Vous utilisez whatSnap à vos propres risques. Si vous ne pouvez pas vous permet
   - whatSnap se reconnecte tout seul si votre réseau coupe pendant un appel.
 - Plusieurs comptes WhatsApp dans une seule fenêtre. Chaque compte reste connecté et vous avertit, et vous passez de l'un à l'autre avec `Ctrl+Maj+A`.
 - Une visionneuse de statuts et un lecteur vidéo intégrés.
-- Les émojis et les stickers, y compris la boutique de stickers de WhatsApp et vos stickers favoris.
+- Les émojis, les stickers et les GIF, y compris la boutique de stickers de WhatsApp, vos stickers favoris et la recherche de GIF avec les mêmes catégories que WhatsApp Web.
 - La vérification orthographique dans le champ de message, avec le correcteur de Windows.
 - Les listes de discussions et les filtres, le verrouillage des discussions, la sourdine, l'épinglage, l'archivage, l'exportation et le signalement.
 - Des paramètres synchronisés avec WhatsApp Web et WhatsApp pour Windows.
@@ -55,13 +56,19 @@ La version contient ces fichiers :
 - `whatSnap_setup.exe` installe whatSnap. Le programme d'installation peut ajouter une icône sur le bureau, et ajouter whatSnap au menu Partager de Windows.
 - `whatSnap.zip` est la version portable. Décompressez-la dans un dossier, puis lancez `whatSnap.exe`. Gardez le dossier `backend` à côté de `whatSnap.exe`.
 - `whatSnap_setup-arm64.exe` et `whatSnap-arm64.zip` sont les mêmes fichiers pour les ordinateurs Windows sur ARM.
+- `whatSnap.AppImage` est la préversion pour Linux sur les ordinateurs x64. Elle fonctionne sur la plupart des distributions de 2022 ou plus récentes. Enregistrez-la dans votre dossier personnel, autorisez son exécution (dans les propriétés du fichier, ou avec `chmod +x whatSnap.AppImage`), puis ouvrez-la.
+- `whatSnap.tar.gz` est la même chose sous forme de dossier. Décompressez-le dans un dossier à part dans votre dossier personnel, puis lancez `whatSnap` depuis ce dossier.
+
+Il a aussi existé un `whatSnap.rpm` pendant peu de temps. Il ne reçoit plus de mises à jour : désinstallez-le avec `sudo dnf remove whatsnap`, puis utilisez l'AppImage. Votre compte et vos paramètres sont conservés.
+
+Les appels vidéo, le partage de l'écran ou du son de l'ordinateur, la lecture des vidéos, la vérification orthographique et la réponse depuis une notification ne sont pas encore disponibles sous Linux.
 
 ## Mises à jour
 whatSnap vérifie s'il existe une nouvelle version au démarrage. S'il en trouve une, il affiche les nouveautés et vous demande si vous voulez mettre à jour. Si vous acceptez, whatSnap télécharge la mise à jour, se ferme, l'installe et redémarre. Vous n'avez pas besoin d'associer à nouveau votre téléphone.
 
 Pour vérifier vous-même, utilisez `Aide -> Rechercher des mises à jour...`. Pour désactiver la vérification au démarrage, utilisez l'onglet Général des paramètres. Depuis la version 0.2.0, whatSnap se met toujours à jour vers la version de développement la plus récente ; il n'y a pas de canal stable à choisir.
 
-whatSnap n'installe une mise à jour que si sa signature est correcte. Une copie portable met à jour les fichiers de son propre dossier. Une copie installée lance le nouveau programme d'installation.
+whatSnap n'installe une mise à jour que si sa signature est correcte. Une copie portable met à jour les fichiers de son propre dossier, et une AppImage se remplace elle-même. Sous Linux, une copie placée dans un dossier où vous ne pouvez pas écrire se met à jour depuis l'endroit d'où vous l'avez installée. Une copie installée lance le nouveau programme d'installation.
 
 ## Indicateurs du serveur
 WhatsApp active les nouvelles fonctionnalités compte par compte, grâce à des indicateurs que son serveur envoie à chaque appareil associé. Pour les voir, utilisez `Aide -> Exporter les indicateurs du serveur...` et choisissez où enregistrer le fichier texte. Le fichier liste d'abord les indicateurs qui diffèrent des valeurs par défaut de WhatsApp Web, pour que les fonctionnalités reçues en avance par votre compte ressortent. Viennent ensuite les indicateurs que WhatsApp Web ne connaît pas encore, puis ceux qui correspondent aux valeurs par défaut.
@@ -110,6 +117,8 @@ La fenêtre principale a trois parties :
 - La discussion ouverte. Elle contient la liste Messages et le champ de message.
 
 Utilisez `Tab` et `Maj+Tab` pour passer d'un contrôle à l'autre. Utilisez `Alt+1` à `Alt+7` pour aller à une section depuis n'importe où. Ces raccourcis figurent dans le menu Aller.
+
+Dans n'importe quelle liste, tapez rapidement les premières lettres d'un nom pour y aller : `a`, `l`, `i` va à la première ligne qui commence par « Ali ». Tapez à nouveau la même lettre pour aller à la ligne suivante qui commence par elle. Attendez une seconde pour commencer une nouvelle recherche.
 
 Pour changer l'ordre des sections, sélectionnez une section dans la liste Navigation principale et appuyez sur `Ctrl+Maj+Flèche gauche` ou `Ctrl+Maj+Flèche droite`. Le menu Aller suit le même ordre. Les raccourcis `Alt` restent attachés à leur section.
 
@@ -166,6 +175,13 @@ La liste `Filtres` n'affiche que certaines discussions : Toutes les discussions,
 - `Ctrl+N` démarre une nouvelle discussion. Vous pouvez choisir un contact ou saisir un numéro de téléphone. Si WhatsApp a activé les noms d'utilisateur pour votre compte, vous pouvez aussi taper `@nomdutilisateur`, ou `@nomdutilisateur:clé` pour une personne qui utilise une clé de nom d'utilisateur. Si elle a besoin d'une clé que vous n'avez pas tapée, appuyez sur `Entrée` sur la ligne et saisissez-la.
 - `Ctrl+Maj+N` crée un nouveau groupe.
 - `Discussions -> Nouvelle communauté...` crée une nouvelle communauté.
+
+### Verrouillage de l'application
+Le verrouillage de l'application verrouille tout whatSnap avec un mot de passe, comme le verrouillage de l'application de WhatsApp Web. Activez-le dans `Paramètres -> Confidentialité -> Verrouillage de l'application` en cochant `Activer le verrouillage de l'application`. Une fenêtre demande le mot de passe deux fois, dans `Mot de passe` et `Confirmer le mot de passe` (6 à 128 lettres, chiffres et signes de ponctuation courants) ; appuyez sur `OK`. `Verrouiller automatiquement` choisit quand il se verrouille tout seul (après 1 minute, 15 minutes, 1 heure ou 8 heures sans utilisation). Le temps sans utilisation compte à partir de votre dernière frappe ou de votre dernier mouvement de souris pendant que whatSnap est la fenêtre active, ou à partir du moment où vous l'avez quitté.
+
+`Compte -> Verrouiller l'application` (`Ctrl+Maj+L`) le verrouille immédiatement. Si le verrouillage est désactivé, il ouvre les paramètres sur `Activer le verrouillage de l'application` à la place. Pendant que whatSnap est verrouillé, il est déconnecté de WhatsApp : aucun message, appel ni notification n'arrive, et la fenêtre n'affiche que l'écran de verrouillage. Tapez votre mot de passe et appuyez sur `Déverrouiller`. whatSnap démarre aussi verrouillé.
+
+whatSnap conserve les discussions de chaque compte dans une base de données chiffrée. Sa clé est protégée par Windows pour votre compte utilisateur et, quand le verrouillage est activé, aussi par votre mot de passe. Tant qu'il est verrouillé, whatSnap n'ouvre même pas la base de données. Sans le mot de passe, la seule façon de revenir est donc de vous déconnecter : appuyez sur `Mot de passe oublié ?` sur l'écran de verrouillage. Cela supprime vos discussions sur cet ordinateur et désactive le verrouillage ; associez ensuite à nouveau whatSnap depuis votre téléphone. Après 10 mots de passe erronés, whatSnap vous déconnecte de la même façon, comme le fait WhatsApp Web. Pour changer le moment du verrouillage, choisissez une autre durée dans `Verrouiller automatiquement` ; le changement s'applique immédiatement. Pour désactiver le verrouillage, décochez `Activer le verrouillage de l'application` et tapez votre mot de passe actuel.
 
 ### Discussions verrouillées
 Une discussion verrouillée n'apparaît pas dans la liste des discussions. Quand vous avez des discussions verrouillées, un bouton `Discussions verrouillées` apparaît sous `Nouvelle discussion`. Appuyez dessus et saisissez votre code secret pour les afficher.
@@ -237,6 +253,13 @@ Le message le plus récent est en bas. Quand vous remontez, whatSnap charge les 
 | `S` | Marquer comme important ou retirer des importants. |
 | `F` | Transférer. |
 | `V` | Voter à un sondage, ou répondre à un évènement. |
+| `I` | Infos du message : qui a reçu et lu votre message, ou les votes d'un sondage. |
+| `P` | Répondre en privé à un message de groupe. |
+| `D` | Télécharger le fichier du message. |
+| `Ctrl+S` | Enregistrer le fichier ou le message vocal dans un fichier de votre choix. S'il n'est pas encore téléchargé, le télécharger. |
+| `Ctrl+R` | Réessayer d'envoyer votre message en attente ou en échec. |
+| `Ctrl+Maj+C` | Copier un lien du message. S'il y en a plusieurs, en choisir un. |
+| `X` | Transcrire un message vocal. |
 | `Suppr` | Supprimer. |
 | `Alt+Maj+R` | Réagir, ou voir qui a réagi. |
 | `Ctrl+1` à `Ctrl+0` | Réagir avec l'une de vos 10 réactions rapides. Appuyez à nouveau pour retirer la réaction. |
@@ -247,18 +270,33 @@ Le message le plus récent est en bas. Quand vous remontez, whatSnap charge les 
 
 Partout dans une discussion ouverte, `Alt+Maj+1` lit le message le plus récent, `Alt+Maj+2` celui d'avant, et ainsi de suite jusqu'à `Alt+Maj+0` pour le 10e plus récent, sans déplacer le curseur dans la liste des messages. Appuyez deux fois rapidement sur la même touche pour ouvrir ce message dans la fenêtre `Afficher le texte du message`. Si les messages les plus récents ne sont pas chargés parce que vous êtes remonté dans la discussion, appuyez d'abord sur `Fin` dans la liste des messages.
 
-Si `Taper une lettre dans la liste des messages commence un message` est activé dans les paramètres, taper une lettre, un chiffre ou un signe de ponctuation dans la liste vous amène dans le champ de message avec ce caractère. Les touches-lettres de la liste nécessitent alors `Alt` : `Alt+R` répond, `Alt+F` transfère, `Alt+S` marque comme important, `Alt+V` vote et `Alt+J` recule. `Alt+E`, `Alt+L` et `Alt+T` restent `Aller au champ de message` et `Lire à voix haute les nouveaux messages` ; pour modifier, avancer ou entendre l'état depuis la liste, attribuez donc d'autres touches à ces actions dans `Raccourcis clavier...`.
+Si `Taper une lettre dans la liste des messages commence un message` est activé dans les paramètres, taper une lettre, un chiffre ou un signe de ponctuation dans la liste vous amène dans le champ de message avec ce caractère. Les touches-lettres de la liste nécessitent alors `Alt` : `Alt+R` répond, `Alt+F` transfère, `Alt+S` marque comme important, `Alt+V` vote, `Alt+X` transcrit et `Alt+J` recule. `Alt+E`, `Alt+I`, `Alt+L` et `Alt+T` restent `Aller au champ de message`, `Infos de la discussion` et `Lire à voix haute les nouveaux messages` ; pour modifier, voir les infos d'un message, avancer ou entendre l'état depuis la liste, attribuez donc d'autres touches à ces actions dans `Raccourcis clavier...`.
 
 Pendant la lecture d'un message vocal, `Flèche gauche` et `J` reculent de 5 secondes, `Flèche droite` et `L` avancent de 5 secondes. Pour reculer et avancer d'une autre durée, de 2 secondes à 1 minute, utilisez `Reculer et avancer dans les messages vocaux de` dans l'onglet Discussions des paramètres. Quand le message est en pause, ces touches ne font rien, il reste donc en pause. Pour changer la vitesse, appuyez sur `[` pour ralentir ou `]` pour accélérer, ou utilisez le bouton de vitesse. Son nom est la vitesse actuelle, par exemple `1.0x`. Comme sur WhatsApp Web, la vitesse choisie est conservée pour tous les messages vocaux.
 
-Pour arrêter un message vocal, appuyez sur `Maj+Espace`. La prochaine fois que vous le lirez, il repartira du début. Quand vous fermez la discussion ou en ouvrez une autre, le message vocal s'arrête aussi.
+Si vous lisez un autre message vocal pendant qu'un premier est en lecture ou en pause, whatSnap retient où le premier en était : le relire reprend à cet endroit, jusqu'à la fermeture de whatSnap. Un message lu jusqu'au bout repart du début. Pour arrêter un message vocal, appuyez sur `Maj+Espace`. La prochaine fois que vous le lirez, il repartira du début. Quand vous fermez la discussion ou en ouvrez une autre, le message vocal s'arrête aussi.
 
-Le menu d'actions d'un message contient ces éléments, quand ils s'appliquent au message : `Copier`, `Copier le lien`, `Répondre`, `Répondre en privé`, `Transférer...`, `Modifier`, `Supprimer`, `Réagir...` (ou `Réactions...` quand vous ne pouvez pas réagir), `Marquer comme important` ou `Retirer des importants`, `Réessayer l'envoi`, `Redemander`, `Enregistrer le message vocal...`, `Infos du message`, `Copier toutes les photos`, `Copier le numéro`, `Écrire au numéro`, `Écrire au contact`, `Voir le contact...`, `Télécharger le contact...`, `Ouvrir dans Maps`, `Jouer le son`, `Modifier la question du sondage...` et `Signaler...`. `Copier le lien` copie un lien du message, et demande lequel s'il y en a plusieurs. Quand vous réagissez, whatSnap annonce « Réaction avec » suivi de l'émoji, ou « Réaction retirée ». Dans un groupe, un sous-menu pour l'expéditeur vous permet de lui écrire ou de l'appeler. Dans une chaîne, un sous-menu permet d'épingler une publication, ou de voir qui a réagi ou voté.
+### Transcrire les messages vocaux
+
+whatSnap peut convertir un message vocal en texte, pour que vous le lisiez avec votre lecteur d'écran ou votre afficheur braille au lieu de l'écouter. Il utilise un service de reconnaissance vocale que vous choisissez : OpenAI, Groq, ou votre propre serveur, par exemple un serveur faster-whisper auto-hébergé. Tout service qui propose un point d'accès `/audio/transcriptions` compatible OpenAI fonctionne. Rien de plus n'est téléchargé ni installé.
+
+La transcription est désactivée tant que vous ne l'activez pas. Les messages vocaux que vous transcrivez sont envoyés à ce service, et rien n'est envoyé tant que vous ne demandez pas de transcription. Pour la configurer, ouvrez l'onglet Discussions des paramètres, activez `Transcrire les messages vocaux avec un service de reconnaissance vocale en ligne`, et remplissez :
+
+- `Adresse du serveur` : l'adresse de l'API du service, par exemple `https://api.openai.com/v1` pour OpenAI ou `https://api.groq.com/openai/v1` pour Groq. Pour votre propre serveur, utilisez son adresse, par exemple `http://localhost:8000/v1`.
+- `Clé d'API` : la clé de votre compte auprès du service. Laissez-la vide si votre serveur n'en demande pas. whatSnap conserve la clé dans le Gestionnaire d'identification de Windows : elle n'est donc jamais dans le fichier de paramètres ni dans une sauvegarde des paramètres.
+- `Modèle` : `whisper-1` par défaut, celui d'OpenAI. Groq l'appelle par exemple `whisper-large-v3-turbo`, et votre propre serveur nomme ses modèles dans sa documentation.
+- `Langue parlée` : un code à deux lettres comme `fr` ou `en`, si vos messages vocaux sont toujours dans la même langue. Laissez vide pour que le service détecte la langue.
+
+Pour transcrire un message vocal, sélectionnez-le et appuyez sur `X`, ou choisissez `Transcrire en texte` dans son menu d'actions. whatSnap annonce « Transcription du message vocal... », puis lit la transcription. La transcription est ajoutée au message dans la liste, après sa durée, par exemple `Message vocal Durée : 0:12. Transcription : À huit heures.` Pour la lire mot à mot ou la copier, appuyez sur `Maj+Entrée`. whatSnap conserve la transcription : appuyer à nouveau sur `X` sur ce message la lit sans interroger le service. Pour la redemander, par exemple après avoir changé de modèle ou de langue, choisissez `Retranscrire en texte` dans le menu d'actions. Quand un message est supprimé, sa transcription l'est aussi. Les messages vocaux à vue unique ne peuvent pas être transcrits.
+
+Le menu d'actions d'un message contient ces éléments, quand ils s'appliquent au message : `Copier`, `Copier le lien`, `Répondre`, `Répondre en privé`, `Transférer...`, `Modifier`, `Supprimer`, `Réagir...` (ou `Réactions...` quand vous ne pouvez pas réagir), `Marquer comme important` ou `Retirer des importants`, `Réessayer l'envoi`, `Redemander`, `Enregistrer le message vocal...`, `Infos du message`, `Copier toutes les photos`, `Transcrire en texte` ou `Retranscrire en texte`, `Copier le numéro`, `Écrire au numéro`, `Écrire au contact`, `Voir le contact...`, `Télécharger le contact...`, `Ouvrir dans Maps`, `Jouer le son`, `Modifier la question du sondage...` et `Signaler...`. `Copier le lien` copie un lien du message, et demande lequel s'il y en a plusieurs. Quand vous réagissez, whatSnap annonce « Réaction avec » suivi de l'émoji, ou « Réaction retirée ». Dans un groupe, un sous-menu pour l'expéditeur vous permet de lui écrire ou de l'appeler. Dans une chaîne, un sous-menu permet d'épingler une publication, ou de voir qui a réagi ou voté.
 
 ### Réactions
 Un message qui a des réactions les lit après son texte. Dans un groupe avec 4 réactions ou plus, il lit combien de personnes ont réagi avec chaque émoji, par exemple « réactions : 👍 3 dont vous, ❤️ 2 ». Sinon, il lit chaque personne, par exemple « Amir a réagi avec 👍 ». Dans les deux cas, il en lit 5 au maximum, puis « et 3 autres réactions ». `Comment les réactions sont lues dans les discussions`, dans l'onglet Discussions des paramètres, permet de toujours utiliser le décompte, ou toujours les noms.
 
 Quand le message sélectionné a des réactions, un bouton `Voir les réactions` suit la liste des messages dans l'ordre de tabulation. Il ouvre la liste des personnes qui ont réagi.
+
+Quand une discussion a des messages épinglés, une liste `Messages épinglés` se trouve juste avant la liste des messages, comme la barre des messages épinglés en haut d'une discussion sur WhatsApp Web. Appuyez sur `Maj+Tab` dans la liste des messages pour l'atteindre. Flèche haut et Flèche bas passent d'un message épinglé à l'autre, du plus ancien au plus récent, et `Entrée` va à ce message dans la discussion. Le menu contextuel contient aussi `Désépingler`. La liste n'apparaît pas quand rien n'est épinglé.
 
 `Alt+Maj+R`, ou `Réagir...` dans le menu d'actions, ouvre la fenêtre des réactions. Quand personne n'a encore réagi, elle contient un champ `Rechercher un émoji` et une liste `Réactions` avec vos réactions rapides en premier, puis les émojis utilisés récemment. Dans la liste, `Entrée` réagit avec l'émoji sélectionné, les chiffres `1` à `0` réagissent avec vos réactions rapides, et `Suppr` retire votre réaction. Choisir l'émoji avec lequel vous avez déjà réagi le retire aussi. Quand des personnes ont réagi, la fenêtre a deux onglets, `Réagir` et `Qui a réagi` ; `Ctrl+Tab` passe de l'un à l'autre. `Qui a réagi` liste chaque personne avec son émoji et le moment de sa réaction, et `Filtrer par réaction` n'affiche qu'un seul émoji. Sur votre propre ligne, `Suppr` retire votre réaction.
 
@@ -298,7 +336,7 @@ Les nouveaux messages de la discussion ouverte sont lus à voix haute. Pour arr�
 - Pour modifier, appuyez sur `E` sur votre message. Dans le champ de message vide, `Flèche haut` modifie votre dernier message, comme WhatsApp sur téléphone et sur Windows. Seul votre tout dernier message peut être modifié de cette façon, et seulement tant que WhatsApp permet encore de le modifier. Pour désactiver cela, utilisez `Flèche haut dans un champ de message vide modifie votre dernier message` dans l'onglet Discussions des paramètres. Pour arrêter la modification, appuyez sur `Échap` ou utilisez `Annuler la modification`.
 - Pour mentionner quelqu'un dans un groupe, tapez `@` puis les premières lettres de son nom.
 - Quand vous tapez un lien, whatSnap affiche son aperçu au-dessus du champ de message dès que vous arrêtez de taper, comme WhatsApp Web. Appuyez sur `Maj+Tab` dans le champ de message pour l'atteindre : il lit « Aperçu du lien : », le titre et la description, puis « Retirer ». Appuyez dessus pour envoyer le message sans l'aperçu. Le champ de message s'agrandit pendant la saisie, jusqu'à six lignes.
-- `Alt+Maj+E` ouvre le panneau des émojis. `Alt+Maj+S` ouvre les stickers. Dans le panneau des émojis, `Flèche bas` dans le champ de recherche va aux résultats.
+- `Alt+Maj+E` ouvre le panneau des émojis. `Alt+Maj+S` ouvre les stickers. L'onglet `GIF` de la même fenêtre (`Ctrl+Tab` passe d'un onglet à l'autre) propose les GIF tendance, des catégories et une recherche. `Entrée` sur un GIF l'envoie. Ce que vous recherchez est envoyé à GIPHY ou Klipy, comme sur WhatsApp Web. Dans les onglets des émojis et des GIF, `Flèche bas` dans le champ de recherche va aux résultats.
 - Pour trouver un émoji pendant la saisie, comme sur WhatsApp Web, tapez `:` puis au moins deux lettres de son nom anglais, par exemple `:smi`. Vous pouvez taper plusieurs mots, séparés par une espace, par exemple `:white cane`. Une liste de 10 émojis au maximum apparaît sous le champ de message. Utilisez `Flèche haut` et `Flèche bas` pour choisir, et `Entrée` ou `Tab` pour l'insérer. `Échap` ferme la liste.
 - Pour mettre en forme du texte comme sur WhatsApp Web, sélectionnez-le et appuyez sur `Ctrl+B` pour le gras, `Ctrl+I` pour l'italique, `Ctrl+Maj+X` pour le barré, ou `Ctrl+Maj+I` pour le code en ligne. Appuyez à nouveau sur les mêmes touches pour retirer la mise en forme. Sans sélection, ces touches insèrent les deux marques avec le curseur entre elles. whatSnap écrit les marques propres à WhatsApp, comme `*gras*` et `_italique_`, que tout le monde voit mises en forme.
 
@@ -377,7 +415,7 @@ Infos du contact (`Alt+I` dans une discussion individuelle) et Infos du groupe s
 
 - `Coordonnées du contact...` (une personne seulement) : ouvre une fenêtre avec son nom, son numéro de téléphone, ses infos et les boutons `Appel vocal`, `Appel vidéo`, `Modifier le contact` et `Supprimer le contact`.
 - `Verrouiller cette discussion` : un interrupteur pour verrouiller la discussion.
-- `Discussion restreinte (modifiée sur votre téléphone)` : affiché uniquement quand la discussion est restreinte. Comme sur WhatsApp Web, il est toujours grisé, car seul votre téléphone peut le modifier.
+- `Discussion restreinte (modifiée sur votre téléphone)` : affiché uniquement quand la discussion est restreinte. Comme sur WhatsApp Web, il est toujours grisé, car seul votre téléphone peut le modifier. Tant qu'une discussion est restreinte, ses nouveaux messages restent sur votre téléphone, comme sur WhatsApp Web : whatSnap ne les affiche pas et n'envoie rien dans la discussion, et le champ de message est remplacé par un bouton `Pour envoyer et recevoir de nouveaux messages dans cette discussion, utilisez votre téléphone principal. En savoir plus`, qui ouvre la page d'aide de WhatsApp.
 - `Paramètres de notification...`, `Messages éphémères...` (sauf dans les chaînes) et `Confidentialité avancée de la discussion...` (sauf dans les chaînes et les listes de diffusion).
 - `Messages importants` : va à la liste des messages importants.
 - `Exporter la discussion...`, `Effacer la discussion...`, `Bloquer le contact...` ou `Débloquer le contact` (une personne seulement), `Signaler...` et `Supprimer la discussion...`.
@@ -402,9 +440,9 @@ Pour appeler, ouvrez une discussion et utilisez `Appel` ou `Appel vidéo`. Vous 
 
 Quand vous appelez quelqu'un, la fenêtre d'appel affiche le nom de la personne appelée et son numéro de téléphone, si whatSnap le connaît. En dessous, elle indique où en est l'appel, comme WhatsApp : `Appel en cours...` jusqu'à ce que son téléphone reçoive l'appel, puis `Sonnerie en cours...`, et `Connexion...` quand la personne répond.
 
-Quand un appel arrive, la fenêtre d'appel s'ouvre et whatSnap joue la sonnerie. Appuyez sur `Alt+Maj+Y` pour répondre, ou sur `Alt+Maj+N` pour refuser. Ces deux raccourcis fonctionnent depuis tous les programmes, mais seulement pendant qu'un appel sonne. Si un autre programme utilise l'un d'eux, whatSnap vous le signale. `Ignorer` (ou `Échap`) ferme la fenêtre d'appel et coupe la sonnerie, mais l'appel continue de sonner : une barre en haut de la fenêtre principale propose alors `Ouvrir la fenêtre d'appel`, `Répondre` et `Refuser`. Quand un appel se termine, la fenêtre d'appel reste ouverte avec `Rappeler` et `Fermer`.
+Quand un appel arrive, la fenêtre d'appel s'ouvre et whatSnap joue la sonnerie. Appuyez sur `Alt+Maj+Y` pour répondre, ou sur `Alt+Maj+N` pour refuser. Ces deux raccourcis fonctionnent depuis tous les programmes, mais seulement pendant qu'un appel sonne. Si un autre programme utilise l'un d'eux, whatSnap vous le signale. `Ignorer` (ou `Échap`) ferme la fenêtre d'appel et coupe la sonnerie, mais l'appel continue de sonner : une barre en haut de la fenêtre principale propose alors `Ouvrir la fenêtre d'appel`, `Répondre` et `Refuser`. Quand un appel se termine, la fenêtre d'appel reste ouverte avec `Rappeler` et `Fermer`. La fenêtre d'appel fonctionne même quand une fenêtre comme Infos du contact ou Paramètres est ouverte : vous pouvez répondre, refuser ou raccrocher sans la fermer d'abord.
 
-Si quelqu'un appelle alors que vous êtes déjà en appel, l'appel n'est pas refusé : whatSnap annonce qui appelle et joue la tonalité d'appel en attente (deux bips courts). La fenêtre d'appel affiche alors `Raccrocher et répondre` et `Refuser l'appel en attente`, et `Alt+Maj+Y` et `Alt+Maj+N` font la même chose. Si votre appel en cours se termine d'abord, l'appel en attente sonne comme un appel normal. Si l'appelant abandonne, whatSnap vous signale que vous l'avez manqué. Un seul appel peut être en attente ; un troisième appelant entend que vous êtes occupé.
+Si quelqu'un appelle alors que vous êtes déjà en appel, l'appel n'est pas refusé : whatSnap annonce qui appelle et joue la tonalité d'appel en attente (deux bips courts). Le focus reste où il était. La zone d'infos de l'appel ajoute l'appel en attente sous votre appel en cours, avec le nom et le numéro de l'appelant. La fenêtre d'appel affiche alors `Raccrocher et répondre`, `Refuser l'appel en attente`, `Mettre l'appel en attente en silencieux` (arrête la tonalité, l'appel continue de sonner pour l'appelant) et `Mettre (nom) en silencieux jusqu'à la fin de cet appel` (rend aussi silencieux les autres appels de cette personne jusqu'à la fin de votre appel en cours). `Alt+Maj+Y` et `Alt+Maj+N` répondent à l'appel en attente ou le refusent. Si votre appel en cours se termine d'abord, l'appel en attente sonne comme un appel normal. Si l'appelant abandonne, whatSnap vous signale que vous l'avez manqué. Les appels en attente mis en silencieux, refusés et manqués restent dans l'onglet Appels. Un appel mis en silencieux est quand même annoncé, plus discrètement, et ses boutons restent affichés. Un seul appel peut être en attente ; un troisième appelant entend que vous êtes occupé. Les réglages de l'appel en attente se trouvent dans l'onglet Notifications.
 
 La fenêtre d'appel contient ces boutons :
 
@@ -421,12 +459,22 @@ Dans la fenêtre d'appel, `Ctrl+Maj+V` allume ou éteint la caméra, `Ctrl+Maj+S
 
 Dans un appel de groupe, la liste Participants indique qui est dans l'appel, et signale quand quelqu'un a le micro coupé. Comme dans WhatsApp, tout participant à un appel de groupe peut utiliser `Couper le micro de` pour couper le micro de la personne sélectionnée ; le bouton est grisé si son micro est déjà coupé. `Retirer` n'apparaît que dans un appel lancé depuis un lien d'appel que vous avez créé ou dont vous êtes admin. Quand vous sélectionnez une personne qui n'est pas dans l'appel, par exemple parce qu'elle l'a manqué ou refusé, `Faire sonner` l'appelle à nouveau. Tant qu'elle sonne encore, le même bouton devient `Arrêter de faire sonner` et arrête de la faire sonner. Dans un appel lancé depuis un lien d'appel que vous avez créé, `Approuver les nouveaux participants` fait attendre les personnes jusqu'à ce que vous les fassiez entrer. Utilisez `Faire entrer` et `Ne pas faire entrer` pour chacune. Vous pouvez aussi choisir votre micro, votre haut-parleur et votre caméra dans la fenêtre d'appel.
 
+### La section Appels
+- `En cours` se trouve en haut pendant que vous êtes en appel ou qu'un appel de groupe que vous pouvez rejoindre est en cours. Il indique où a lieu l'appel et combien de personnes y participent. Appuyez sur `Entrée` dessus pour le rejoindre, ou pour revenir à l'appel en cours.
+- `Nouvel appel` (aussi `Appels -> Nouvel appel...`) ouvre la liste de vos contacts et groupes. Appuyez sur `Espace` pour cocher un groupe, ou jusqu'à 31 personnes pour un appel de groupe avec elles seules, puis choisissez `Appel vocal` ou `Appel vidéo`. `Appels -> Composer un numéro...` appelle un numéro qui n'est pas dans vos contacts.
+- `Filtre` affiche tous les appels, ou seulement les appels manqués, entrants, sortants ou de groupe.
+- Les appels successifs avec la même personne partagent une seule ligne, qui présente le plus récent et leur nombre, par exemple `(2 manqués)` ou `(2 appels)`. Les appels manqués, ceux auxquels vous avez répondu et ceux que vous avez passés ont chacun leur propre ligne. Pour donner à chaque appel sa propre ligne, appuyez sur le bouton `Afficher les appels séparément` ou sur `Alt+Maj+G` ; le bouton devient alors `Grouper les appels répétés`, qui les regroupe à nouveau. Quand les appels sont groupés, `Entrée` sur une ligne ouvre votre historique des appels avec cette personne ; là, `Entrée` sur un appel la rappelle, et `Échap` revient à la liste. Quand chaque appel a sa propre ligne, `Entrée` rappelle la personne.
+- Quand vous sélectionnez une ligne, les boutons pour appeler, écrire, ou ajouter la personne ou le groupe à vos favoris suivent la liste, puis `Afficher l'historique des appels avec (nom)` si vous avez eu des appels avec eux. Il ouvre leurs appels, comme `Entrée` sur une ligne quand les appels sont groupés. Pour un appel de groupe, l'historique des appels indique aussi qui a rejoint et qui ne l'a pas fait.
+- Vos favoris sont listés au-dessus de vos appels. `Plus... -> Gérer les favoris...` les ajoute, les retire et les réordonne, et `Alt+Flèche haut` et `Alt+Flèche bas` déplacent celui qui est sélectionné. WhatsApp utilise les mêmes favoris sur tous vos appareils.
+- Le nombre à côté de `Appels` dans la liste Navigation principale est le nombre d'appels manqués depuis votre dernière visite dans la section Appels.
+
 ### Supprimer des appels
-Dans la section Appels, sélectionnez un appel sous Appels récents et appuyez sur `Suppr`, ou ouvrez son menu contextuel et choisissez `Supprimer l'appel`. Pour supprimer tous vos appels, choisissez `Effacer le journal d'appels...` dans ce même menu. whatSnap supprime un appel de la même façon que WhatsApp Web, l'appel est donc aussi supprimé sur vos autres appareils associés.
+Dans la section Appels, sélectionnez un appel sous Appels récents et appuyez sur `Suppr`, ou ouvrez son menu contextuel et choisissez `Supprimer l'appel`. Une ligne groupée supprime tous les appels qu'elle contient, après confirmation ; pour n'en supprimer qu'un, appuyez sur `Suppr` dessus dans l'historique des appels. Pour en supprimer plusieurs, choisissez `Plus... -> Sélectionner des appels`, appuyez sur `Espace` sur chacun, puis sur `Suppr`. Pour supprimer tous vos appels, choisissez `Plus... -> Effacer le journal d'appels...`. whatSnap supprime un appel de la même façon que WhatsApp Web, l'appel est donc aussi supprimé sur vos autres appareils associés.
 
 ### Liens d'appel
 - `Appels -> Créer un lien d'appel...` crée un lien que n'importe qui peut utiliser pour rejoindre un appel. Dans la fenêtre Lien d'appel, `Approuver les nouveaux participants` fait attendre les personnes jusqu'à ce que vous les fassiez entrer, comme sur WhatsApp Web.
 - `Appels -> Rejoindre un appel par lien...` rejoint un appel à partir d'un lien.
+- Les deux se trouvent aussi sous `Plus...` dans la section Appels, et `Nouveau lien d'appel...` se trouve dans la fenêtre Nouvel appel.
 - Comme sur WhatsApp Web, vous recevez une notification quand quelqu'un rejoint un appel par votre lien, ou attend que vous le fassiez entrer.
 
 ## Statut
@@ -532,8 +580,10 @@ Les choix des réglages « Qui peut » sont Tout le monde, Mes contacts, Mes con
 - `Comment les réactions sont lues dans les discussions` : décompte dans les groupes avec 4 réactions ou plus (par défaut), toujours le décompte, ou toujours chaque personne.
 - `Personnaliser les réactions rapides (Ctrl+1 à Ctrl+0)...` : choisir l'émoji de chaque touche.
 - `Lire automatiquement le message vocal suivant`
+- `Afficher le bouton Lire le message vocal après les messages` : activé par défaut. Désactivé, `Tab` depuis la liste des messages le saute, et `Entrée` sur un message vocal le lit toujours. Seul ce bouton est masqué ; les boutons comme `Télécharger` restent.
 - `Vitesse de lecture par défaut`
 - `Reculer et avancer dans les messages vocaux de` : de 2 secondes à 1 minute. 5 secondes par défaut.
+- `Transcrire les messages vocaux avec un service de reconnaissance vocale en ligne`, avec `Adresse du serveur`, `Clé d'API`, `Modèle` et `Langue parlée`. Désactivé par défaut. Voir [Transcrire les messages vocaux](#transcrire-les-messages-vocaux).
 - `Vérifier l'orthographe dans le champ de message`
 - `Annoncer quand un mot saisi est mal orthographié`
 - `Lire automatiquement le statut suivant`
@@ -552,6 +602,9 @@ Les choix des réglages « Qui peut » sont Tout le monde, Mes contacts, Mes con
 - `Notifications d'appel`
 - `Sons d'appel entrant` : jouer la sonnerie pour les appels entrants.
 - `Sonnerie d'appel` et `Sonnerie d'appel de groupe` : `WhatsApp`, les sonneries fournies avec Windows (`Windows Ring 1` à `10` et `Windows Alarm 1` à `10`), ou `Fichier son personnalisé`, avec un bouton `Choisir le fichier...` après chacune. La sonnerie se répète jusqu'à ce que vous répondiez ou que l'appel s'arrête. Un court extrait est joué quand vous en choisissez une.
+- `Notifications d'appel en attente` : afficher une notification quand quelqu'un appelle pendant un appel.
+- `Son d'appel en attente` : jouer la tonalité d'appel en attente.
+- `Mettre en silencieux les appels répétés` : quand une personne dont vous avez refusé ou manqué l'appel en attente rappelle pendant le même appel, ne jouer aucune tonalité et n'afficher aucune notification. Activé par défaut.
 - `Aucun son de message quand le mode Ne pas déranger de Windows, un jeu en plein écran ou une présentation est actif`
 
 La façon dont les comptes non affichés vous avertissent se règle pour chaque compte dans la fenêtre Comptes.
@@ -710,6 +763,7 @@ Ces touches ne peuvent pas être modifiées :
 | Envoyer le message vocal | Aucun | `Ctrl+Entrée` |
 | Activer ou couper le micro | Appels | `Ctrl+M` |
 | Raccrocher | Appels | `Ctrl+W` |
+| Grouper les appels répétés | Appels | `Alt+Maj+G` |
 | Répondre à l'appel entrant | Appels, global | `Alt+Maj+Y` |
 | Refuser l'appel entrant | Appels, global | `Alt+Maj+N` |
 | Annoncer uniquement l'état et l'heure | Messages | `T` |
@@ -724,6 +778,13 @@ Ces touches ne peuvent pas être modifiées :
 | Message vocal : arrêter | Messages | `Maj+Espace` |
 | Message vocal : plus lent | Messages | `[` |
 | Message vocal : plus rapide | Messages | `]` |
+| Message vocal : transcrire | Messages | `X` |
+| Infos du message | Messages | `I` |
+| Enregistrer le fichier sous | Messages | `Ctrl+S` |
+| Télécharger le fichier | Messages | `D` |
+| Répondre en privé | Messages | `P` |
+| Réessayer l'envoi | Messages | `Ctrl+R` |
+| Copier un lien | Messages | `Ctrl+Maj+C` |
 | Activer ou désactiver le mode sélection | Messages | `Ctrl+Espace` |
 | Afficher le texte du message | Messages | `Maj+Entrée` |
 | Lire le message le plus récent à Lire le 10e message le plus récent | Conversation | `Alt+Maj+1` à `Alt+Maj+9`, et `Alt+Maj+0` pour le 10e |
