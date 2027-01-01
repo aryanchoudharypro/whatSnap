@@ -242,6 +242,8 @@ func (acc *Account) migrateDB() error {
 	// v4: Meta AI replies were all stored as "[Unsupported Message]" because
 	// their rich response JSON was parsed one level too deep.
 	acc.runOnce("backfill_template_messages_v4", acc.backfillTemplateMessages)
+	// v5: Meta AI replies holding only a list card were stored that way too.
+	acc.runOnce("backfill_template_messages_v5", acc.backfillTemplateMessages)
 	acc.runOnce("backfill_album_messages_v1", acc.backfillAlbumMessages)
 	acc.runOnce("backfill_album_association_v1", acc.backfillAlbumAssociation)
 	acc.runOnce("backfill_media_sizes_v1", acc.backfillMediaSizes)

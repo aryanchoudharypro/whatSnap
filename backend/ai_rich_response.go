@@ -22,6 +22,8 @@ type unifiedResponse struct {
 	FooterSections  []unifiedSection  `json:"footer_sections"`
 	EmbeddedScreens []json.RawMessage `json:"embedded_screens"`
 	NestedResponses []unifiedResponse `json:"nested_responses"`
+	// Kept raw so a card in a shape we don't know can't fail the whole reply.
+	PassthroughPayload json.RawMessage `json:"passthrough_payload"`
 }
 
 type unifiedSection struct {
@@ -292,6 +294,52 @@ func unifiedLinesCapped(resp unifiedResponse, follow *[]string, sources *[]unifi
 	return lines
 }
 
+// agentCardText returns the title and subtitle of a list card, which Meta AI
+// agents send beside the sections, often with no other text. It mirrors WA
+// Web's getHatchJarvisListText: other kinds of card have no text there either.
+func agentCardText(payload json.RawMessage) string {
+	if len(payload) == 0 {
+		return ""
+	}
+	var card struct {
+		TypeName      string `json:"__typename"`
+		SchemaVersion string `json:"envelope_schema_version"`
+		Envelope      string `json:"jarvis_envelope"`
+	}
+	if json.Unmarshal(payload, &card) != nil ||
+		card.TypeName != "XMSGGenAIJarvisPayload" || card.SchemaVersion != "1" {
+		return ""
+	}
+	var envelope struct {
+		Row struct {
+			EventName string `json:"event_name"`
+			Payload   struct {
+				Kind string          `json:"kind"`
+				Data json.RawMessage `json:"data"`
+			} `json:"payload"`
+		} `json:"stream_event_row"`
+	}
+	if json.Unmarshal([]byte(card.Envelope), &envelope) != nil ||
+		envelope.Row.EventName != "delta.presentation" || envelope.Row.Payload.Kind != "generic_list" {
+		return ""
+	}
+	// any, not string: one field of another type must not lose the other.
+	var data struct {
+		Title    any `json:"title"`
+		Subtitle any `json:"subtitle"`
+	}
+	if json.Unmarshal(envelope.Row.Payload.Data, &data) != nil {
+		return ""
+	}
+	var parts []string
+	for _, value := range []any{data.Title, data.Subtitle} {
+		if s, ok := value.(string); ok && strings.TrimSpace(s) != "" {
+			parts = append(parts, strings.TrimSpace(s))
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
 // unifiedResponseText renders a unifiedResponse JSON payload as plain text.
 func unifiedResponseText(data []byte) string {
 	var resp unifiedResponse
@@ -302,6 +350,11 @@ func unifiedResponseText(data []byte) string {
 	var follow []string
 	var sources []unifiedSource
 	lines := unifiedLines(resp, &follow, &sources)
+	if len(lines) == 0 {
+		if card := agentCardText(resp.PassthroughPayload); card != "" {
+			lines = append(lines, card)
+		}
+	}
 	if len(sources) > 0 {
 		var list []string
 		seen := map[string]bool{}

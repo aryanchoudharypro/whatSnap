@@ -1,9 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
+
+	"go.mau.fi/whatsmeow/proto/waAICommon"
+	"go.mau.fi/whatsmeow/proto/waE2E"
 )
 
 func TestUnifiedResponseText(t *testing.T) {
@@ -66,5 +70,47 @@ func TestUnifiedResponseTextWideNestingStops(t *testing.T) {
 	}
 	if strings.Contains(got, "child 599") {
 		t.Fatalf("content past the node cap rendered: %q", got)
+	}
+}
+
+func TestUnifiedResponseTextListCard(t *testing.T) {
+	payload := func(version, event, kind, data string) string {
+		envelope, _ := json.Marshal(fmt.Sprintf(`{"stream_event_row":{"event_name":%q,"payload":{"kind":%q,"data":%s}}}`, event, kind, data))
+		return fmt.Sprintf(`{"__typename":"XMSGGenAIJarvisPayload","envelope_schema_version":%s,"jarvis_envelope":%s}`, version, envelope)
+	}
+	const event, list = "delta.presentation", "generic_list"
+	const both = `{"title":" Trip ideas ","subtitle":"3 places","items":[]}`
+	text := `[{"view_model":{"primitive":{"__typename":"GenAIMarkdownTextUXPrimitive","text":"Hello"}}}]`
+	pill := `[{"view_model":{"primitive":{"__typename":"GenAIFollowUpSuggestionPillPrimitive","prompt_text":"More"}}}]`
+	for name, c := range map[string]struct{ sections, payload, want string }{
+		"title and subtitle": {`[]`, payload(`"1"`, event, list, both), "Trip ideas\n\n3 places"},
+		"title only":         {`[]`, payload(`"1"`, event, list, `{"title":"Trip ideas","subtitle":7}`), "Trip ideas"},
+		"subtitle only":      {`[]`, payload(`"1"`, event, list, `{"title":null,"subtitle":"3 places"}`), "3 places"},
+		"normal text wins":   {text, payload(`"1"`, event, list, both), "Hello"},
+		"with follow-up":     {pill, payload(`"1"`, event, list, both), "Trip ideas\n\n3 places\nSuggested follow-ups:\n- More"},
+		"other card kind":    {`[]`, payload(`"1"`, event, "browser_task", both), ""},
+		"other event":        {`[]`, payload(`"1"`, "delta.text", list, both), ""},
+		"other version":      {`[]`, payload(`"2"`, event, list, both), ""},
+		"data not an object": {`[]`, payload(`"1"`, event, list, `"x"`), ""},
+		"no data":            {`[]`, payload(`"1"`, event, list, `null`), ""},
+		"broken payload":     {text, `{"__typename":5}`, "Hello"},
+		"payload not object": {text, `"x"`, "Hello"},
+		"null payload":       {text, `null`, "Hello"},
+	} {
+		got := unifiedResponseText([]byte(`{"sections":` + c.sections + `,"passthrough_payload":` + c.payload + `}`))
+		if got != c.want {
+			t.Errorf("%s: got %q want %q", name, got, c.want)
+		}
+	}
+}
+
+func TestRichResponseMessageListCard(t *testing.T) {
+	data := `{"sections":[],"passthrough_payload":{"__typename":"XMSGGenAIJarvisPayload","envelope_schema_version":"1",` +
+		`"jarvis_envelope":"{\"stream_event_row\":{\"event_name\":\"delta.presentation\",\"payload\":{\"kind\":\"generic_list\",\"data\":{\"title\":\"Trip ideas\",\"subtitle\":\"3 places\"}}}}"}}`
+	msg := &waE2E.Message{RichResponseMessage: &waE2E.AIRichResponseMessage{
+		UnifiedResponse: &waAICommon.AIRichResponseUnifiedResponse{Data: []byte(data)},
+	}}
+	if got := (&Account{}).extractText(msg); got != "Trip ideas\n\n3 places" {
+		t.Fatalf("got %q", got)
 	}
 }
