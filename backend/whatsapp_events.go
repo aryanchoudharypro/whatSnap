@@ -2550,6 +2550,9 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 			acc.wa().Store.PushName = v.Action.GetName()
 			_ = acc.wa().Store.Save(context.Background())
 			go acc.broadcastOwnProfile()
+			// WA Web tells the server its name again here, and right after
+			// linking this is the first time there is one to go online with.
+			go acc.sendDesiredPresence(true)
 		}
 	case *events.DisableLinkPreviews:
 		go acc.noteDisableLinkPreviews(v)

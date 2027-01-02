@@ -116,6 +116,13 @@ fn process_id(hwnd: HWND) -> u32 {
 	pid
 }
 
+/// Whether the user is in whatSnap: any window of ours they can see is the
+/// one in front, a dialog or the call window as much as the main one.
+pub fn in_front() -> bool {
+	let front = unsafe { GetForegroundWindow() };
+	!front.is_invalid() && process_id(front) == std::process::id() && shown(front)
+}
+
 unsafe extern "system" fn on_foreground(
 	_hook: windows::Win32::UI::Accessibility::HWINEVENTHOOK,
 	_event: u32,

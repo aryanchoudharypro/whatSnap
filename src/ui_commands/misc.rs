@@ -217,13 +217,8 @@ pub(crate) fn set_presence(state: &Rc<RefCell<AppState>>, parts: &Rc<WindowParts
 
 	if available {
 		s.presence.hidden = false;
-		s.presence.focus_settle_since = Some(std::time::Instant::now());
-	} else {
-		if let Some(jid) = s.composing.as_ref().map(|c| c.jid.clone()) {
-			crate::ui_commands::messaging::mark_paused(&mut s, &jid);
-		}
-		s.presence.focus_settle_since = None;
-		mark_unavailable_within(&mut s, crate::PRESENCE_BLUR_GRACE);
+	} else if let Some(jid) = s.composing.as_ref().map(|c| c.jid.clone()) {
+		crate::ui_commands::messaging::mark_paused(&mut s, &jid);
 	}
 }
 
@@ -275,15 +270,26 @@ pub(crate) fn presence_tick(s: &mut AppState) {
 		}
 	}
 
+	// WhatsApp's dialogs and call screen are part of its one window, so being
+	// in any of ours counts; only leaving the app starts the clock.
+	let in_front = crate::platform::focus::in_front();
+	if in_front != s.presence.in_front {
+		s.presence.in_front = in_front;
+		if in_front {
+			s.presence.focus_settle_since = Some(now);
+		} else {
+			s.presence.focus_settle_since = None;
+			mark_unavailable_within(s, crate::PRESENCE_BLUR_GRACE);
+		}
+	}
+
 	if s.presence.focus_settle_since.is_some_and(|t| now.duration_since(t) >= crate::PRESENCE_FOCUS_SETTLE) {
 		s.presence.focus_settle_since = None;
-		if s.window_focused {
-			s.presence.available = true;
-			s.presence.unavailable_at = None;
-			if let Some(jid) = s.selected_chat.clone() {
-				let payload = serde_json::json!({ "action": "subscribe_presence", "data": { "jid": jid } });
-				let _ = s.ws_tx.send(payload.to_string());
-			}
+		s.presence.available = true;
+		s.presence.unavailable_at = None;
+		if let Some(jid) = s.selected_chat.clone() {
+			let payload = serde_json::json!({ "action": "subscribe_presence", "data": { "jid": jid } });
+			let _ = s.ws_tx.send(payload.to_string());
 		}
 	}
 
@@ -295,7 +301,7 @@ pub(crate) fn presence_tick(s: &mut AppState) {
 		Some(armed) if last_input_tick() != armed => {
 			s.presence.idle_armed_at_input = None;
 			s.presence.next_idle_check = now + crate::PRESENCE_IDLE_CHECK_EVERY;
-			if s.window_focused && !s.presence.hidden {
+			if s.presence.in_front {
 				s.presence.available = true;
 				s.presence.unavailable_at = None;
 			}
@@ -312,7 +318,10 @@ pub(crate) fn presence_tick(s: &mut AppState) {
 }
 
 pub(crate) fn desired_presence(s: &AppState) -> bool {
-	let in_connected_call = s.active_call_audio.is_some();
+	// The call itself, not its sound: without a working microphone or
+	// speaker we are still in it.
+	let in_connected_call =
+		s.active_call_id.is_some() && (s.call_connected_segment_start.is_some() || s.call_is_reconnecting);
 	in_connected_call || (!s.presence.hidden && s.presence.available)
 }
 

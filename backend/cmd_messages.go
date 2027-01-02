@@ -547,6 +547,11 @@ func (acc *Account) sendDesiredPresence(force bool) {
 	if c == nil || !c.IsLoggedIn() {
 		return
 	}
+	// Two of these run at once on every connect (ours and the window's).
+	// Unordered, an "unavailable" decided first could go out last and leave
+	// us shown offline until the window next changed state.
+	acc.presenceSendMu.Lock()
+	defer acc.presenceSendMu.Unlock()
 	acc.desiredPresenceMu.Lock()
 	state := acc.desiredPresence
 	if !force && state == acc.sentPresence {
@@ -563,8 +568,11 @@ func (acc *Account) sendDesiredPresence(force bool) {
 		acc.desiredPresenceMu.Lock()
 		acc.sentPresence = ""
 		acc.desiredPresenceMu.Unlock()
-	} else if state == types.PresenceAvailable {
-		acc.presenceWentLive()
+	} else {
+		log.Printf("Now shown as %s", state)
+		if state == types.PresenceAvailable {
+			acc.presenceWentLive()
+		}
 	}
 }
 
@@ -582,6 +590,8 @@ func (acc *Account) ensureAvailableForRead() {
 	if c == nil || !c.IsLoggedIn() {
 		return
 	}
+	acc.presenceSendMu.Lock()
+	defer acc.presenceSendMu.Unlock()
 	acc.desiredPresenceMu.Lock()
 	if acc.readPresenceTimer != nil {
 		acc.readPresenceTimer.Stop()

@@ -59,6 +59,8 @@ pub(crate) struct ComposingState {
 
 pub(crate) struct PresenceModel {
 	available: bool,
+	/// Any window of ours was in front at the last tick, not only the main one.
+	in_front: bool,
 	unavailable_at: Option<std::time::Instant>,
 	focus_settle_since: Option<std::time::Instant>,
 	hidden: bool,
@@ -69,7 +71,8 @@ pub(crate) struct PresenceModel {
 impl Default for PresenceModel {
 	fn default() -> Self {
 		Self {
-			available: true,
+			available: false,
+			in_front: false,
 			unavailable_at: None,
 			focus_settle_since: None,
 			hidden: false,

@@ -115,6 +115,7 @@ type Account struct {
 	outgoingChatStates     outgoingChatStates
 	pendingAutoOpens       sync.Map
 	rowShapes              rowShapeCache
+	presenceSendMu         sync.Mutex // one presence at a time, so the last one sent is the newest
 	desiredPresenceMu      sync.Mutex
 	desiredPresence        types.Presence
 	sentPresence           types.Presence

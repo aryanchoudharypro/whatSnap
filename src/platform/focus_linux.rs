@@ -34,6 +34,34 @@ pub fn bring_to_front(hwnd: HWND) {
 	}
 }
 
+/// Whether the user is in whatSnap: any window of ours has the keyboard, a
+/// dialog or the call window as much as the main one.
+pub fn in_front() -> bool {
+	use std::ffi::{c_int, c_void};
+	#[repr(C)]
+	struct GList {
+		data: *mut c_void,
+		next: *mut GList,
+		prev: *mut GList,
+	}
+	unsafe extern "C" {
+		fn gtk_window_list_toplevels() -> *mut GList;
+		fn gtk_window_is_active(window: *mut c_void) -> c_int;
+		fn g_list_free(list: *mut GList);
+	}
+	unsafe {
+		let list = gtk_window_list_toplevels();
+		let mut node = list;
+		let mut active = false;
+		while !node.is_null() && !active {
+			active = gtk_window_is_active((*node).data) != 0;
+			node = (*node).next;
+		}
+		g_list_free(list);
+		active
+	}
+}
+
 /// No foreground tracking on Linux: notification clicks come back through
 /// the single-instance hand-off instead.
 pub fn track_foreground() {}
