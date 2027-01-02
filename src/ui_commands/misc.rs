@@ -263,9 +263,9 @@ fn last_input_tick() -> u32 {
 pub(crate) fn presence_tick(s: &mut AppState) {
 	let now = std::time::Instant::now();
 
-	if s.focus_read_at.as_ref().is_some_and(|(at, _)| now >= *at) {
+	if s.focus_read_at.as_ref().is_some_and(|(at, _)| now >= *at) && user_is_watching(s) {
 		let (_, jid) = s.focus_read_at.take().unwrap();
-		if s.window_focused && s.selected_chat.as_deref() == Some(jid.as_str()) {
+		if s.selected_chat.as_deref() == Some(jid.as_str()) {
 			mark_open_chat_read(s, &jid);
 		}
 	}
@@ -314,7 +314,25 @@ pub(crate) fn presence_tick(s: &mut AppState) {
 		s.presence.available = false;
 	}
 
+	// What came into the open chat while the user was away from the computer
+	// is read once they are back. After a change of window the focus delay
+	// above sees to it.
+	if s.focus_read_at.is_none()
+		&& !s.background_unread_message_ids.is_empty()
+		&& user_is_watching(s)
+		&& let Some(jid) = s.selected_chat.clone()
+	{
+		mark_open_chat_read(s, &jid);
+	}
+
 	apply_presence(s);
+}
+
+/// Whether a message arriving in the open chat counts as read: the window is
+/// in front and the user isn't idle. WA Web's sendSeen waits for the same
+/// (document.hasFocus and Stream.available, which a call doesn't change).
+pub(crate) fn user_is_watching(s: &AppState) -> bool {
+	s.window_focused && s.presence.available && crate::platform::focus::in_front()
 }
 
 pub(crate) fn desired_presence(s: &AppState) -> bool {

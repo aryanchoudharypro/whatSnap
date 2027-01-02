@@ -395,7 +395,7 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 						}
 						if !is_from_me {
 							let sounds_enabled = s.settings.sounds_enabled && !s.muted_jids.contains(jid) && !is_system;
-							if s.window_focused {
+							if crate::ui_commands::misc::user_is_watching(&s) {
 								let mark_jid = jid.to_string();
 								let mark_msg_id = msg_id.clone();
 								let tx = s.ws_tx.clone();
@@ -411,11 +411,11 @@ pub(super) fn handle(t: &str, val: &serde_json::Value, state: &Rc<RefCell<AppSta
 									crate::ui::chat_ui::grow_unread_divider(&mut s, parts, jid);
 								}
 							} else if !is_system {
-								// The window isn't focused, so the user hasn't actually
-								// seen this yet - don't send a read receipt. Queue it
-								// for a batched mark_read once focus returns, and show
-								// (or grow) an "N unread messages" divider right now so
-								// it's already there when they look back at the chat -
+								// The window isn't focused or nobody is at the computer,
+								// so the user hasn't actually seen this yet - don't send
+								// a read receipt. Queue it for a batched mark_read once
+								// they are back, and show (or grow) an "N unread messages"
+								// divider right now so it's already there when they look -
 								// updated/inserted in place rather than rebuilding the
 								// whole list, so messages just quietly stack up in the
 								// background like the official WhatsApp client.
