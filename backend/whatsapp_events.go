@@ -1707,10 +1707,18 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 				newContent = editPM.GetEditedMessage()
 			}
 
+			if targetID == "" {
+				targetID = v.Info.ID
+			}
+			if !acc.sentByAuthor(v, targetID) {
+				refusedChange("edit", v, targetID)
+				return
+			}
+
 			// A link preview that finished after the text went out comes as
 			// an edit that only adds the preview (display type
 			// LINK_PREVIEW_ONLY). It isn't an edit to show or announce.
-			if targetID != "" && editPM.GetMessageEditDisplayType() == waE2E.ProtocolMessage_LINK_PREVIEW_ONLY {
+			if editPM.GetMessageEditDisplayType() == waE2E.ProtocolMessage_LINK_PREVIEW_ONLY {
 				jid, _ := acc.resolveLIDChat(v)
 				if title, desc, link, ok := acc.applyLinkPreviewEdit(targetID, newContent); ok {
 					acc.broadcastEvent("message_link_preview", map[string]interface{}{
@@ -1721,9 +1729,6 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 				return
 			}
 
-			if targetID == "" {
-				targetID = v.Info.ID
-			}
 			newText := acc.extractText(newContent)
 			if newText == "" || newText == "[Unsupported Message]" || newText == "[Protocol Message]" {
 				newText = acc.extractText(v.Message)
@@ -1734,20 +1739,16 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 			resolvedChat, _ := acc.resolveLIDChat(v)
 			jid := resolvedChat.String()
 			editTime := v.Info.Timestamp.Unix()
-			if targetID != "" {
-				func() {
-					if v.Info.IsFromMe {
-						acc.recordEditStanza(v.Info.ID, targetID, jid, editTime)
-					}
-					shown, _ := acc.markMessageEdited(targetID, jid, newContent, newText, editTime)
-					acc.broadcastEvent("message_edited", map[string]interface{}{
-						"jid":        jid,
-						"message_id": targetID,
-						"text":       shown,
-						"edited_at":  editTime,
-					})
-				}()
+			if v.Info.IsFromMe {
+				acc.recordEditStanza(v.Info.ID, targetID, jid, editTime)
 			}
+			shown, _ := acc.markMessageEdited(targetID, jid, newContent, newText, editTime)
+			acc.broadcastEvent("message_edited", map[string]interface{}{
+				"jid":        jid,
+				"message_id": targetID,
+				"text":       shown,
+				"edited_at":  editTime,
+			})
 			return
 		}
 		if pm := unwrappedMsg.GetProtocolMessage(); pm != nil && pm.GetType() == waE2E.ProtocolMessage_EPHEMERAL_SETTING {
@@ -1760,6 +1761,10 @@ func (acc *Account) eventHandler(evt interface{}) (handled bool) {
 		}
 		if unwrappedMsg != nil && unwrappedMsg.GetProtocolMessage() != nil && unwrappedMsg.GetProtocolMessage().GetType() == waE2E.ProtocolMessage_REVOKE {
 			targetID := unwrappedMsg.GetProtocolMessage().GetKey().GetID()
+			if !acc.mayRevoke(v, targetID) {
+				refusedChange("delete", v, targetID)
+				return
+			}
 			if v.Info.Chat == types.StatusBroadcastJID {
 				go acc.removeStatus(targetID)
 				return

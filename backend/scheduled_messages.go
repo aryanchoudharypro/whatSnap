@@ -276,10 +276,14 @@ func (acc *Account) handleUnscheduleMessage(v *events.Message, pm *waE2E.Protoco
 	chat, _ := acc.resolveLIDChat(v)
 	rec := acc.scheduledBy("msg_id", targetID)
 	if rec != nil {
+		if rec.FromMe != v.Info.IsFromMe || !rec.FromMe && !acc.isSender(v, rec.SenderJID) {
+			refusedChange("unscheduling", v, targetID)
+			return
+		}
 		acc.deleteScheduled(rec.MsgID)
 		acc.scheduledChanged(rec.ChatJID)
 	}
-	if _, _, _, _, err := acc.getMessageRaw(targetID); err == nil {
+	if acc.sentByAuthor(v, targetID) {
 		acc.markMessageDeleted(targetID, chat.String())
 		acc.broadcastEvent("message_deleted", map[string]interface{}{
 			"jid": chat.String(), "message_id": targetID, "by": v.Info.Sender.String(),

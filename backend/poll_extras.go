@@ -165,6 +165,10 @@ func (acc *Account) applyPollEdit(v *events.Message, pollID string, edited *waE2
 	if name == "" {
 		return
 	}
+	if !acc.sentByAuthor(v, pollID) {
+		refusedChange("edit", v, pollID)
+		return
+	}
 	text, ok := acc.updateStoredPoll(pollID, func(pc *waE2E.PollCreationMessage) bool {
 		pc.Name = proto.String(name)
 		pc.EndTime = edited.EndTime
